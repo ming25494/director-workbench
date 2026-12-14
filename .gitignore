@@ -1,0 +1,14 @@
+# 敏感数据与本地产物绝不入库（保护 API Key、本地视频、千川私有数据）
+data/
+.env
+.env.*
+__pycache__/
+*.py[cod]
+*.log
+.DS_Store
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.wav
+*.aiff

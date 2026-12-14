@@ -1,0 +1,161 @@
+
+#view-studio.canvas-studio { max-width:none; margin:-20px -24px; height:calc(100vh - 66px); min-height:570px; overflow:hidden; }
+#view-studio .cs-app { height:100%; min-height:570px; display:flex; flex-direction:column; background:#f7f8fa; color:#252a33; font:12px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",sans-serif; }
+#view-studio .cs-topbar { height:58px; min-height:58px; padding:0 15px; display:flex; align-items:center; gap:7px; background:#fff; border-bottom:1px solid #e8eaf0; z-index:20; box-shadow:0 1px 2px #18203408; }
+#view-studio .cs-project-brand { display:flex; align-items:center; gap:8px; }
+#view-studio .cs-logo { display:grid; place-items:center; width:27px; height:27px; border-radius:8px; background:#eaf0ff; color:#3968df; font-size:18px; font-weight:700; }
+#view-studio .cs-topbar select { border:0; outline:0; background:#fff; color:#333945; font:inherit; }
+#view-studio #csProject { width:154px; max-width:180px; font-weight:650; }
+#view-studio .cs-source-select { width:215px; border:1px solid #e6e8ed!important; border-radius:7px; height:32px; padding:0 8px; }
+#view-studio .cs-vrule { width:1px; height:24px; background:#e8eaf0; margin:0 5px; }
+#view-studio .cs-grow { flex:1; min-width:8px; }
+#view-studio .cs-button,#view-studio .cs-square { display:inline-flex; justify-content:center; align-items:center; gap:5px; border:1px solid #e3e6ed; border-radius:7px; height:31px; min-width:32px; padding:0 10px; color:#414753; background:#fff; font:inherit; white-space:nowrap; cursor:pointer; transition:.14s ease; }
+#view-studio .cs-square { padding:0; width:31px; font-size:15px; }
+#view-studio .cs-button:hover,#view-studio .cs-square:hover { border-color:#bbc7df; background:#f8faff; }
+#view-studio .cs-button:disabled,#view-studio .cs-square:disabled { opacity:.46; cursor:not-allowed; }
+#view-studio .cs-primary { border-color:#456de0; background:#4a72e7; color:white; }
+#view-studio .cs-primary:hover { border-color:#315ed8; background:#3f67df; }
+#view-studio .cs-danger { color:#ba4147; }
+#view-studio .cs-run-flow { background:#212a3b; border-color:#212a3b; color:#fff; }
+#view-studio .cs-file-label { overflow:hidden; position:relative; cursor:pointer; }
+#view-studio .cs-file-label input { position:absolute; inset:0; width:100%; opacity:0; cursor:pointer; }
+#view-studio .cs-save-label { color:#7f8794; font-size:11px; white-space:nowrap; }
+#view-studio .cs-save-label.dirty { color:#b27619; }
+#view-studio .cs-save-label.saving { color:#4673db; }
+#view-studio .cs-save-label.saved { color:#59966b; }
+#view-studio .cs-save-label.error { color:#bc444a; }
+#view-studio .cs-stage { position:relative; flex:1; min-height:0; overflow:hidden; outline:none; background-color:#fafbfc; background-image:radial-gradient(#d9dde5 0.8px,transparent .8px); background-size:var(--cs-grid,24px) var(--cs-grid,24px); background-position:var(--cs-grid-x,0) var(--cs-grid-y,0); touch-action:none; cursor:default; }
+#view-studio .cs-world { position:absolute; left:0; top:0; width:0; height:0; transform-origin:0 0; will-change:transform; }
+#view-studio #csNodes,#view-studio #csGroups { position:absolute; left:0; top:0; width:0; height:0; }
+#view-studio .cs-edges { position:absolute; overflow:visible; pointer-events:none; }
+#view-studio .cs-edge { fill:none; stroke:#9aa7bc; stroke-width:1.7; pointer-events:stroke; cursor:pointer; transition:stroke .12s,stroke-width .12s; }
+#view-studio .cs-edge:hover { stroke:#5479de; stroke-width:3; }
+#view-studio .cs-edge.is-selected { stroke:#4771e1; stroke-width:2.7; }
+#view-studio .cs-edge-live { stroke:#4d74e4; stroke-dasharray:6 5; pointer-events:none; }
+#view-studio .cs-node { position:absolute; width:276px; border:1px solid #e2e5eb; border-radius:10px; background:#fff; box-shadow:0 3px 12px #26344c0c; z-index:2; transition:border-color .14s,box-shadow .14s; }
+#view-studio .cs-node:hover { border-color:#c9d2e2; box-shadow:0 7px 20px #26344c16; }
+#view-studio .cs-node.is-active { border-color:#6687e6; box-shadow:0 0 0 2px #6987e426,0 6px 20px #26344c14; }
+#view-studio .cs-node.has-error { border-color:#e19a9c; }
+#view-studio .cs-node-head { min-height:39px; display:flex; align-items:center; gap:8px; padding:7px 9px; border-bottom:1px solid #eef0f4; border-radius:9px 9px 0 0; background:#fff; cursor:grab; }
+#view-studio .cs-node-head:active { cursor:grabbing; }
+#view-studio .cs-node-head strong { flex:1; min-width:0; font-size:11.5px; font-weight:650; color:#313743; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#view-studio .cs-node-icon { display:grid; place-items:center; width:23px; height:23px; flex:0 0 23px; border-radius:7px; background:#f1f3f7; color:#596579; font-size:13px; }
+#view-studio .cs-tone-blue .cs-node-icon,#view-studio .cs-tone-blue.cs-node-icon { color:#4b74d5; background:#edf2ff; }
+#view-studio .cs-tone-violet .cs-node-icon,#view-studio .cs-tone-violet.cs-node-icon { color:#8361c5; background:#f4efff; }
+#view-studio .cs-tone-amber .cs-node-icon,#view-studio .cs-tone-amber.cs-node-icon { color:#bd8a28; background:#fff7e7; }
+#view-studio .cs-tone-green .cs-node-icon,#view-studio .cs-tone-green.cs-node-icon { color:#478c60; background:#edf8f0; }
+#view-studio .cs-tone-rose .cs-node-icon,#view-studio .cs-tone-rose.cs-node-icon { color:#c65f71; background:#fff0f2; }
+#view-studio .cs-status { flex:0 0 auto; font-size:10px; font-style:normal; color:#9aa0ab; }
+#view-studio .cs-status.done { color:#4e9662; }
+#view-studio .cs-status.error { color:#c14c50; }
+#view-studio .cs-status.busy { color:#4774dd; display:flex; align-items:center; gap:4px; }
+#view-studio .cs-status.busy b { width:7px; height:7px; border-radius:50%; background:#5681eb; animation:cs-pulse 1s infinite; }
+@keyframes cs-pulse { 50% { opacity:.25; } }
+#view-studio .cs-more { width:20px; border:0; background:transparent; color:#9299a6; font-size:15px; line-height:1; cursor:pointer; }
+#view-studio .cs-node-body { padding:9px; }
+#view-studio .cs-empty-media { min-height:76px; display:flex; align-items:center; gap:10px; padding:10px; border-radius:7px; background:#f8f9fb; color:#7f8794; }
+#view-studio .cs-empty-media b { color:#8b96a8; font-size:19px; }
+#view-studio .cs-empty-media span { max-height:53px; overflow:hidden; font-size:10.5px; line-height:1.5; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; }
+#view-studio .cs-media { width:100%; max-height:204px; margin:0 0 8px; overflow:hidden; border-radius:7px; background:#111; }
+#view-studio .cs-media img,#view-studio .cs-media video { display:block; width:100%; max-height:204px; object-fit:contain; }
+#view-studio .cs-error-copy { margin-top:7px; padding:7px; border-radius:6px; background:#fff2f1; color:#b24146; font-size:10px; overflow-wrap:anywhere; }
+#view-studio .cs-node-foot { display:flex; align-items:center; gap:7px; padding-top:8px; color:#89909c; font-size:10px; }
+#view-studio .cs-node-foot span:first-child { min-width:0; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#view-studio .cs-node-foot button { flex:0 0 auto; border:0; background:none; color:#4f70d0; font-size:10px; cursor:pointer; }
+#view-studio .cs-port { position:absolute; z-index:4; top:16px; width:11px; height:11px; border:2px solid #7587a6; border-radius:50%; background:#fff; cursor:crosshair; }
+#view-studio .cs-port:hover { background:#5276df; border-color:#5276df; transform:scale(1.2); }
+#view-studio .cs-port.cs-in { left:-6px; }
+#view-studio .cs-port.cs-out { right:-6px; border-color:#5b7ce0; }
+#view-studio .cs-group-box { position:absolute; z-index:0; border:1px dashed #91a1bc; border-radius:12px; background:#edf1f729; pointer-events:none; }
+#view-studio .cs-group-box span { position:absolute; top:-24px; left:2px; color:#8490a2; font-size:10px; }
+#view-studio .cs-group-box button { position:absolute; right:3px; top:3px; width:20px; height:20px; border:0; border-radius:5px; background:#fff; color:#788394; pointer-events:auto; cursor:pointer; }
+#view-studio .cs-marquee { position:absolute; z-index:12; border:1px solid #5b7ee5; background:#5b7ee51c; border-radius:2px; pointer-events:none; }
+#view-studio .cs-dock { position:absolute; z-index:15; bottom:18px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:5px; padding:7px 9px; border:1px solid #e8eaf0; border-radius:13px; background:#fff; box-shadow:0 7px 24px #202b421c; }
+#view-studio .cs-dock > i { width:1px; height:24px; margin:0 4px; background:#e8eaf0; }
+#view-studio .cs-dock .cs-square { border:0; width:30px; background:transparent; }
+#view-studio .cs-dock-action,#view-studio .cs-tool { position:relative; width:38px; height:39px; border:0; border-radius:8px; background:transparent; color:#656d7b; font-size:17px; cursor:pointer; }
+#view-studio .cs-dock-action small,#view-studio .cs-tool small { display:block; margin-top:-1px; font-size:9px; color:#969daa; }
+#view-studio .cs-tool.is-active { background:#edf1ff; color:#4168d0; }
+#view-studio .cs-add { position:relative; }
+#view-studio .cs-add-main { width:42px; height:42px; border:0; border-radius:11px; background:#273146; color:#fff; font-size:25px; cursor:pointer; box-shadow:0 3px 8px #1e293b2b; }
+#view-studio .cs-add-menu { position:absolute; left:50%; bottom:52px; transform:translateX(-50%); width:188px; padding:5px; border:1px solid #e6e8ee; border-radius:10px; background:#fff; box-shadow:0 10px 30px #1d293b24; }
+#view-studio .cs-add-menu button { display:flex; align-items:center; gap:9px; width:100%; padding:8px; border:0; border-radius:7px; background:#fff; text-align:left; color:#4b5260; font:inherit; cursor:pointer; }
+#view-studio .cs-add-menu button:hover { background:#f4f6fa; }
+#view-studio .cs-add-menu b { width:23px; height:23px; display:grid; place-items:center; border-radius:6px; background:#f0f2f6; font-weight:500; }
+#view-studio .cs-zoom { min-width:39px; text-align:center; color:#727987; font-size:10px; }
+#view-studio .cs-hint { position:absolute; right:15px; bottom:19px; color:#9da3ad; font-size:10px; }
+#view-studio .cs-float-panel { position:absolute; z-index:18; top:16px; width:310px; max-height:calc(100% - 90px); overflow:auto; border:1px solid #e6e8ee; border-radius:11px; background:#fff; box-shadow:0 8px 28px #27324720; }
+#view-studio .cs-asset-panel { left:16px; }
+#view-studio .cs-inspector { right:16px; }
+#view-studio .cs-panel-head { position:sticky; top:0; z-index:1; display:flex; align-items:center; justify-content:space-between; padding:13px 14px; border-bottom:1px solid #edf0f4; background:#fff; }
+#view-studio .cs-panel-head small { display:block; margin-bottom:2px; color:#9aa1ad; font-size:9px; letter-spacing:.08em; }
+#view-studio .cs-panel-head strong { font-size:13px; font-weight:650; }
+#view-studio .cs-panel-head button,#view-studio .cs-panel-foot button { width:25px; height:25px; border:0; border-radius:6px; background:#f5f6f8; color:#697180; font-size:17px; cursor:pointer; }
+#view-studio .cs-field { display:flex; flex-direction:column; gap:6px; padding:10px 13px 0; }
+#view-studio .cs-field > span { display:flex; justify-content:space-between; color:#626a78; font-size:10.5px; }
+#view-studio .cs-field small { color:#a1a6af; font-size:9px; }
+#view-studio .cs-field input,#view-studio .cs-field textarea,#view-studio .cs-field select { width:100%; border:1px solid #e4e7ed; border-radius:7px; padding:7px 8px; color:#333945; background:#fff; font-family:inherit; font-size:11px; line-height:1.5; outline:none; }
+#view-studio .cs-field input:focus,#view-studio .cs-field textarea:focus,#view-studio .cs-field select:focus { border-color:#91a9eb; box-shadow:0 0 0 2px #7895e41c; }
+#view-studio .cs-field textarea { resize:vertical; }
+#view-studio .cs-field-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+#view-studio .cs-reference-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+#view-studio .cs-reference-actions img { width:37px; height:37px; border-radius:6px; object-fit:cover; }
+#view-studio .cs-reference-actions .cs-button { height:29px; font-size:10px; }
+#view-studio .cs-panel-actions { display:flex; gap:6px; padding:13px; }
+#view-studio .cs-panel-actions .cs-button { flex:1; font-size:10px; }
+#view-studio .cs-panel-foot { display:flex; justify-content:space-between; align-items:center; padding:8px 13px; border-top:1px solid #eff0f3; color:#a2a7b0; font-size:9px; }
+#view-studio .cs-source-detail { padding:14px; color:#697181; font-size:11px; }
+#view-studio .cs-source-detail p { max-height:180px; overflow:auto; white-space:pre-wrap; line-height:1.7; }
+#view-studio .cs-asset-toolbar { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:9px 11px 0; }
+#view-studio .cs-tabs { display:flex; gap:3px; padding:3px; border-radius:7px; background:#f4f5f8; }
+#view-studio .cs-tabs button { padding:5px 8px; border:0; border-radius:5px; background:transparent; color:#7b8290; font-family:inherit; font-size:10px; cursor:pointer; }
+#view-studio .cs-tabs button.active { background:white; color:#3c5fac; box-shadow:0 1px 3px #202b420f; }
+#view-studio .cs-asset-toolbar > .cs-button { height:28px; padding:0 7px; font-size:9px; }
+#view-studio .cs-asset-search { width:calc(100% - 22px); margin:9px 11px; padding:7px 8px; border:1px solid #e7e9ee; border-radius:7px; font-family:inherit; font-size:11px; outline:none; }
+#view-studio .cs-assets-list { display:flex; flex-direction:column; gap:8px; padding:0 10px 11px; }
+#view-studio .cs-asset-card { display:flex; gap:9px; padding:7px; border:1px solid #eef0f4; border-radius:8px; }
+#view-studio .cs-asset-thumb { width:65px; height:54px; flex:0 0 65px; display:grid; place-items:center; overflow:hidden; border-radius:6px; background:#f1f2f5; color:#adb3bd; }
+#view-studio .cs-asset-thumb img,#view-studio .cs-asset-thumb video { width:100%; height:100%; object-fit:cover; }
+#view-studio .cs-asset-meta { min-width:0; flex:1; display:flex; flex-direction:column; gap:4px; }
+#view-studio .cs-asset-meta b { overflow:hidden; color:#444b57; font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
+#view-studio .cs-asset-meta small { color:#9ba1ab; font-size:9px; }
+#view-studio .cs-asset-meta div { display:flex; gap:7px; }
+#view-studio .cs-asset-meta button { padding:0; border:0; background:none; color:#4d70d3; font-size:9px; cursor:pointer; }
+#view-studio .cs-asset-meta button:disabled { color:#b6bac2; }
+#view-studio .cs-assets-empty { padding:28px 8px; text-align:center; color:#a1a6af; font-size:11px; }
+#view-studio .cs-minimap { position:absolute; right:15px; bottom:80px; width:164px; height:100px; display:grid; place-items:center; overflow:hidden; border:1px solid #e2e5eb; border-radius:8px; background:#ffffffd9; box-shadow:0 2px 9px #1e293b0b; cursor:crosshair; }
+#view-studio .cs-minimap small { color:#b1b6bf; font-size:9px; }
+#view-studio .cs-map-content { position:relative; }
+#view-studio .cs-map-node { position:absolute; display:block; border-radius:3px; background:#b8c3d5; }
+#view-studio .cs-map-node.blue { background:#95b1f2; }
+#view-studio .cs-map-node.violet { background:#b5a1e3; }
+#view-studio .cs-map-node.amber { background:#e8cb8a; }
+#view-studio .cs-map-node.green { background:#95cba3; }
+#view-studio .cs-map-node.rose { background:#e4a2ae; }
+#view-studio .cs-map-content > b { position:absolute; border:1px solid #5277df; background:#5075df12; border-radius:2px; pointer-events:none; }
+#view-studio .is-panning { cursor:grabbing; }
+#view-studio .is-hand-temp { cursor:grab; }
+#view-studio [hidden] { display:none!important; }
+@media (max-width:1000px) {
+ #view-studio.canvas-studio { margin:-14px -14px; height:calc(100vh - 65px); }
+ #view-studio .cs-topbar { gap:4px; padding:0 8px; }
+ #view-studio .cs-topbar > .cs-button { padding:0 6px; }
+ #view-studio .cs-source-select { width:145px; }
+ #view-studio #csProject { width:105px; }
+ #view-studio .cs-hint { display:none; }
+}
+@media (max-width:680px) {
+ #view-studio .cs-topbar { flex-wrap:wrap; height:auto; min-height:74px; padding:6px; }
+ #view-studio .cs-project-brand { order:0; }
+ #view-studio .cs-source-select { order:1; width:130px; }
+ #view-studio .cs-grow,#view-studio .cs-vrule { display:none; }
+ #view-studio .cs-save-label { display:none; }
+ #view-studio .cs-topbar [data-cs="duplicate-project"],#view-studio .cs-topbar [data-cs="rename"],#view-studio .cs-topbar [data-cs="export"],#view-studio .cs-topbar [data-cs="delete-project"] { display:none; }
+ #view-studio .cs-stage { min-height:0; }
+ #view-studio .cs-float-panel { width:min(310px,calc(100% - 24px)); top:9px; }
+ #view-studio .cs-inspector { right:9px; }
+ #view-studio .cs-asset-panel { left:9px; }
+ #view-studio .cs-minimap { display:none; }
+ #view-studio .cs-dock { bottom:9px; }
+}
+

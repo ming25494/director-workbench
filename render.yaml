@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: director-workbench
+    runtime: docker
+    plan: free
+    envVars:
+      - key: DIRECTOR_HOST
+        value: 0.0.0.0
+      - key: WORKBENCH_PASSWORD
+        generateValue: true
+      - key: DIRECTOR_AI_BASE_URL
+        sync: false
+      - key: DIRECTOR_AI_API_KEY
+        sync: false
+      - key: DIRECTOR_AI_MODEL
+        sync: false
