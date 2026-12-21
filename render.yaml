@@ -2,10 +2,18 @@ services:
   - type: web
     name: director-workbench
     runtime: docker
+    dockerfilePath: ./Dockerfile
     plan: free
+    healthCheckPath: /api/health
+    # Note: Render terminates HTTPS externally and forwards HTTP to PORT.
+    # Note: plan=free uses ephemeral storage; attach a persistent disk at /app/data on a paid plan for durable uploads/state.
     envVars:
       - key: DIRECTOR_HOST
         value: 0.0.0.0
+      - key: PORT
+        value: "8767"
+      - key: WORKBENCH_FFMPEG_CONCURRENCY
+        value: "1"
       - key: WORKBENCH_PASSWORD
         generateValue: true
       - key: DIRECTOR_AI_BASE_URL

@@ -1,0 +1,11 @@
+.git
+.gitignore
+data
+artifacts
+tests
+__pycache__
+*.py[cod]
+.env
+.env.*
+.DS_Store
+node_modules
