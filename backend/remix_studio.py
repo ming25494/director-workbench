@@ -1278,16 +1278,19 @@ def generate_directory(payload: dict) -> dict:
         if not 0 <= max_overlap <= 1:
             raise ValueError("重合度上限必须是 0 到 1 之间的数字")
         payload["maxOverlap"] = max_overlap
-        # 用户自定义剪辑思路（中段/结尾如何替换）；留空用默认，避免完全重复。
+        # 剪辑思路：用户填了就用用户的；否则从爆款模板统计 + 自优化档案自动生成（AI 自我进化）。
         custom_instruction = str(payload.get("instruction") or "").strip()
         payload["assetIds"] = _qianchuan_video_asset_ids(account_id)
         payload["sourceAccountId"] = account_id
-        payload["instruction"] = custom_instruction or (
-            "从所选千川账户的视频素材中自动识别主题、镜头内容与可确认卖点，"
-            "优先选择清晰、相关且不重复的镜头，编排成节奏自然的短视频：开头抓人，中段展示，结尾收束。"
-            "只使用素材中可确认的信息，不虚构功效、价格、促销或背书。"
-            "每条成片的中段卖点与结尾不要雷同，按本思路分别替换。"
-        )
+        if custom_instruction:
+            payload["instruction"] = custom_instruction
+            payload["instructionSource"] = "manual"
+            payload["instructionEvidence"] = {}
+        else:
+            auto_instruction, evidence = _auto_instruction(account_id, target_duration)
+            payload["instruction"] = auto_instruction
+            payload["instructionSource"] = "auto"
+            payload["instructionEvidence"] = evidence
         # 开头类型数量不得超过视频条数，取较小值避免无意义的多类型。
         payload["hookTypeCount"] = min(hook_type_count, requested_count)
         payload["count"] = requested_count
@@ -1409,6 +1412,73 @@ def _learning_hint(profile: dict) -> str:
     if float(profile.get("durationErrorAvg") or 0.0) > 0.2:
         parts.append(f"注意时长紧凑，避免过多转场损耗（历史补偿 +{float(profile['durationErrorAvg']):.1f}s）")
     return "；".join(parts)
+
+
+def _auto_instruction(account_id: str = "", target_duration: float = 25.0) -> tuple[str, dict]:
+    """从爆款模板统计 + 自优化学习档案自动生成剪辑思路，不依赖人工填入。
+
+    返回 (思路文本, 依据摘要)。数据源：analytics.analytics() 的 Top 模板/类目指数/
+    钩子分布，以及 get_learning_profile() 的保留/淘汰偏好、时长补偿、近期教训。
+    任何数据源缺失都安全降级，保证总能产出可用思路。
+    """
+    evidence = {"templates": [], "categories": [], "hookDistribution": {}, "learning": ""}
+    parts = []
+
+    # 1) 爆款模板统计：取 Top 脚本框架（有真实消耗、爆款指数高）作为叙事骨架
+    try:
+        from .analytics import analytics as _analytics
+        stats = _analytics(account_id=account_id, period="30d") if account_id else _analytics(period="30d")
+        templates = stats.get("templates") or []
+        top = [t for t in templates if (t.get("index") is not None or (t.get("costMax") or 0) > 0)][:3]
+        frameworks = []
+        for t in top:
+            formula = str(t.get("formula") or "").strip()
+            structure = [s for s in (t.get("structure") or []) if s]
+            idx = t.get("index")
+            roi_status = str(t.get("roiStatus") or "")
+            frameworks.append(formula)
+            evidence["templates"].append({"formula": formula, "index": idx, "roiStatus": roi_status, "structure": structure[:6]})
+        if frameworks:
+            parts.append("参考本账户爆款模板的脚本框架：" + "；".join(frameworks[:3]) + "。")
+        # 类目爆款指数：优先用指数最高的钩子类型开场
+        cats = stats.get("categoryTemplates") or []
+        if cats:
+            best = sorted(cats, key=lambda c: (c.get("indexAvg") or 0), reverse=True)[:2]
+            names = [str(c.get("category") or "") for c in best if c.get("category")]
+            evidence["categories"] = [{"category": c.get("category"), "indexAvg": c.get("indexAvg")} for c in best]
+            if names:
+                parts.append("开场优先采用爆款指数最高的类型：" + "、".join(names) + "。")
+        # 钩子类型分布：用样本占比高的类型做中段主线
+        dist = stats.get("distribution") or {}
+        if dist:
+            evidence["hookDistribution"] = {str(k): int(v) for k, v in list(dist.items())[:8]}
+            main = sorted(dist.items(), key=lambda kv: -int(kv[1]))[:2]
+            main_names = [str(k) for k, _ in main if k]
+            if main_names:
+                parts.append("中段主线贴合高频内容类型：" + "、".join(main_names) + "。")
+    except Exception:
+        pass
+
+    # 2) 自优化学习档案：把模型迭代中沉淀的偏好/教训写进思路
+    try:
+        profile = get_learning_profile()
+        hint = _learning_hint(profile)
+        lessons = list(profile.get("recentLessons") or [])[-3:]
+        evidence["learning"] = hint
+        if hint:
+            parts.append(hint + "。")
+        if lessons:
+            parts.append("历史复盘：" + "；".join(str(x) for x in lessons) + "。")
+    except Exception:
+        pass
+
+    # 3) 结构纪律（始终保留，保证信息完整 + 差异化 + 不虚构）
+    parts.append(
+        "开头抓人、中段用可确认的卖点/证据展开、结尾明确收束或 CTA；"
+        "每条成片的中段卖点与结尾按本思路分别替换，不雷同；"
+        "只使用素材中可确认的信息，不虚构功效、价格、促销或背书。"
+    )
+    return "".join(parts), evidence
 
 
 def _select_top_volume_qianchuan_assets(items: list[dict], top_k: int = 10, profile: dict | None = None) -> list[dict]:
@@ -1557,6 +1627,10 @@ def _run_directory_batch(batch: str,payload: dict) -> None:
     render_target_duration = round(target_duration, 2)
     source_meta_by_id: dict[str, dict] = {}
     state={"id":batch,"name":"千川账户智能混剪" if is_qc_one_click else "全自动筷子混剪","sourceAccountId":str(payload.get("sourceAccountId") or ""),"targetDuration":target_duration,"status":"running","stage":"正在筛选账户视频…","progress":0,"done":0,"total":count,"items":[],"createdAt":now_iso()}
+    # 记录本次剪辑思路及其来源/依据，供前端展示 AI 自动生成的思路（爆款统计+学习档案）。
+    state["instruction"] = str(payload.get("instruction") or "")
+    state["instructionSource"] = str(payload.get("instructionSource") or "manual")
+    state["instructionEvidence"] = payload.get("instructionEvidence") or {}
     _upsert_state(batch, state)
     input_dir = None
     try:
