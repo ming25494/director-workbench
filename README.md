@@ -24,3 +24,26 @@
 ./start.sh 8767
 # 打开 http://127.0.0.1:8767/
 ```
+
+## 3. Agent 配置 CLI
+
+仓库根目录提供 `./workbench` 命令。CLI 直接读取/更新当前项目的 `data/settings.json`，配置变更按字段合并，未提交字段保持不变；API Key 与云存储密钥在 CLI 输出中只显示是否已配置。
+
+```bash
+./workbench status
+./workbench config-show
+./workbench config-apply --set aiBaseUrl=https://api.example.com/v1 --set aiModel=my-model --set aiWireApi=chat_completions
+
+# 密钥从环境变量读取，不把值写进命令参数或输出
+export WORKBENCH_AI_KEY='replace-with-key'
+./workbench config-apply --set aiApiKey=@env:WORKBENCH_AI_KEY
+
+# 也可通过 JSON 文件或标准输入一次提交多项配置
+./workbench config-apply --file ./agent-settings.json
+cat ./agent-settings.json | ./workbench config-apply --stdin
+
+# 清空受保护字段必须明确指定
+./workbench config-apply --clear aiApiKey --clear aiBaseUrl --clear aiModel
+```
+
+配置字段名与 `backend/config.py` 中的 `DEFAULT_SETTINGS` 一致。支持 AI、生图、生视频、对象存储、rea-video 地址及本地工作流选项。

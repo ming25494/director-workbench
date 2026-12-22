@@ -1,16 +1,40 @@
 """原子 JSON 文件持久层（临时文件写入 + os.replace 防损坏）。"""
 from __future__ import annotations
+import fcntl
 import json
 import os
 import threading
 import time
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
 from .config import DATA_DIR, DEFAULT_SETTINGS
 
-_LOCK = threading.Lock()
+# RLock：写方法持有 _LOCK 时 _file_lock 内部会再次进入，需可重入。
+_LOCK = threading.RLock()
+_LOCK_FILES: dict[str, Any] = {}
+
+
+@contextmanager
+def _file_lock(name: str):
+    """跨进程排他锁，保证 read-modify-write 原子性，避免多进程各自持旧列表整体覆盖。
+
+    调用方已持有进程内 _LOCK；此处再用 flock 做跨进程串行。锁文件与数据文件同目录，
+    每个集合复用一个 fd（同一 open file description），配合外层 _LOCK 实现进程内外双重串行。
+    """
+    with _LOCK:
+        lock = _LOCK_FILES.get(name)
+        if lock is None:
+            DATA_DIR.mkdir(parents=True, exist_ok=True)
+            lock = open(DATA_DIR / f".{name}.lock", "a+")
+            _LOCK_FILES[name] = lock
+    fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+    try:
+        yield
+    finally:
+        fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
 
 
 def now_iso() -> str:
@@ -55,7 +79,7 @@ class JsonStore:
             return merged
 
     def save_settings(self, patch: dict) -> dict:
-        with _LOCK:
+        with _file_lock("settings"):
             current = _read_raw("settings", {})
             if not isinstance(current, dict):
                 current = {}
@@ -86,7 +110,7 @@ class JsonStore:
             return None
 
     def upsert_item(self, collection: str, item: dict, prefix: str) -> dict:
-        with _LOCK:
+        with _file_lock(collection):
             items = _read_raw(collection, [])
             if not isinstance(items, list):
                 items = []
@@ -108,7 +132,7 @@ class JsonStore:
             return record
 
     def delete_item(self, collection: str, item_id: str) -> bool:
-        with _LOCK:
+        with _file_lock(collection):
             items = _read_raw(collection, [])
             if not isinstance(items, list):
                 return False
@@ -124,7 +148,7 @@ class JsonStore:
             return raw if isinstance(raw, dict) else {}
 
     def set_job_meta(self, job_id: str, patch: dict) -> dict:
-        with _LOCK:
+        with _file_lock("job_meta"):
             raw = _read_raw("job_meta", {})
             if not isinstance(raw, dict):
                 raw = {}
@@ -137,7 +161,7 @@ class JsonStore:
             return cur
 
     def delete_job_meta(self, job_id: str) -> None:
-        with _LOCK:
+        with _file_lock("job_meta"):
             raw = _read_raw("job_meta", {})
             if isinstance(raw, dict) and job_id in raw:
                 raw.pop(job_id, None)

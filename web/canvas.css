@@ -48,6 +48,7 @@
 #view-studio .cs-status { flex:0 0 auto; font-size:10px; font-style:normal; color:#9aa0ab; }
 #view-studio .cs-status.done { color:#4e9662; }
 #view-studio .cs-status.error { color:#c14c50; }
+#view-studio .cs-status.blocked { color:#a27632; }
 #view-studio .cs-status.busy { color:#4774dd; display:flex; align-items:center; gap:4px; }
 #view-studio .cs-status.busy b { width:7px; height:7px; border-radius:50%; background:#5681eb; animation:cs-pulse 1s infinite; }
 @keyframes cs-pulse { 50% { opacity:.25; } }
@@ -159,3 +160,10 @@
  #view-studio .cs-dock { bottom:9px; }
 }
 
+.cs-stage-gates {display:flex;align-items:center;gap:10px;background:#fff;padding:12px 16px;border-bottom:1px solid #e5e7eb;flex-wrap:wrap}
+.cs-phase {display:flex;flex:1;min-width:125px;flex-direction:column;gap:5px;padding:9px 12px;background:#F6F7F9;border-radius:8px;color:#6b7280;font-size:12px}
+.cs-phase.active {background:#eaf2ff;color:#2563eb}
+.cs-phase small {font-size:11px}
+.cs-topbar {flex-wrap:wrap}
+.cs-stage-gates+.cs-stage {flex:1;min-height:500px}
+.cs-app {display:flex;flex-direction:column}

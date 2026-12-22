@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from .ai_client import call_llm, resolve_ai_config
-from .config import CLOUD_VAULT_DIR
+from .config import CLOUD_VAULT_DIR, DATA_DIR, LOCAL_VAULT_DIR
 from .rea_adapter import list_all_jobs
 from .reverse_prompt import get_or_build_reverse_pack
 from .store import now_iso, store
@@ -53,19 +53,7 @@ def add_qianchuan_account(account_id: str, account_name: str = "") -> dict:
     aname = str(account_name or "").strip() or f"千川账户 {aid}"
     return store.upsert_item("qc_accounts", {"id": aid, "name": aname}, prefix="qca")
 
-THEME_CATEGORIES = [
-    "功能演示",
-    "开箱展示",
-    "情景剧情",
-    "真人口播",
-    "混剪切片",
-    "实验测评",
-    "UGC素人",
-    "剧情反转",
-    "痛点对比",
-    "干货科普",
-    "其他",
-]
+THEME_CATEGORIES = ["产品演示", "剧情", "实验对比", "痛点场景", "口播干货", "开箱测评", "福利机制", "混剪快切"]
 
 AI_TAGS = ["纯AI视频", "实拍+AI穿插", "纯实拍", "待标记"]
 
@@ -105,6 +93,15 @@ def list_cloud_assets(
     review_status: str = "",
 ) -> list[dict]:
     items = store.list_items("cloud_assets")
+    # 按素材号（materialId）或整体素材签名（title + duration）去重，保留消耗更高/最新的记录
+    dedup_map: dict[str, dict] = {}
+    for it in items:
+        mid = str(it.get("materialId") or "").strip()
+        sig = f"mid:{mid}" if mid else f"td:{str(it.get('title') or '').strip()}|{round(float(it.get('duration') or 0), 1)}"
+        prev = dedup_map.get(sig)
+        if not prev or float(it.get("cost") or 0) >= float(prev.get("cost") or 0):
+            dedup_map[sig] = it
+    items = list(dedup_map.values())
     kw = (q or "").strip().lower()
     out = []
     for it in items:
@@ -147,7 +144,7 @@ def sync_from_workbench() -> dict:
         if skey in existing:
             continue
         title = j.get("displayName") or j.get("ocrTitle") or j.get("filename") or j["id"]
-        store.upsert_item(
+        saved = store.upsert_item(
             "cloud_assets",
             {
                 "vault": "qianchuan",
@@ -171,6 +168,8 @@ def sync_from_workbench() -> dict:
             },
             prefix="cv",
         )
+        from .asset_enrichment import auto_enrich_asset
+        auto_enrich_asset(saved["id"])
         added += 1
 
     for g in store.list_items("generations"):
@@ -179,7 +178,7 @@ def sync_from_workbench() -> dict:
             continue
         is_vid = g.get("kind") == "video"
         is_auto = bool(g.get("draftUrl"))
-        store.upsert_item(
+        saved = store.upsert_item(
             "cloud_assets",
             {
                 "vault": "qianchuan",
@@ -205,21 +204,26 @@ def sync_from_workbench() -> dict:
             },
             prefix="cv",
         )
+        from .asset_enrichment import auto_enrich_asset
+        auto_enrich_asset(saved["id"])
         added += 1
 
     all_items = store.list_items("cloud_assets")
     return {"added": added, "total": len(all_items)}
 
 
-def save_uploaded_asset(filename: str, raw_bytes: bytes, *, video_category: str = "其他", ai_tag: str = "待标记") -> dict:
+def save_uploaded_asset(filename: str, raw_bytes: bytes, *, source_path=None, video_category: str = "其他", ai_tag: str = "待标记") -> dict:
     """上传本地视频/图片到独立的「本地上传库」(vault='local_uploads')。"""
     safe_name = re.sub(r"[^\w.\u4e00-\u9fff-]+", "_", filename or f"upload_{int(time.time())}.mp4")
     ext = Path(safe_name).suffix.lower() or ".mp4"
     fname = f"up_{int(time.time() * 1000)}{ext}"
-    (CLOUD_VAULT_DIR / fname).write_bytes(raw_bytes)
+    if source_path:
+        __import__('os').replace(str(source_path),str(CLOUD_VAULT_DIR/fname))
+    else:(CLOUD_VAULT_DIR / fname).write_bytes(raw_bytes)
     is_vid = ext in (".mp4", ".mov", ".webm", ".mkv", ".m4v")
+    is_audio = ext in (".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg")
     url = f"/api/cloud/file/{fname}"
-    return store.upsert_item(
+    saved = store.upsert_item(
         "cloud_assets",
         {
             "vault": "local_uploads",
@@ -228,7 +232,7 @@ def save_uploaded_asset(filename: str, raw_bytes: bytes, *, video_category: str 
             "assetType": "本地上传",
             "videoCategory": video_category or "其他",
             "aiTag": ai_tag or "待标记",
-            "mediaKind": "video" if is_vid else "image",
+            "mediaKind": "video" if is_vid else "audio" if is_audio else "image",
             "previewUrl": url,
             "downloadUrl": url,
             "duration": 0,
@@ -243,20 +247,163 @@ def save_uploaded_asset(filename: str, raw_bytes: bytes, *, video_category: str 
         },
         prefix="cv",
     )
+    from .asset_enrichment import auto_enrich_asset
+    auto_enrich_asset(saved["id"])
+    return saved
 
 
 def update_cloud_asset(asset_id: str, patch: dict) -> dict | None:
     item = store.get_item("cloud_assets", asset_id)
     if not item:
         return None
-    for k in ("title", "videoCategory", "aiTag", "shopTag", "productName", "topicTag", "reviewStatus", "reviewNote"):
+    for k in ("title", "clipCategory", "videoCategory", "firstShotHookType", "categoryL2", "aiTag", "shopTag", "productName", "topicTag", "reviewStatus", "reviewNote", "accountId", "accountName", "storageTarget"):
         if k in patch:
             item[k] = str(patch[k] or "").strip()
+    if "title" in patch:
+        item["titleLocked"] = True
+    if "videoCategory" in patch or "firstShotHookType" in patch:
+        value = str(patch.get("firstShotHookType") or patch.get("videoCategory") or "").strip()
+        if value in THEME_CATEGORIES:
+            item["videoCategory"] = value
+            item["firstShotHookType"] = value
+            item["categoryLocked"] = True
     item["updatedAt"] = now_iso()
     return store.upsert_item("cloud_assets", item, prefix="cv")
 
 
+def delete_cloud_assets(asset_ids: list[str], delete_local_file: bool = True) -> dict:
+    """Remove cloud metadata and only unlink managed files with no remaining references."""
+    from .config import DATA_DIR
+    ids = list(dict.fromkeys(str(value).strip() for value in asset_ids if str(value).strip()))
+    if not ids or len(ids) > 500:
+        raise ValueError("请选择 1–500 条素材")
+    items = {str(item.get("id")): item for item in store.list_items("cloud_assets") if item.get("id")}
+    missing = [item_id for item_id in ids if item_id not in items]
+    if missing:
+        raise ValueError("部分素材已不存在：" + "、".join(missing[:5]))
+    candidate_paths = {}
+    for item_id in ids:
+        item = items[item_id]
+        for value in (item.get("mediaPath"), item.get("localPath")):
+            if value:
+                path = Path(str(value)).expanduser().resolve()
+                if path.is_file():
+                    candidate_paths.setdefault(str(path), set()).add(item_id)
+        for value in (item.get("previewUrl"), item.get("downloadUrl"), item.get("cloudUrl"), item.get("videoUrl")):
+            name = Path(str(value or "").split("?", 1)[0]).name
+            if name and (CLOUD_VAULT_DIR / name).is_file():
+                path = (CLOUD_VAULT_DIR / name).resolve()
+                candidate_paths.setdefault(str(path), set()).add(item_id)
+    for item_id in ids:
+        store.delete_item("cloud_assets", item_id)
+    freed = 0
+    removed_files = []
+    if delete_local_file:
+        roots = tuple(path.resolve() for path in (CLOUD_VAULT_DIR, LOCAL_VAULT_DIR, DATA_DIR / "media_cache"))
+        references = []
+        for collection in ("cloud_assets", "generations", "post_sources", "remix_clips", "storyboard_pool", "canvas_graphs", "remix_batches"):
+            references.extend(store.list_items(collection))
+        for raw_path, deleted_ids in candidate_paths.items():
+            path = Path(raw_path).resolve()
+            if not path.is_file() or not any(root == path or root in path.parents for root in roots):
+                continue
+            key_values = {str(path)}
+            if any(_asset_references_path(item, key_values, path) for item in references):
+                continue
+            size = path.stat().st_size
+            path.unlink(missing_ok=True)
+            freed += size
+            removed_files.append(path.name)
+    return {"ok": True, "deletedCount": len(ids), "freedBytes": freed, "freedMB": round(freed / 1048576, 2), "removedFiles": removed_files}
+
+
+def _asset_references_path(item: dict, keys: set[str], path: Path) -> bool:
+    for field in ("mediaPath", "localPath"):
+        value = item.get(field)
+        if value:
+            try:
+                if Path(str(value)).expanduser().resolve() == path:
+                    return True
+            except (OSError, ValueError):
+                pass
+    name = path.name
+    for field in ("previewUrl", "downloadUrl", "cloudUrl", "videoUrl", "url"):
+        value = str(item.get(field) or "").split("?", 1)[0]
+        if value and (value == str(path) or Path(value).name == name):
+            return True
+    return False
+
+
+def relocate_cloud_asset(asset_id: str, target: str = "local", account_id: str = "", clip_category: str = "", video_category: str = "", ai_tag: str = "", topic_tag: str = "") -> dict | None:
+    """Copy a local asset into the selected local/account vault and persist its classification."""
+    item = store.get_item("cloud_assets", asset_id)
+    if not item:
+        return None
+    from .edit_media import media_path
+    source = media_path(item)
+    account_id = re.sub(r"[^A-Za-z0-9_-]+", "_", str(account_id or "").strip())
+    if target.startswith("account:"):
+        account_id = re.sub(r"[^A-Za-z0-9_-]+", "_", target.split(":", 1)[1]) or account_id
+    if account_id:
+        account = next((x for x in list_qianchuan_accounts() if str(x.get("id")) == account_id), None)
+        if not account:
+            raise ValueError("千川账户不存在：" + account_id)
+        target_key = "account:" + account_id
+        root = LOCAL_VAULT_DIR / "accounts" / account_id
+        item["accountId"] = account_id
+        item["accountName"] = str(account.get("name") or account_id)
+        item["vault"] = "qianchuan"
+    else:
+        target_key = "local"
+        root = LOCAL_VAULT_DIR / "local"
+        item["accountId"] = ""
+        item["accountName"] = "本地库"
+        item["vault"] = "local_uploads"
+    category = re.sub(r"[^\w\u4e00-\u9fff-]+", "_", str(clip_category or item.get("clipCategory") or item.get("assetType") or "未分类").strip()) or "未分类"
+    folder = root / category
+    folder.mkdir(parents=True, exist_ok=True)
+    source_name = source.name
+    prefix = str(item["id"]) + "_"
+    while source_name.startswith(prefix): source_name = source_name[len(prefix):]
+    destination = folder / (prefix + source_name)
+    if source.resolve() != destination.resolve():
+        import shutil
+        shutil.copy2(source, destination)
+        for suffix in ('.srt', '.vtt'):
+            sidecar = source.with_suffix(suffix)
+            if sidecar.is_file(): shutil.copy2(sidecar, destination.with_suffix(suffix))
+        subtitles = source.with_name(source.stem + '_subtitles.srt')
+        if subtitles.is_file(): shutil.copy2(subtitles, destination.with_suffix('.srt'))
+    item.update({"clipCategory": clip_category or item.get("clipCategory") or "切片混剪", "videoCategory": video_category or item.get("videoCategory") or "其他", "aiTag": ai_tag or item.get("aiTag") or "待标记", "topicTag": topic_tag or item.get("topicTag") or "", "storageTarget": target_key, "localPath": str(destination), "syncStatus": "已归类落盘"})
+    return store.upsert_item("cloud_assets", item, prefix="cv")
+
+
+def archive_generated_asset(path, title: str, clip_category: str, storage_target: str = "local", account_id: str = "", video_category: str = "其他", ai_tag: str = "实拍+AI穿插", topic_tag: str = "", preview_url: str = "", download_url: str = "", duration: float = 0) -> dict:
+    """Register a generated edit in cloud metadata, then copy it into its chosen local vault."""
+    path = Path(path).resolve()
+    if not path.is_file() or DATA_DIR.resolve() not in path.parents:
+        raise ValueError("成片路径必须位于工作台 data 目录")
+    target = str(storage_target or "local")
+    if target != "local":
+        if target.startswith("account:"):
+            account_id = target.split(":", 1)[1]
+        target = "account:" + str(account_id)
+    item = store.upsert_item("cloud_assets", {
+        "title": str(title or path.stem), "vault": "local_uploads","sourceKey": "edit:"+path.stem,
+        "assetType": str(clip_category), "clipCategory": str(clip_category), "mediaKind": "video","kind":"video",
+        "previewUrl": preview_url,"downloadUrl": download_url,"mediaPath":str(path),
+        "videoCategory":str(video_category or "其他"),"aiTag":str(ai_tag or "待标记"),"topicTag":str(topic_tag or ""),
+        "shopTag":"","reviewStatus":"待审核","reviewNote":"","duration":float(duration or 0),"syncStatus":"本地云仓","createdAt":now_iso()
+    },prefix="cv")
+    saved=relocate_cloud_asset(item["id"],target=target,account_id=account_id,clip_category=clip_category,video_category=video_category,ai_tag=ai_tag,topic_tag=topic_tag)
+    if not saved: raise RuntimeError("成片已生成，但归档记录未能创建")
+    return saved
+
+
 def auto_tag_cloud_asset(asset_id: str) -> tuple[bool, dict | str]:
+    from .asset_enrichment import _enrich_sync
+    return _enrich_sync(asset_id)
+
     """用全局 AI 自动识别视频标题（无标题则按视频主题提炼）、主题类型框架、是否 AI 视频与检索标签。"""
     item = store.get_item("cloud_assets", asset_id)
     if not item:
@@ -335,17 +482,12 @@ def auto_tag_cloud_asset(asset_id: str) -> tuple[bool, dict | str]:
 
 def auto_tag_all_assets(vault: str = "qianchuan") -> dict:
     items = list_cloud_assets(vault=vault)
-    ok_n, fail_n = 0, 0
-    for it in items:
-        ok, _ = auto_tag_cloud_asset(it["id"])
-        if ok:
-            ok_n += 1
-        else:
-            fail_n += 1
-    return {"tagged": ok_n, "failed": fail_n, "total": len(items)}
+    from .asset_enrichment import enqueue_assets
+    result = enqueue_assets([it["id"] for it in items], missing_only=True)
+    return {"tagged": result["queued"], "failed": 0, "skipped": result["skipped"], "total": len(items), "async": True}
 
 
-def _try_live_cdp_qianchuan_fetch(aavid: str, start_date: str, end_date: str, max_count: int = 100) -> tuple[bool, list[dict] | str]:
+def _try_live_cdp_qianchuan_fetch(aavid: str, start_date: str, end_date: str, max_count: int = 500) -> tuple[bool, list[dict] | str]:
     """若本地千川 Chrome CDP (127.0.0.1:9333) 在线，只读按选定账户(aavid)与翻页上限拉取消耗/ROI/CTR/3s/5s 完播率。"""
     try:
         urllib.request.urlopen("http://127.0.0.1:9333/json/version", timeout=2).read()
@@ -354,6 +496,9 @@ def _try_live_cdp_qianchuan_fetch(aavid: str, start_date: str, end_date: str, ma
 
     try:
         import sys
+        _sp = "/Users/a11/b/lib/python3.15/site-packages"
+        if _sp not in sys.path:
+            sys.path.insert(0, _sp)
         import websocket  # type: ignore
         if str(QIANCHUAN_SCRIPTS_DIR) not in sys.path:
             sys.path.insert(0, str(QIANCHUAN_SCRIPTS_DIR))
@@ -459,12 +604,19 @@ def _extract_metric_num(stats: dict, keys: tuple[str, ...]) -> float | None:
     return None
 
 
+def _normalize_rate(value: float | None) -> float | None:
+    if value is None:
+        return None
+    number = float(value)
+    return round(number * 100 if 0 <= number <= 1 else number, 2)
+
+
 def sync_from_qianchuan(
     account_id: str = "",
     period: str = "7d",
     start_date: str = "",
     end_date: str = "",
-    max_count: int = 100,
+    max_count: int = 500,
 ) -> dict:
     """按所选千川账户(严格隔离) + 统计周期 + 同步条数上限拉取素材（优先 9333 实时只读拉取含 3s/5s 完播率）。"""
     use_aid = str(account_id or DEFAULT_QC_ACCOUNT_ID).strip()
@@ -499,6 +651,7 @@ def sync_from_qianchuan(
     existing_by_skey = {str(x.get("sourceKey") or ""): x for x in store.list_items("cloud_assets") if x.get("sourceKey")}
     added = 0
     updated = 0
+    enrich_ids: list[str] = []
     seen_ids: set[str] = set()
 
     for rows in rows_batches:
@@ -533,12 +686,12 @@ def sync_from_qianchuan(
             cost_val = float(r.get("cost") or _extract_metric_num(stats, ("statCost", "stat_cost")) or 0)
             roi_val = float(r.get("roi") or _extract_metric_num(stats, ("totalPrepayAndPayOrderRoi2", "prepayAndPayOrderRoi", "roi")) or 0)
             ctr_val = float(r.get("ctr") or _extract_metric_num(stats, ("ctr",)) or 0)
-            p3_val = _extract_metric_num(stats, ("playDuration3sRate", "play_duration_3s_rate", "play3sRate", "play3s"))
+            p3_val = _normalize_rate(_extract_metric_num(stats, ("playDuration3sRate", "play_duration_3s_rate", "play3sRate", "play3s")))
             if p3_val is None and r.get("play3s") not in (None, ""):
-                p3_val = round(float(r["play3s"]), 2)
-            p5_val = _extract_metric_num(stats, ("playDuration5sRate", "play_duration_5s_rate", "play5sRate", "play5s"))
+                p3_val = _normalize_rate(float(r["play3s"]))
+            p5_val = _normalize_rate(_extract_metric_num(stats, ("playDuration5sRate", "play_duration_5s_rate", "play5sRate", "play5s")))
             if p5_val is None and r.get("play5s") not in (None, ""):
-                p5_val = round(float(r["play5s"]), 2)
+                p5_val = _normalize_rate(float(r["play5s"]))
 
             tags_raw = r.get("tags") or []
             tags_str = "、".join([str(x).strip() for x in tags_raw if str(x).strip()]) if isinstance(tags_raw, list) else str(tags_raw or "")
@@ -570,12 +723,16 @@ def sync_from_qianchuan(
                     ex["qcPlay3s"] = p3_val
                 if p5_val is not None:
                     ex["qcPlay5s"] = p5_val
+                if p3_val is not None or p5_val is not None:
+                    ex["qcMetricSource"] = "千川视频素材列表接口" if live_ok else "千川本地快照字段"
                 ex["qcPeriod"] = period_label
-                store.upsert_item("cloud_assets", ex, prefix="cv")
+                saved = store.upsert_item("cloud_assets", ex, prefix="cv")
+                if not saved.get("firstShotHookType") or not saved.get("contentSummary"):
+                    enrich_ids.append(saved["id"])
                 updated += 1
                 continue
 
-            store.upsert_item(
+            saved = store.upsert_item(
                 "cloud_assets",
                 {
                     "vault": "qianchuan",
@@ -596,6 +753,7 @@ def sync_from_qianchuan(
                     "qcCtr": round(ctr_val, 2),
                     "qcPlay3s": p3_val,
                     "qcPlay5s": p5_val,
+                    "qcMetricSource": "千川视频素材列表接口" if live_ok else "千川本地快照字段",
                     "qcPeriod": period_label,
                     "shopTag": use_aname[:20],
                     "productName": "",
@@ -608,9 +766,17 @@ def sync_from_qianchuan(
                 },
                 prefix="cv",
             )
+            enrich_ids.append(saved["id"])
             added += 1
 
     all_acc = list_cloud_assets(vault="qianchuan", account_id=use_aid)
+    enrichment = {"queued": 0, "skipped": 0}
+    if enrich_ids:
+        try:
+            from .asset_enrichment import enqueue_assets
+            enrichment = enqueue_assets(enrich_ids, missing_only=True)
+        except Exception:
+            enrichment = {"queued": 0, "skipped": len(enrich_ids)}
     return {
         "ok": True,
         "live": live_ok,
@@ -621,5 +787,6 @@ def sync_from_qianchuan(
         "notice": notice,
         "added": added,
         "updated": updated,
+        "enrichmentQueued": enrichment.get("queued", 0),
         "total": len(all_acc),
     }

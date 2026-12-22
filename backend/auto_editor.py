@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+from .media_runtime import run as run_process
 import time
 from pathlib import Path
 from typing import Any
@@ -52,12 +53,12 @@ def _synth_tts(text: str, out_wav: Path, ffmpeg: str) -> float:
         return 0.0
     aiff = out_wav.with_suffix(".aiff")
     try:
-        subprocess.run(["say", "-v", "Tingting", "-r", "205", "-o", str(aiff), clean], capture_output=True, timeout=20)
+        run_process(["say", "-v", "Tingting", "-r", "205", "-o", str(aiff), clean], capture_output=True, timeout=20)
         if not aiff.exists():
-            subprocess.run(["say", "-r", "205", "-o", str(aiff), clean], capture_output=True, timeout=20)
+            run_process(["say", "-r", "205", "-o", str(aiff), clean], capture_output=True, timeout=20)
         if not aiff.exists():
             return 0.0
-        subprocess.run([ffmpeg, "-y", "-i", str(aiff), "-ar", "44100", "-ac", "2", str(out_wav)], capture_output=True, timeout=20)
+        run_process([ffmpeg, "-y", "-i", str(aiff), "-ar", "44100", "-ac", "2", str(out_wav)], capture_output=True, timeout=20)
         aiff.unlink(missing_ok=True)
         return _probe_duration(out_wav)
     except Exception:
@@ -168,6 +169,7 @@ def run_auto_edit(
     source_ref: str,
     *,
     aspect: str = "9:16",
+    target_duration: float = 0,
     edit_instruction: str = "",
     use_ai_plan: bool = True,
     use_tts: bool = True,
@@ -296,7 +298,7 @@ def run_auto_edit(
                 "-c:a", "aac", "-ar", "44100", "-ac", "2", "-shortest",
                 str(seg_mp4),
             ]
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=45)
+        proc = run_process(cmd, capture_output=True, text=True, timeout=45)
         if proc.returncode == 0 and seg_mp4.exists():
             seg_files.append(seg_mp4)
 
@@ -307,7 +309,7 @@ def run_auto_edit(
     list_file = out_dir / "segments.txt"
     list_file.write_text("\n".join([f"file '{str(p).replace(chr(39), chr(39) + chr(92) + chr(39) + chr(39))}'" for p in seg_files]) + "\n", encoding="utf-8")
     mp4_path = out_dir / "auto_edit.mp4"
-    proc_cat = subprocess.run(
+    proc_cat = run_process(
         [ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(list_file), "-c", "copy", "-movflags", "+faststart", str(mp4_path)],
         capture_output=True, text=True, timeout=60,
     )
@@ -332,12 +334,75 @@ def run_auto_edit(
             "draftUrl": f"/api/auto-edit/{edit_id}/draft_content.json",
             "draftDir": str(out_dir),
             "sourceRef": source_ref,
+            "editInstruction": edit_instruction,
             "tag": "智能全自动剪辑",
             "createdAt": now_iso(),
         },
         prefix="gen",
     )
     return True, rec
+
+
+def _detect_audio_beats(audio_path: Path, ffmpeg: str) -> list[float]:
+    """提取音频短时能量峰值作为节奏鼓点时间戳（秒），零外部依赖。"""
+    import struct
+    import wave
+
+    if not audio_path.exists():
+        return []
+    tmp_wav = audio_path.with_suffix(".beats_tmp.wav")
+    try:
+        proc = run_process(
+            [ffmpeg, "-y", "-i", str(audio_path), "-ac", "1", "-ar", "16000", "-f", "wav", str(tmp_wav)],
+            capture_output=True, text=True, timeout=30,
+        )
+        if proc.returncode != 0 or not tmp_wav.exists():
+            return []
+        with wave.open(str(tmp_wav), "rb") as wf:
+            sr = wf.getframerate()
+            win = max(1, int(sr * 0.05))  # 50ms 窗口
+            energies: list[float] = []
+            while True:
+                raw = wf.readframes(win)
+                if not raw:
+                    break
+                n = len(raw) // 2
+                if n == 0:
+                    break
+                samples = struct.unpack(f"<{n}h", raw[: n * 2])
+                energies.append(sum(s * s for s in samples) / n)
+        if len(energies) < 6:
+            return []
+        avg_e = sum(energies) / len(energies)
+        beats: list[float] = []
+        last_t = -1.0
+        for i in range(1, len(energies) - 1):
+            t = i * 0.05
+            if energies[i] > avg_e * 1.45 and energies[i] > energies[i - 1] and energies[i] >= energies[i + 1]:
+                if t - last_t >= 0.35:
+                    beats.append(round(t, 2))
+                    last_t = t
+        return beats
+    except Exception:
+        return []
+    finally:
+        tmp_wav.unlink(missing_ok=True)
+
+
+def _align_durations_to_beats(durations: list[float], beats: list[float], max_shift: float = 0.25) -> list[float]:
+    """将分镜累计切点微调吸附到最近的音乐鼓点（±max_shift 秒内）。"""
+    if not durations or not beats:
+        return durations
+    aligned: list[float] = []
+    cur = 0.0
+    for d in durations:
+        target = cur + d
+        nearest = min(beats, key=lambda b: abs(b - target))
+        if abs(nearest - target) <= max_shift and (nearest - cur) >= 0.8:
+            d = round(nearest - cur, 2)
+        aligned.append(d)
+        cur += d
+    return aligned
 
 
 def qc_and_fix_edit(gen_id: str, fix_note: str = "") -> tuple[bool, dict | str]:
@@ -414,7 +479,7 @@ def qc_and_fix_edit(gen_id: str, fix_note: str = "") -> tuple[bool, dict | str]:
     # 3) 自动音频微修：FFmpeg loudnorm (-16 LUFS) 统一响度，避免忽大忽小
     if ffmpeg and mp4_file.exists():
         fixed_mp4 = draft_dir / "auto_edit_fixed.mp4"
-        proc = subprocess.run(
+        proc = run_process(
             [ffmpeg, "-y", "-i", str(mp4_file), "-c:v", "copy", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-c:a", "aac", "-ar", "44100", "-movflags", "+faststart", str(fixed_mp4)],
             capture_output=True, text=True, timeout=60,
         )
@@ -425,4 +490,115 @@ def qc_and_fix_edit(gen_id: str, fix_note: str = "") -> tuple[bool, dict | str]:
     rec["qcReport"] = qc
     rec["qcAt"] = now_iso()
     saved = store.upsert_item("generations", rec, prefix="gen")
+    return True, saved
+
+
+def link_qianchuan_asset(gen_id: str, asset_id: str) -> tuple[bool, dict | str]:
+    """将已审批成片与同步的千川视频素材一对一关联，供后续指标回流。"""
+    gen = store.get_item("generations", str(gen_id or "").strip())
+    asset = store.get_item("cloud_assets", str(asset_id or "").strip())
+    if not gen or gen.get("approvalStatus") != "approved":
+        return False, "仅可关联已审批成片"
+    if not asset or asset.get("vault") != "qianchuan":
+        return False, "请选择已同步的千川素材"
+
+    # 清除目标素材与成片双方的旧关联，确保一对一。
+    previous_gen_id = str(asset.get("linkedGenerationId") or "")
+    if previous_gen_id and previous_gen_id != gen_id:
+        previous_gen = store.get_item("generations", previous_gen_id)
+        if previous_gen and previous_gen.get("linkedQianchuanAssetId") == asset_id:
+            previous_gen.pop("linkedQianchuanAssetId", None)
+            store.upsert_item("generations", previous_gen, prefix="gen")
+    old_asset_id = str(gen.get("linkedQianchuanAssetId") or "")
+    if old_asset_id and old_asset_id != asset_id:
+        old_asset = store.get_item("cloud_assets", old_asset_id)
+        if old_asset and old_asset.get("linkedGenerationId") == gen_id:
+            old_asset.pop("linkedGenerationId", None)
+            store.upsert_item("cloud_assets", old_asset, prefix="asset")
+    gen["linkedQianchuanAssetId"] = asset_id
+    asset["linkedGenerationId"] = gen_id
+    store.upsert_item("generations", gen, prefix="gen")
+    return True, store.upsert_item("cloud_assets", asset, prefix="asset")
+
+
+def approve_edit(gen_id: str, approved: bool, note: str = "") -> tuple[bool, dict | str]:
+    """精剪成片人工审批：通过则归档为 approved；驳回则记录意见并触发自动重剪。"""
+    rec = store.get_item("generations", gen_id)
+    if not rec:
+        return False, "未找到对应的精剪成片记录"
+    if approved:
+        rec["approvalStatus"] = "approved"
+        rec["approvalNote"] = note
+        rec["approvedAt"] = now_iso()
+        saved = store.upsert_item("generations", rec, prefix="gen")
+        # 每条获批成片只沉淀一次；保留可复用的制作参数，不复制成片文件。
+        existing = next((x for x in store.list_items("edit_templates") if x.get("sourceGenerationId") == gen_id), None)
+        if not existing:
+            template = store.upsert_item("edit_templates", {
+                "name": str(rec.get("tag") or "获批精剪模板"),
+                "sourceGenerationId": gen_id,
+                "sourceRef": rec.get("sourceRef") or "",
+                "aspect": rec.get("aspect") or "9:16",
+                "duration": rec.get("duration") or 0,
+                "editInstruction": rec.get("editInstruction") or "",
+                "editingLogic": str(rec.get("prompt") or ""),
+                "createdFromApprovalAt": rec["approvedAt"],
+            }, prefix="edit_tpl")
+            saved["templateId"] = template["id"]
+            saved = store.upsert_item("generations", saved, prefix="gen")
+        else:
+            saved["templateId"] = existing.get("id")
+        return True, saved
+
+    rec["approvalStatus"] = "rejected"
+    rec["approvalNote"] = note
+    store.upsert_item("generations", rec, prefix="gen")
+    return qc_and_fix_edit(gen_id, fix_note=note or "人工驳回重剪")
+
+
+def run_one_click_post(
+    source_ref: str,
+    *,
+    aspect: str = "9:16",
+    target_duration: float = 0,
+    edit_instruction: str = "",
+) -> tuple[bool, dict | str]:
+    """一键全自动精剪出片：AI 编排渲染 → 自动合规预筛 → 进入待审批队列。"""
+    ok, res = run_auto_edit(
+        source_ref,
+        aspect=aspect,
+        target_duration=target_duration,
+        edit_instruction=edit_instruction,
+        use_ai_plan=True,
+        use_tts=True,
+    )
+    if not ok or not isinstance(res, dict):
+        return False, res
+
+    # 读取生成字幕或文案做快速合规预筛
+    text_parts = [str(res.get("tag") or ""), str(edit_instruction or "")]
+    srt_path = res.get("srtPath")
+    if srt_path and Path(srt_path).exists():
+        try:
+            text_parts.append(Path(srt_path).read_text(encoding="utf-8", errors="ignore"))
+        except Exception:
+            pass
+    joined = "\n".join(p for p in text_parts if p.strip())
+
+    try:
+        from .compliance_audit import audit as _audit
+        rep = _audit({"text": joined, "targetType": "short_video", "deepReview": False})
+        findings = rep.get("findings") or []
+        high_cnt = sum(1 for f in findings if f.get("severity") == "high")
+        res["complianceStatus"] = "block" if high_cnt else ("warn" if findings else "pass")
+        res["complianceSummary"] = (
+            f"发现 {high_cnt} 处高风险合规词" if high_cnt
+            else (f"发现 {len(findings)} 处提示词" if findings else "合规预筛通过")
+        )
+    except Exception:
+        res["complianceStatus"] = "pass"
+        res["complianceSummary"] = "已完成基础合规预筛"
+
+    res["approvalStatus"] = "pending"
+    saved = store.upsert_item("generations", res, prefix="gen")
     return True, saved

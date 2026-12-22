@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from .ai_client import call_llm, resolve_ai_config
-from .rea_adapter import load_raw_breakdown, resolve_safe_asset
+from .rea_adapter import list_all_jobs, load_raw_breakdown, resolve_safe_asset
 from .store import now_iso, store
 from .storyboard import build_director_breakdown
 
@@ -578,6 +578,11 @@ def archive_reverse_pack_topic(job_id: str, patch: dict) -> dict | None:
     for k in ("topicCategory", "grade", "targetTrack", "hookMechanism", "retentionDrivers", "commentBait", "reusableFormula", "whyItWorks"):
         if k in patch:
             va[k] = str(patch[k] or "").strip()
+    if "title" in patch:
+        title = str(patch.get("title") or "").strip()[:160]
+        if title:
+            va["title"] = title
+            va["titleLocked"] = True
     if "topicTags" in patch:
         raw_tags = patch["topicTags"]
         if isinstance(raw_tags, str):
@@ -615,6 +620,24 @@ def remove_archived_topic(job_id: str) -> bool:
 def list_archived_topics(category: str = "") -> list[dict]:
     """按爆款选题分类列出已存档的反推爆款库。"""
     packs = store.list_items("reverse_packs")
+    jobs = {str(x.get("id") or ""): x for x in list_all_jobs()}
+    refs_by_job: dict[str, dict] = {}
+    for asset in store.list_items("cloud_assets") + store.list_items("hot_radar"):
+        source_key = str(asset.get("sourceKey") or "")
+        ref_job = str(asset.get("jobId") or asset.get("sourceJobId") or "")
+        if not ref_job and source_key.startswith("job:"):
+            ref_job = source_key[4:]
+        if ref_job and any(asset.get(k) is not None for k in ("qcPlay3s", "qcRoi", "qcCost", "duration")):
+            previous = refs_by_job.get(ref_job) or {}
+            score = sum(asset.get(k) is not None for k in ("qcPlay3s", "qcRoi", "qcCost", "duration"))
+            previous_score = sum(previous.get(k) is not None for k in ("qcPlay3s", "qcRoi", "qcCost", "duration"))
+            if score > previous_score:
+                refs_by_job[ref_job] = asset
+    usage_by_job: dict[str, int] = {}
+    for creative in store.list_items("creative_projects"):
+        source_job = str(creative.get("sourceJobId") or "")
+        if source_job:
+            usage_by_job[source_job] = usage_by_job.get(source_job, 0) + 1
     out = []
     for p in packs:
         va = p.get("viralAnalysis") or {}
@@ -624,19 +647,40 @@ def list_archived_topics(category: str = "") -> list[dict]:
         if category and category != "全部" and cat != category:
             continue
         shots = p.get("shotPrompts") or []
+        job_id = str(p.get("jobId") or p.get("id") or "")
+        job = jobs.get(job_id) or {}
+        filename = str(job.get("filename") or "")
+        script = p.get("scriptDetail") or {}
+        metrics = refs_by_job.get(job_id) or {}
         out.append(
             {
-                "jobId": p.get("jobId") or p.get("id"),
+                "jobId": job_id,
                 "displayName": p.get("displayName") or p.get("jobId"),
+                "title": va.get("title") or p.get("displayName") or p.get("jobId"),
+                "titleLocked": bool(va.get("titleLocked")),
+                "displayNameLocked": bool(p.get("displayNameLocked")),
                 "topicCategory": cat or "其他选题",
                 "topicTags": va.get("topicTags") or [],
                 "grade": va.get("grade") or "—",
                 "targetTrack": va.get("targetTrack") or "",
                 "hookMechanism": va.get("hookMechanism") or "",
+                "emotionalTriggers": va.get("emotionalTriggers") or [],
                 "reusableFormula": va.get("reusableFormula") or "",
+                "whyItWorks": va.get("whyItWorks") or "",
+                "retentionDrivers": va.get("retentionDrivers") or "",
+                "commentBait": va.get("commentBait") or "",
+                "coreHook": script.get("coreHook") or "",
+                "pacingSummary": script.get("pacingSummary") or "",
+                "fullVoiceoverText": script.get("fullVoiceoverText") or "",
                 "analyzedWithVision": bool(p.get("analyzedWithVision")),
                 "shotCount": len(shots),
+                "duration": job.get("duration") if job.get("duration") is not None else metrics.get("duration"),
+                "qcPlay3s": metrics.get("qcPlay3s"),
+                "qcRoi": metrics.get("qcRoi"),
+                "qcCost": metrics.get("qcCost"),
+                "usageCount": usage_by_job.get(job_id, 0),
                 "thumbUrl": shots[0].get("thumbUrl") if shots else "",
+                "videoUrl": ("/api/rea/asset/%s/%s" % (job_id, filename)) if filename.lower().endswith((".mp4", ".mov", ".mkv", ".webm")) else "",
                 "archivedAt": p.get("archivedAt") or p.get("updatedAt") or "",
             }
         )
@@ -1015,6 +1059,66 @@ def generate_storybook_from_job(job_id: str, extra_note: str = "") -> tuple[bool
     }
     saved = save_reverse_pack(job_id, pack)
     return True, saved
+
+
+def export_viral_analysis_report(pack: dict, metrics: dict | None = None) -> str:
+    """Export the compact editorial analysis without AI prompts or storybook data."""
+    va = pack.get("viralAnalysis") or {}
+    sd = pack.get("scriptDetail") or {}
+    rb = pack.get("replicationBlueprint") or {}
+    metrics = metrics or {}
+
+    def v(value: Any) -> str:
+        text = "" if value is None else str(value).strip()
+        return text if text else "—"
+
+    def percent(value: Any) -> str:
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            return "—"
+        if 0 <= number <= 1:
+            number *= 100
+        return f"{number:.1f}%"
+
+    def cell(value: Any) -> str:
+        return v(value).replace("|", "／").replace("\n", " ")
+
+    lines = [
+        f"# 爆点分析报告 · {pack.get('displayName') or va.get('title') or pack.get('jobId')}",
+        "",
+        f"> 原片任务：{pack.get('jobId') or '—'} · 赛道：{v(va.get('targetTrack'))} · 分类：{v(va.get('topicCategory'))} · 评级：{v(va.get('grade'))}",
+        f"> 时长：{v(metrics.get('duration'))}{' 秒' if metrics.get('duration') is not None else ''} · 镜数：{metrics.get('shotCount', len(pack.get('shotPrompts') or []))} · 视觉反推：{'已完成' if pack.get('analyzedWithVision') else '未完成（仅实测拆解字段）'}",
+        f"> 3 秒播放率：{percent(metrics.get('qcPlay3s'))} · ROI：{v(metrics.get('qcRoi'))} · 消耗：{v(metrics.get('qcCost'))}",
+        "",
+        "## 爆点归因",
+        f"- **一句话结论**：{v(va.get('whyItWorks'))}",
+        f"- **前 3 秒钩子**：{v(va.get('hookMechanism') or sd.get('coreHook'))}",
+        f"- **情绪触发**：{'；'.join(str(x) for x in (va.get('emotionalTriggers') or []) if str(x).strip()) or '—'}",
+        f"- **留存驱动**：{v(va.get('retentionDrivers'))}",
+        f"- **评论诱因**：{v(va.get('commentBait'))}",
+        f"- **节奏概括**：{v(sd.get('pacingSummary'))}",
+        "",
+        "## 节拍结构",
+        "| 时间 | 叙事作用 | 画面动作 | 口播 / 字幕 |",
+        "|---|---|---|---|",
+    ]
+    for row in sd.get("rows") or []:
+        if not isinstance(row, dict):
+            continue
+        lines.append(
+            f"| {cell(row.get('start'))}–{cell(row.get('end'))}s | {cell(row.get('narrativeRole'))} | "
+            f"{cell(row.get('actionDesc'))} | {cell(row.get('voiceover') or row.get('overlay'))} |"
+        )
+    lines += ["", "## 完整口播稿", "", chr(96) * 3 + "text", v(sd.get("fullVoiceoverText")), chr(96) * 3, "", "## 可复用方法", ""]
+    lines += [
+        f"- **母公式**：{v(va.get('reusableFormula'))}",
+        f"- **必须保留**：{'；'.join(str(x) for x in (rb.get('mustKeep') or []) if str(x).strip()) or '—'}",
+        f"- **可替换项**：{'；'.join(str(x) for x in (rb.get('canReplace') or []) if str(x).strip()) or '—'}",
+        f"- **避坑**：{v(rb.get('pitfalls'))}",
+        "",
+    ]
+    return "\n".join(lines)
 
 
 def export_reverse_pack_md(pack: dict) -> str:

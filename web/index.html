@@ -4,10 +4,30 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>编导工作台 · Director Workbench</title>
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233b82f6'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/styles.css?v=20261221c">
   <link rel="stylesheet" href="/canvas.css">
 </head>
 <body>
+  <!-- 登录 / 注册门禁 -->
+  <div id="authGate" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(248,250,252,.98);align-items:center;justify-content:center;padding:20px">
+    <div class="card" style="width:100%;max-width:400px;padding:24px;box-shadow:0 12px 32px rgba(15,23,42,.08)">
+      <div class="card-head" style="margin-bottom:14px">
+        <h2 id="authTitle">登录编导工作台</h2>
+        <span class="badge ok">🔒 账号鉴权</span>
+      </div>
+      <div class="form-grid" style="grid-template-columns:1fr;gap:10px">
+        <label><span>手机号或邮箱 *</span><input id="authAccount" class="input" placeholder="11位手机号 或 name@example.com"></label>
+        <label><span>密码（至少 6 位）*</span><input id="authPassword" class="input" type="password" placeholder="请输入密码"></label>
+        <label id="authNickWrap" hidden><span>昵称（可选）</span><input id="authNickname" class="input" placeholder="如：编导小王"></label>
+      </div>
+      <div id="authErr" class="muted" style="color:#dc2626;margin-top:8px;font-size:12px" hidden></div>
+      <div class="row-gap" style="margin-top:14px">
+        <button class="btn primary grow" id="btnAuthSubmit" type="button">登录进入</button>
+        <button class="btn" id="btnAuthToggle" type="button">去注册</button>
+      </div>
+    </div>
+  </div>
   <div class="shell">
     <!-- 极简左侧导航 -->
     <aside class="sidebar">
@@ -20,30 +40,22 @@
       </div>
 
       <nav class="nav" id="mainNav">
-        <div class="nav-group">工作流</div>
-        <button class="nav-item active" data-view="jobs">
-          <span>🎬</span><span>1. 拆片任务池</span><em class="nav-count" id="cntJobs">0</em>
-        </button>
-        <button class="nav-item" data-view="reverse">
-          <span>🎞️</span><span>2. 拆解与反推</span>
-        </button>
-        <button class="nav-item" data-view="creative">
-          <span>🚀</span><span>3. AI 爆款升级</span><em class="nav-count" id="cntCreatives">0</em>
-        </button>
-        <button class="nav-item" data-view="studio">
-          <span>🎨</span><span>4. AI 创作画布</span><em class="nav-count" id="cntGens">0</em>
-        </button>
-        <button class="nav-item" data-view="batch">
-          <span>⚡</span><span>5. 批量工作流</span><em class="nav-count" id="cntBatches">0</em>
-        </button>
-        <button class="nav-item" data-view="cloud">
-          <span>☁️</span><span>6. 云端视频库</span><em class="nav-count" id="cntCloud">0</em>
-        </button>
-        <button class="nav-item" data-view="hub">
-          <span>🔥</span><span>7. 爆点库与导出</span><em class="nav-count" id="cntTopics">0</em>
-        </button>
-        <button class="nav-item" data-view="remix"><span>🥢</span><span>8. 筷子混剪</span></button>
-        <button class="nav-item" data-view="post"><span>✂️</span><span>9. 精剪与后期</span></button>
+        <div class="nav-group">阶段一 · 找爆款</div>
+        <button class="nav-item" data-view="radar"><span>🔥</span><span>1. 热点素材榜</span></button>
+        <button class="nav-item" data-view="analytics"><span>📊</span><span>2. 爆款模板统计</span></button>
+        <button class="nav-item" data-view="hub"><span>✨</span><span>3. 爆点库与导出</span><em class="nav-count" id="cntTopics">0</em></button>
+        <div class="nav-group">阶段二 · 拆与写</div>
+        <button class="nav-item active" data-view="jobs"><span>🎬</span><span>4. 拆片任务池</span><em class="nav-count" id="cntJobs">0</em></button>
+        <button class="nav-item" data-view="reverse"><span>🎞️</span><span>5. 拆解与反推</span></button>
+        <button class="nav-item" data-view="creative"><span>🚀</span><span>6. 单视频爆款升级</span><em class="nav-count" id="cntCreatives">0</em></button>
+        <button class="nav-item" data-view="batch"><span>⚡</span><span>7. 多视频批量升级</span><em class="nav-count" id="cntBatches">0</em></button>
+        <div class="nav-group">阶段三 · 生与剪</div>
+        <button class="nav-item" data-view="studio"><span>🎨</span><span>8. AI 创作画布</span><em class="nav-count" id="cntGens">0</em></button>
+        <button class="nav-item" data-view="post" hidden style="display:none"><span>✂️</span><span>单条精剪微调</span></button>
+        <button class="nav-item" data-view="remix"><span>✂️</span><span>9. 千川一键混剪</span></button>
+        <div class="nav-group">阶段四 · 管与审</div>
+        <button class="nav-item" data-view="cloud"><span>☁️</span><span>11. 云端视频库</span><em class="nav-count" id="cntCloud">0</em></button>
+        <button class="nav-item" data-view="compliance"><span>🛡️</span><span>12. 合规与查重</span></button>
 
         <div class="nav-group">配置</div>
         <button class="nav-item" data-view="products">
@@ -132,17 +144,41 @@
         </section>
 
         <section class="view" id="view-post">
+          <div class="card workbench-tabs"><button class="btn" data-editing-mode="remix">批量混剪出片</button><button class="btn primary" data-editing-mode="post">单条精剪微调</button><span class="muted">共享分镜收纳池 · 可调整顺序、位置与入出点</span></div>
           <div class="split-layout">
             <div class="card side-list"><div class="card-head"><h2>✂️ 精剪配置台</h2></div>
-              <label><span>画幅</span><select id="postAspect" class="select" style="width:100%"><option>9:16</option><option>16:9</option><option>1:1</option></select></label>
+              <label><span>本地素材文件夹</span><input id="postSourceDirectory" class="input" style="width:100%" placeholder="/Users/a11/Desktop/精剪素材"></label><button class="btn small" id="btnPostImportFolder" style="width:100%;margin-top:6px">导入此目录素材</button>
+              <label style="display:block;margin-top:10px"><span>素材输入（最多 10 个）</span><select id="postSourceAssets" class="select" multiple size="6" style="width:100%"></select></label><button class="btn small" id="btnPostAnalyze" style="width:100%;margin-top:6px">👁 AI 自主阅片并编排</button>
+              <details class="more-opt" id="sharedPoolPanel" open><summary>共享分镜收纳池（账号 → 来源文件 → 6 槽位）</summary>
+                <div class="row-gap" style="flex-wrap:wrap;gap:6px;margin:6px 0">
+                  <select id="poolAccountFilter" class="select small" style="width:auto"><option value="">全部账号</option></select>
+                  <select id="poolSourceFilter" class="select small" style="width:auto"><option value="">全部来源文件</option></select>
+                  <select id="poolSlotFilter" class="select small" style="width:auto"><option value="">全部槽位</option><option value="hook">钩子</option><option value="pain">痛点</option><option value="demo">卖点</option><option value="scene">场景</option><option value="contrast">对比</option><option value="cta">结尾</option></select>
+                </div>
+                <div id="poolGrid" class="tpl-grid" style="max-height:260px;overflow:auto"></div>
+                <div class="muted" id="poolSelectedHint" style="margin-top:6px;font-size:12px">点选分镜后，在时间轴上用「前/后插入」或「替换当前镜头」。</div>
+              </details>
+              <div class="form-grid" style="margin-top:8px">
+                <label><span>尺寸画幅</span><select id="postAspect" class="select" style="width:100%"><option>9:16</option><option>16:9</option><option>1:1</option><option>3:4</option></select></label>
+                <label><span>目标时长（秒，允许 ±10 秒；0=不校验）</span><input id="postTargetDuration" class="input" type="number" min="0" max="600" step="1" value="30" placeholder="如 15 / 30 / 60"></label>
+              </div>
               <label style="display:block;margin-top:10px"><span>全片情绪与剪辑要求</span><textarea id="postInstruction" class="textarea" rows="3" placeholder="开头快切，中段实测，结尾清晰 CTA"></textarea></label>
+              <label style="display:block;margin-top:8px"><span>段间转场</span><select id="postTransition" class="select" style="width:100%"><option value="hard">硬切</option><option value="fade" selected>叠化 (xfade)</option><option value="slideleft">左滑</option><option value="wipeleft">擦除</option><option value="fadeblack">闪黑</option></select></label>
+              <label style="display:block;margin-top:8px"><span>顶部标题花字（可选）</span><input id="postTitleText" class="input" style="width:100%" placeholder="如：3秒教你辨真假"></label>
               <label style="display:block;margin-top:10px"><span>背景音乐素材（可选）</span><select id="postBgm" class="select" style="width:100%"></select></label>
+              <label style="display:block;margin-top:8px"><span>成品归类</span><select id="postClipCategory" class="select" style="width:100%"><option>AI精剪</option><option>复刻成片</option><option>升级成片</option></select></label>
+              <label style="display:block;margin-top:8px"><span>存放去向</span><select id="postStorageTarget" class="select" style="width:100%"><option value="local">本地成品库</option><option value="account">指定千川账户目录</option></select></label>
+              <select id="postStorageAccount" class="select" style="width:100%;margin-top:6px" hidden></select>
+              <label style="display:block;margin-top:8px"><span>成品标签</span><input id="postTopicTag" class="input" style="width:100%" placeholder="产品卖点 / 内容关键词"></label>
               <label class="chk" style="display:flex;flex-direction:row;gap:6px;margin-top:10px"><input type="checkbox" id="postTts" checked>生成分段中文口播</label>
               <label class="chk" style="display:flex;flex-direction:row;gap:6px;margin-top:6px"><input type="checkbox" id="postUseBgm">混入背景音乐并统一响度</label>
-              <button class="btn primary" id="btnPostEdit" style="width:100%;margin-top:10px">✂️ 渲染精剪成片 + 剪映分轨草稿</button>
+              <label style="display:block;margin-top:10px"><span>获批精剪模板</span><select id="postEditTemplate" class="select" style="width:100%"><option value="">选择已审批模板…</option></select></label>
+              <button class="btn small" id="btnPostApplyTemplate" type="button" style="width:100%;margin-top:6px">套用模板画幅、时长与剪辑要求</button>
+              <button class="btn accent" id="btnPostAutoPipeline" type="button" style="width:100%;margin-top:10px">⚡ 一键全自动出片（含合规预筛）</button>
+              <button class="btn primary" id="btnPostEdit" style="width:100%;margin-top:6px">✂️ 渲染精剪成片 + 剪映分轨草稿</button>
             </div>
             <div class="editor-pane">
-              <div class="card"><div class="card-head"><div><h2>五段式精剪轨</h2><div class="muted">可选镜头、设置入出点、口播、节奏和字幕；拖动卡片调序</div></div><button class="btn small ghost" id="btnPostDiagnose">🧠 AI 剪辑思维诊断</button></div><div id="postTimeline"></div><button class="btn small" id="btnPostAddSegment" style="margin-top:10px">＋ 添加剪辑段</button><div id="postDiagnosis" style="margin-top:12px"></div></div>
+              <div class="card"><div class="card-head"><div><h2>AI 剪辑师决策方案与时间线</h2><div class="muted">精剪O规则：hook 是注意力机制，不是固定第一段；按语义因果连接镜头。句子完整不等于叙事闭环，结尾必须收束或 CTA；功效/促销声明另做证据审查。</div></div><button class="btn small ghost" id="btnPostDiagnose">🧠 规则诊断</button></div><div id="postAiPlan"></div><div id="postTimeline"></div><button class="btn small" id="btnPostAddSegment" style="margin-top:10px">＋ 添加镜头</button><div id="postDiagnosis" style="margin-top:12px"></div></div>
               <div class="card" style="margin-top:16px"><div class="card-head"><h2>精剪成片</h2><button class="btn small" id="btnPostRefresh">刷新作品</button></div><div id="postGallery" class="tpl-grid"></div></div>
             </div>
           </div>
@@ -151,7 +187,26 @@
         <section class="view" id="view-remix">
           <div class="split-layout">
             <div class="card side-list">
-              <div class="card-head"><h2>🥢 混剪配置台</h2></div>
+              <div class="card-head"><h2>🥢 千川素材一键智能混剪</h2></div>
+              <p class="muted" style="margin:0 0 12px">只需选择千川账户、成片时长和视频条数，系统自动取该账户跑量前 10 条视频作为参考素材，智能切镜并批量合成。</p>
+              <label><span>千川素材账户</span><select id="remixSourceAccount" class="select" style="width:100%"><option value="">正在加载账户…</option></select></label>
+              <label style="display:block;margin-top:10px"><span>目标成片时长（允许 ±10 秒）</span><select id="remixAutoDuration" class="select" style="width:100%"><option value="15">15 秒</option><option value="25" selected>25 秒</option><option value="35">35 秒</option><option value="60">60 秒</option><option value="custom">自定义时长…</option></select><input id="remixAutoDurationCustom" class="input" type="number" min="5" max="180" step="1" placeholder="输入 5–180 秒" style="width:100%;margin-top:6px" hidden></label>
+              <label style="display:block;margin-top:10px"><span>视频条数</span><input id="remixOneClickCount" class="input" type="number" min="1" max="20" step="1" value="1" placeholder="1–20" style="width:100%"></label>
+              <label style="display:block;margin-top:10px"><span>开头类型数量（不同开场形式，最多 6 种）</span><select id="remixHookTypeCount" class="select" style="width:100%"><option value="1">1 种</option><option value="2">2 种</option><option value="3" selected>3 种</option><option value="4">4 种</option><option value="5">5 种</option><option value="6">6 种（全部）</option></select><span class="muted" style="font-size:11px;display:block;margin-top:4px">问题/损失 · 前后反差 · 动作演示 · 结果证据 · 提问 · 优惠行动，每条各用一种开头</span></label>
+              <label style="display:block;margin-top:10px"><span>剪辑思路（中段卖点与结尾如何替换；留空用默认）</span><textarea id="remixOneClickInstruction" class="textarea" rows="3" placeholder="前3秒强反差开场，中段逐条实测卖点，结尾明确促单；不同成片的中段卖点与结尾各不相同"></textarea></label>
+              <label style="display:block;margin-top:10px"><span>视频间重合度上限（素材不重复率）</span><select id="remixMaxOverlap" class="select" style="width:100%"><option value="0.5">≤50%（强差异化）</option><option value="0.7">≤70%</option><option value="0.8" selected>≤80%（默认）</option></select></label>
+              <label class="chk" style="display:flex;flex-direction:row;gap:6px;margin-top:10px"><input type="checkbox" id="remixUseHighlight" checked>口播高光识别（API 看画面+逐字稿，只截高光片段剪切）</label>
+              <button class="btn primary" id="btnRemixAuto" style="width:100%;margin-top:14px">🥢 一键智能混剪</button>
+              <div class="legacy-remix">
+              <label><span>本地素材文件夹路径</span><input id="remixDirectory" class="input" style="width:100%" placeholder="/Users/a11/Desktop/保鲜袋素材"></label>
+              <label style="display:block;margin-top:8px"><span>云库素材（可多选，与文件夹任选其一）</span><select id="remixAutoCloudAssets" class="select" multiple size="4" style="width:100%"></select></label>
+              <label style="display:block;margin-top:10px"><span>剪辑思路</span><textarea id="remixInstruction" class="textarea" rows="3" placeholder="前3秒用视觉痛点开场，中段快切展示实测，结尾强促单"></textarea></label>
+              <label style="display:block;margin-top:10px"><span>旧版目标时长</span><select id="remixLegacyDuration" class="select"><option value="15">15 秒</option><option value="25">25 秒</option><option value="35">35 秒</option></select></label><label style="display:block;margin-top:8px"><span>旧版生成条数</span><select id="remixAutoCount" class="select"><option>5</option><option>10</option><option>20</option></select></label>
+              <label style="display:block;margin-top:8px"><span>差异化强度</span><select id="remixAutoDedup" class="select"><option value="standard">标准微裁 / 变速 / 调色</option><option value="light">轻度微裁 / 变速</option><option value="off">关闭</option></select></label>
+              <label class="chk" style="display:flex;flex-direction:row;gap:6px;margin-top:8px"><input type="checkbox" id="remixAutoTts">自动中文配音（macOS say）</label>
+              <label style="display:block;margin-top:8px"><span>口播文案轮换（可选，每行一条）</span><textarea id="remixAutoVoice" class="textarea" rows="2" placeholder="填写口播后开启自动配音"></textarea></label>
+              <label style="display:block;margin-top:8px"><span>成品存放去向</span><select id="remixStorageTarget" class="select" style="width:100%"><option value="local">本地成品库</option><option value="account">指定千川账户目录</option></select></label>
+              <select id="remixStorageAccount" class="select" style="width:100%;margin-top:6px" hidden></select>
               <label><span>爆款素材产出思路</span><select id="remixFormula" class="select" style="width:100%"><option value="standard">标准转化：钩子 → 痛点 → 卖点 → 场景 → 背书 → 结尾</option><option value="fast">强钩子快转化：钩子 → 卖点 → 场景 → 结尾</option><option value="proof">实测背书：钩子 → 痛点 → 卖点 → 对比背书 → 结尾</option></select></label>
               <label style="display:block;margin-top:10px"><span>从拆片任务导入镜头</span><select id="remixJob" class="select" style="width:100%"></select></label>
               <label style="display:block;margin-top:8px"><span>分镜自动归类</span><select id="remixJobSlot" class="select" style="width:100%"><option value="auto">按拆片标签 / 标题自动归类</option><option value="hook">统一归入钩子</option><option value="pain">统一归入痛点</option><option value="demo">统一归入卖点</option><option value="scene">统一归入使用场景</option><option value="contrast">统一归入对比背书</option><option value="cta">统一归入结尾</option></select></label>
@@ -163,10 +218,30 @@
               <div class="muted" id="remixComboCount" style="margin:12px 0">当前可组合上限：0 条</div>
               <div class="form-grid"><label><span>目标条数</span><select id="remixCount" class="select"><option>3</option><option>5</option><option>10</option><option>20</option></select></label><label><span>去重强度</span><select id="remixDedup" class="select"><option value="light">轻度</option><option value="standard" selected>标准</option><option value="off">关闭</option></select></label></div>
               <label style="display:block;margin-top:8px"><span>口播/字幕轮换（每行一条，可留空）</span><textarea id="remixVoice" class="textarea" rows="3" placeholder="可选：每行一条"></textarea></label>
-              <label class="chk" style="display:flex;flex-direction:row;gap:6px;margin-top:8px"><input type="checkbox" id="remixTts">自动中文配音（macOS say）</label>
-              <button class="btn primary" id="btnRemixGenerate" style="width:100%;margin-top:10px">🥢 按爆款思路批量拼剪</button>
+              <label class="chk" style="display:flex;flex-direction:row;gap:6px;margin-top:8px"><input type="checkbox" id="remixSourceAudio" checked>使用原素材自带音频与字幕（推荐，原声直接用）</label>
+              <label class="chk" style="display:flex;flex-direction:row;gap:6px;margin-top:6px"><input type="checkbox" id="remixTts" disabled>自动中文配音（macOS say，与原素材音频互斥）</label>
+              <label class="chk" style="display:flex;flex-direction:row;gap:6px;margin-top:6px"><input type="checkbox" id="remixMuteOutput">静音输出（成片不带任何声音）</label>
+              <button class="btn" id="btnRemixGenerate" style="width:100%;margin-top:10px">🥢 按爆款思路批量拼剪</button>
+              </div>
             </div>
-            <div class="card editor-pane"><div class="card-head"><h2>混剪批次与成品</h2><button class="btn small" id="btnRemixRefresh">刷新进度</button></div><div id="remixBatches" class="tpl-grid"></div></div>
+            <div class="card editor-pane">
+              <div class="card-head" style="flex-wrap:wrap;gap:8px">
+                <h2>混剪批次与成品</h2>
+                <div class="row-gap" style="flex-wrap:wrap;gap:8px;margin-left:auto">
+                  <label class="chk" style="display:flex;flex-direction:row;align-items:center;gap:4px;font-size:12px"><input type="checkbox" id="remixSelectAll">全选</label>
+                  <button class="btn small primary" id="btnRemixAddLocal">添加到本地素材库</button>
+                  <button class="btn small danger ghost" id="btnRemixDeleteSelected">删除所选</button>
+                  <button class="btn small" id="btnRemixRefresh">刷新进度</button>
+                </div>
+              </div>
+              <div class="row-gap" style="flex-wrap:wrap;gap:8px;margin:0 0 10px;padding:8px 10px;border-radius:8px;background:#f8fafc;border:1px solid var(--line)">
+                <label style="font-size:12px"><span>按素材筛选删除：</span><select id="remixSourceFilter" class="select" style="min-width:200px"><option value="">选择素材来源…</option></select></label>
+                <button class="btn small danger ghost" id="btnRemixDeleteBySource">删除该素材相关成片</button>
+                <span class="muted" id="remixSourceHint" style="font-size:11px"></span>
+              </div>
+              <div id="remixLearningBanner" class="muted" style="font-size:12px;margin:0 0 12px;padding:8px 10px;border-radius:8px;background:#f8fafc;border:1px solid var(--line)">剪辑逻辑自优化：正在加载学习档案…</div>
+              <div id="remixBatches" class="tpl-grid"></div>
+            </div>
           </div>
         </section>
 
@@ -185,31 +260,15 @@
               </div>
             </div>
 
-            <details class="more-opt" style="margin-top:8px">
-              <summary>反推参数（目标视频引擎 / 绑定产品 Brief）</summary>
-              <div class="row-gap" style="margin-top:8px">
-                <select id="bdEngineSelect" class="select">
-                  <option value="seedance-2.0">Seedance 2.0（即梦）</option>
-                  <option value="minimax-h3">MiniMax H3（海螺）</option>
-                  <option value="kling-3.0">Kling 3.0（可灵）</option>
-                  <option value="veo-3.1">Veo 3.1</option>
-                  <option value="universal">通用图生视频</option>
-                </select>
-                <select id="revProductSelect" class="select"></select>
-              </div>
-            </details>
-
             <div class="kpi-row" id="bdKpis"></div>
             <div class="truth-banner" id="bdTruthBanner" hidden></div>
 
             <div class="tabs bd-tabs" id="bdSubTabs">
               <button class="tab active" data-bdtab="shots">🎞️ 分镜墙</button>
               <button class="tab" data-bdtab="viral">🔥 爆点分析</button>
-              <button class="tab" data-bdtab="global">🧭 全局与负面词</button>
-              <button class="tab" data-bdtab="characters">🧑 人物资产</button>
-              <button class="tab" data-bdtab="scenes">🏠 场景资产</button>
               <button class="tab" data-bdtab="script">📝 脚本</button>
               <button class="tab" data-bdtab="prompts">📖 AI 故事本生成</button>
+              <details class="more-menu"><summary id="bdAdvancedSummary">⋯ 制作资产（高级）</summary><div class="more-menu-panel"><button class="tab" data-bdtab="global">🧭 全局与负面词</button><button class="tab" data-bdtab="characters">🧑 人物资产</button><button class="tab" data-bdtab="scenes">🏠 场景资产</button></div></details>
             </div>
           </div>
 
@@ -253,30 +312,35 @@
             <div class="card side-list">
               <div class="card-head" style="margin-bottom:10px">
                 <h2>AI 爆款升级</h2>
-                <div class="tabs" id="crModeTabs" style="margin:0">
-                  <button class="tab active" data-crmode="single">🎯 单视频精创</button>
-                  <button class="tab" data-crmode="multi">⚡ 多视频批量</button>
+                <div class="row-gap" style="margin:0">
+                  <span class="badge blue">🎯 单视频精创</span>
+                  <button type="button" class="btn small" id="btnGoBatchUpgrade">⚡ 多视频批量 →</button>
                 </div>
               </div>
-              <!-- 单视频精创表单 -->
-              <div id="crSingleForm" class="form-grid" style="grid-template-columns:1fr; gap:8px; margin-bottom:12px; padding-bottom:12px; border-bottom:1px solid var(--line)">
-                <label><span>拆片源视频</span><select id="crSourceJob" class="select" style="width:100%"></select></label>
-                <label>
-                  <span style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-                    <span>绑定产品（可选 · 支持抓鸣哥工作台或手填）</span>
+              <!-- 单视频精创表单（方案 A：分组对齐版） -->
+              <div id="crSingleForm" class="form-grid" style="grid-template-columns:minmax(0,1fr); gap:10px; margin-bottom:12px; padding-bottom:12px; border-bottom:1px solid var(--line)">
+                <div style="background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px">
+                  <span style="font-size:12px;font-weight:600;color:var(--text)">1. 拆片源视频</span>
+                  <select id="crSourceJob" class="select" style="width:100%"></select>
+                </div>
+                <div style="background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+                    <span style="font-size:12px;font-weight:600;color:var(--text)">2. 绑定产品（可选）</span>
                     <button type="button" class="btn small" id="btnSyncMinggeCr">🔄 抓鸣哥产品</button>
-                  </span>
-                  <input id="crProductSearch" class="input" placeholder="🔍 关键词搜索产品（名称/品类/卖点）" style="margin-bottom:4px">
+                  </div>
+                  <input id="crProductSearch" class="input" placeholder="🔍 搜索产品名称 / 品类 / 卖点">
                   <select id="crProduct" class="select" style="width:100%"></select>
-                </label>
-                <label>
-                  <span style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-                    <span>想要的爆款选题 *（可手填或 AI 给方向）</span>
-                    <button type="button" class="btn small" id="btnAiSuggestThemes">✨ AI 推荐选题</button>
-                  </span>
-                  <input id="crTheme" class="input" placeholder="手填选题，或点右上角「✨ AI 推荐选题」挑一个">
-                </label>
-                <div id="crThemeChips" class="row-gap" style="flex-wrap:wrap;gap:6px" hidden></div>
+                </div>
+                <div style="background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px">
+                  <span style="font-size:12px;font-weight:600;color:var(--text)">3. 爆款选题 *</span>
+                  <input id="crTheme" class="input" placeholder="手填选题，或点下方「✨ AI 推荐选题」">
+                  <div class="row-gap" style="gap:6px;align-items:center">
+                    <select id="crThemeCount" class="select small" style="width:76px"><option value="5">5 条</option><option value="10">10 条</option></select>
+                    <button type="button" class="btn small grow" id="btnAiSuggestThemes">✨ AI 推荐选题</button>
+                  </div>
+                  <div id="crThemeChips" class="row-gap" style="flex-wrap:wrap;gap:6px" hidden></div>
+                  <button type="button" class="btn small" id="btnThemeToBatch" style="margin-top:2px" hidden>➕ 一键追加到批量升级队列</button>
+                </div>
                 <label><span>目标时长</span>
                   <select id="crDuration" class="select" style="width:100%">
                     <option value="">沿用原片时长</option>
@@ -304,7 +368,7 @@
 
                 <details class="more-opt">
                   <summary>更多选项（引擎 / 镜数 / 产品）</summary>
-                  <div class="form-grid" style="grid-template-columns:1fr; gap:7px; margin-top:8px">
+                  <div class="form-grid" style="grid-template-columns:minmax(0,1fr); gap:7px; margin-top:8px">
                     <label><span>目标 AI 引擎</span>
                       <select id="crEngine" class="select" style="width:100%">
                         <option value="seedance-2.0">Seedance 2.0（即梦）</option>
@@ -321,36 +385,13 @@
                 <button class="btn primary" id="btnGenCreativeAi" style="width:100%; margin-top:4px">✨ AI 生成爆款升级方案</button>
               </div>
 
-              <!-- 多视频批量升级表单 -->
-              <div id="crMultiForm" class="form-grid" style="grid-template-columns:1fr; gap:8px; margin-bottom:12px; padding-bottom:12px; border-bottom:1px solid var(--line)" hidden>
-                <label><span>多选拆片源视频（按住 Cmd/Ctrl 多选）</span>
-                  <select id="crMultiJobs" class="select" multiple size="3" style="width:100%"></select>
-                </label>
-                <label><span>多选产品（或留空改用下方多行选题）</span>
-                  <input id="crMultiProdSearch" class="input" placeholder="🔍 关键词过滤产品…" style="margin-bottom:4px">
-                  <select id="crMultiProducts" class="select" multiple size="4" style="width:100%"></select>
-                </label>
-                <label><span>或多行批量选题（每行 1 个）</span>
-                  <textarea id="crMultiThemes" class="textarea" rows="3" placeholder="每行一个爆款选题…"></textarea>
-                </label>
-                <label><span>统一时长 / 升级方向</span>
-                  <input id="crMultiDirection" class="input" placeholder="如：45秒，前3秒强反转，突出产品卖点">
-                </label>
-                <label><span>🛡️ 试产暂停保护</span>
-                  <select id="crMultiPilot" class="select" style="width:100%">
-                    <option value="2" selected>先跑前 2 条暂停抽检（推荐）</option>
-                    <option value="1">先跑前 1 条暂停抽检</option>
-                    <option value="0">不暂停，跑完全部</option>
-                  </select>
-                </label>
-                <button class="btn primary" id="btnGenCreativeBatch" style="width:100%; margin-top:4px">⚡ 启动多视频批量升级</button>
-              </div>
+              <label style="display:block;margin:8px 0"><span>升级方案产品筛选</span><select id="creativeProductFilter" class="select" style="width:100%"><option value="">全部产品</option></select></label>
               <div id="creativeList" class="item-list"></div>
             </div>
 
             <div class="card editor-pane">
               <div id="creativeEmpty" class="empty-box">
-                在左侧选源视频、填爆款选题，点击 <b>✨ AI 生成爆款升级方案</b> 即可产出全套二创方案（无原片画面干扰）。
+                在左侧选源视频、填爆款选题，点击 <b>✨ AI 生成爆款升级方案</b> 即可产出全套二创方案。多视频请进入「7. 多视频批量升级」。
               </div>
               <div id="creativeDetail" hidden>
                 <div class="bd-meta" style="margin-bottom:10px">
@@ -359,18 +400,15 @@
                     <div class="muted" id="crDetailMeta">—</div>
                   </div>
                   <div class="row-gap">
-                    <button class="btn primary small" id="btnSaveCreative">保存</button>
-                    <button class="btn small" id="btnCreativeToSheets">去导出中心 →</button>
-                    <button class="btn small danger ghost" id="btnDeleteCreative">删除</button>
+                    <button class="btn primary small" id="btnCreativeToSheets">📤 导出执行单</button>
+                    <details class="more-menu"><summary>⋯ 更多</summary><div class="more-menu-panel"><button class="btn small" id="btnSaveCreative">保存</button><button class="btn small danger ghost" id="btnDeleteCreative">删除方案</button></div></details>
                   </div>
                 </div>
                 <div class="truth-banner err" id="crTabooAlert" hidden></div>
                 <div class="tabs" id="crSubTabs">
                   <button class="tab active" data-crtab="concept">💡 企划与爆点</button>
-                  <button class="tab" data-crtab="global">🧭 全局与负面词</button>
-                  <button class="tab" data-crtab="characters">🧑 人物资产</button>
-                  <button class="tab" data-crtab="scenes">🏠 场景资产</button>
                   <button class="tab" data-crtab="shots">🎞️ 分镜与 Prompt</button>
+                  <details class="more-menu"><summary id="crAdvancedSummary">⋯ 制作资产（高级）</summary><div class="more-menu-panel"><button class="tab" data-crtab="global">🧭 全局与负面词</button><button class="tab" data-crtab="characters">🧑 人物资产</button><button class="tab" data-crtab="scenes">🏠 场景资产</button></div></details>
                 </div>
                 <div class="cr-subview active" id="crsub-concept"></div>
                 <div class="cr-subview" id="crsub-global"></div>
@@ -388,8 +426,6 @@
             <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
               <div class="row-gap" style="flex-wrap:wrap;gap:8px">
                 <select id="canvasProjectSelect" class="select" style="max-width:200px" title="画布项目"></select>
-                <button class="btn small" id="btnCanvasNew">＋ 新建画布</button>
-                <button class="btn small danger ghost" id="btnCanvasDelete">删除项目</button>
                 <select id="stSourceSelect" class="select" style="max-width:250px"></select>
                 <button class="btn primary small" id="btnCanvasAutoFlow">✨ 一键搭建全资产连线流</button>
                 <button class="btn accent small" id="btnCanvasRunFlow">▶ 从头执行整条流</button>
@@ -406,11 +442,8 @@
               </div>
               <div class="row-gap" style="gap:6px">
                 <span class="muted" id="canvasLinkHint" style="font-size:11.5px">拖动标题移动 · 点右侧蓝点→左侧灰点连线 · 点连线删除</span>
-                <button class="btn small" id="btnCanvasFit">适配画布</button><button class="btn small" id="btnCanvas100">100%</button>
-                <button class="btn small" id="btnCanvasArrange">自动整理</button>
                 <button class="btn small" id="btnCanvasSave">💾 保存画布</button>
-                <button class="btn small ghost" id="btnGoImgApi">🔑 配生图/视频API</button>
-                <button class="btn small danger ghost" id="btnCanvasClear">清空</button>
+                <details class="more-menu" id="canvasToolsMenu"><summary>⚙️ 画布工具</summary><div class="more-menu-panel"><button class="btn small" id="btnCanvasNew">＋ 新建画布</button><button class="btn small" id="btnCanvasFit">适配画布</button><button class="btn small" id="btnCanvas100">100%</button><button class="btn small" id="btnCanvasArrange">自动整理</button><button class="btn small" id="btnGoImgApi">🔑 配生图/视频 API</button><button class="btn small danger ghost" id="btnCanvasClear">清空画布</button><button class="btn small danger ghost" id="btnCanvasDelete">删除项目</button></div></details>
               </div>
             </div>
           </div>
@@ -428,22 +461,29 @@
           <div class="split-layout">
             <div class="card side-list">
               <div class="card-head"><h2>⚡ 新建批量工作流</h2></div>
-              <div class="form-grid" style="grid-template-columns:1fr;gap:8px">
+              <div class="form-grid" style="grid-template-columns:minmax(0,1fr);gap:8px">
                 <label><span>工作流模式</span>
                   <select id="bwMode" class="select" style="width:100%">
                     <option value="batch_upgrade">🚀 批量爆款升级（拆片模板 × 多产品/多选题）</option>
                     <option value="batch_reverse">🎞️ 批量 AI 看图反推 + 故事本生成</option>
                   </select>
                 </label>
-                <label><span>选择拆片源视频（可多选，按住 Cmd/Ctrl）</span>
+                <label><span>选择拆片源视频（勾选支持多选）</span>
                   <select id="bwJobs" class="select" multiple size="3" style="width:100%"></select>
                 </label>
                 <div id="bwUpgradeOpts" style="display:flex;flex-direction:column;gap:8px">
-                  <label><span>勾选产品（支持多选，按住 Cmd/Ctrl；不选则按下方多行选题裂变）</span>
+                  <label><span>勾选产品（勾选支持多选；不选则按下方多行选题裂变）</span>
                     <input id="bwProdSearch" class="input" placeholder="🔍 关键词过滤产品…" style="margin-bottom:4px">
                     <select id="bwProducts" class="select" multiple size="5" style="width:100%"></select>
                   </label>
                   <label><span>或多行批量选题（每行 1 个选题，未选产品时生效）</span>
+                    <div class="row-gap" style="flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px">
+                      <button type="button" class="btn small" id="btnBwAiThemes">✨ AI 批量生成选题</button>
+                      <select id="bwThemeCount" class="select small" style="width:auto"><option>5</option><option>10</option><option>15</option><option>20</option></select>
+                      <select id="bwThemeAngle" class="select small" style="width:auto"><option value="">角度不限</option><option>反转</option><option>痛点</option><option>对比</option><option>口播</option><option>强带货</option><option>AI奇观</option></select>
+                      <details class="more-menu"><summary>写入选题 ▾</summary><div class="more-menu-panel"><button type="button" class="btn small" id="btnBwThemeCover">覆盖文本框</button><button type="button" class="btn small" id="btnBwThemeAppend">追加到文本框</button></div></details>
+                    </div>
+                    <div id="bwThemeCards" class="row-gap" style="flex-wrap:wrap;gap:6px"></div>
                     <textarea id="bwThemes" class="textarea" rows="3" placeholder="每行填一个爆款选题，如：&#10;假如全城保鲜袋都失效了&#10;冰箱串味大灾难"></textarea>
                   </label>
                   <label><span>统一目标时长 / 升级方向</span>
@@ -484,21 +524,25 @@
                   <div class="tabs" id="cloudVaultTabs" style="margin:0">
                     <button class="tab active" data-vault="qianchuan">千川与工作台</button>
                     <button class="tab" data-vault="local_uploads">本地上传库</button>
+                    <button class="tab" data-vault="storyboard">🎬 混剪素材库</button>
+                    <button class="tab" data-vault="creative_plans">✨ 升级方案</button>
                   </div>
                   <select id="cloudAccountSelect" class="select" style="max-width:220px"></select>
                   <input id="cloudSearch" class="input" placeholder="🔍 搜索标题、主题、标签…" style="flex:1;min-width:160px;max-width:280px">
                 </div>
 
                 <div class="row-gap" style="gap:6px">
-                  <button class="btn small" id="btnToggleCloudFilters">🎚️ 筛选与周期</button>
+                  <button class="btn small" id="btnToggleCloudFilters" hidden style="display:none">🎚️ 筛选与周期</button>
+                  <button class="btn small" id="btnQianchuanLogin" type="button">🔑 千川登录 / 切号</button>
                   <button class="btn primary small" id="btnCloudPrimaryAction">🔄 同步千川</button>
-                  <input type="file" id="cloudFileInput" accept="video/*,image/*" hidden>
+                  <input type="file" id="cloudFileInput" accept="video/*,image/*,audio/*" hidden>
                   <details class="more-menu" id="cloudMoreMenu">
-                    <summary>⋯ 更多</summary>
+                    <summary>⚙️ 库管理与配置</summary>
                     <div class="more-menu-panel">
                       <button class="btn small" id="btnCloudUpload">⬆️ 上传到本地上传库</button>
                       <button class="btn small" id="btnCloudSync">📦 归档工作台素材</button>
                       <button class="btn small" id="btnCloudAutoTagAll">✨ AI 批量识别标题打标</button>
+                      <button class="btn small" id="btnCloudReclassifyFirstShot">🎬 按首镜类型重算</button>
                       <button class="btn small" id="btnAddQcAccount">＋ 添加千川账户 ID</button>
                       <button class="btn small" id="btnGoCloudCfg">⚙️ 配置 S3 / OSS 云端</button>
                     </div>
@@ -526,7 +570,7 @@
                     <option value="500">同步 Top 500（5页）</option>
                     <option value="3000">全量翻页</option>
                   </select>
-                  <button class="btn small primary" id="btnSyncPeriod">立即同步</button>
+                  <button class="btn small" id="btnSyncPeriod">立即同步</button>
                   <span class="muted" id="cloudPeriodNotice" style="font-size:11.5px"></span>
                 </div>
 
@@ -564,6 +608,7 @@
                       <option value="需返工">需返工</option>
                     </select>
                   </label>
+                  <label class="filter-field"><span>合规预筛</span><select id="cloudComplianceFilter" class="select"><option value="全部">全部</option><option value="未审">未审</option><option value="高风险">有高风险</option><option value="需复核">需复核</option><option value="未发现">未发现命中</option></select></label>
                   <label class="filter-field"><span>千川消耗</span>
                     <select id="cloudMinCost" class="select">
                       <option value="0">不限</option>
@@ -602,7 +647,7 @@
                   <label class="filter-field"><span>排序方式</span>
                     <select id="cloudSortBy" class="select">
                       <option value="default">默认排序</option>
-                      <option value="cost_desc">消耗从高到低</option>
+                      <option value="cost_desc" selected>消耗从高到低</option>
                       <option value="roi_desc">ROI 从高到低</option>
                       <option value="p3_desc">3s 完播率</option>
                       <option value="p5_desc">5s 完播率</option>
@@ -620,6 +665,18 @@
               </div>
 
               <div class="kpi-row" id="cloudKpis" style="margin-top:10px"></div>
+              <div class="row-gap" id="storyboardFilters" style="margin-top:10px;flex-wrap:wrap" hidden>
+                <select class="select" id="storyboardAccountFilter"><option value="">全部账号</option></select>
+                <select class="select" id="storyboardSourceFilter"><option value="">全部来源文件</option></select>
+                <select class="select" id="storyboardSlotFilter"><option value="">全部槽位</option><option value="hook">钩子</option><option value="pain">痛点</option><option value="demo">核心卖点</option><option value="scene">使用场景</option><option value="contrast">对比背书</option><option value="cta">结尾</option></select>
+                <span class="muted">按账号 → 来源文件分组</span>
+              </div>
+              <div class="row-gap cloud-batch-toolbar" id="cloudBatchToolbar" style="margin-top:10px;position:sticky;top:8px;z-index:5;background:#fff;padding:8px;border:1px solid var(--line);border-radius:10px" hidden>
+                <label class="chk" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="cloudSelectPage"><span>全选本页</span></label>
+                <span class="muted" id="cloudSelectionCount">已选 0 条</span>
+                <button class="btn small danger" id="btnCloudBatchDelete">🗑️ 批量删除</button>
+                <button class="btn small" id="btnCloudBatchAudit">🛡️ 一键审核所选</button>
+              </div>
             </div>
 
             <div id="cloudAssetGrid" class="tpl-grid"></div>
@@ -631,20 +688,84 @@
           </div>
         </section>
 
+        <section class="view" id="view-radar">
+          <div class="card"><div class="card-head"><div><h2>🔥 热点素材榜</h2><div class="muted">新手可直接点「立即抓取」；登录和手动采集在高级操作里</div></div><button class="btn primary small" id="btnRadarRefresh">🚀 立即抓取</button></div><details class="more-opt"><summary>⚙️ 浏览器登录与手动采集（高级）</summary><div class="form-grid" style="margin:8px 0"><label><span>榜单平台</span><select id="radarBrowserProvider" class="select"><option value="giant">巨量创意（视频灵感榜）</option><option value="kaogujia">考古加创意版（带货爆款榜）</option><option value="tiktok">TikTok Creative Center</option><option value="xiaohongshu">小红书聚光 / 蒲公英</option><option value="kuaishou">快手磁力金牛</option><option value="channels">微信视频号（电商罗盘）</option></select></label><div class="row-gap" style="align-items:end"><button class="btn small" id="btnRadarBrowserEnsure">启动抓取浏览器</button><button class="btn small" id="btnRadarBrowserStatus">检测登录状态</button><button class="btn small" id="btnRadarBrowserOpen">打开榜单 / 去登录</button><button class="btn primary small" id="btnRadarBrowserCapture">采集当前榜单</button></div><div id="radarBrowserStatus" class="muted" aria-live="polite" style="margin-top:6px"></div></div>
+            <div class="card" style="margin-top:10px;padding:10px;background:var(--panel-2,rgba(0,0,0,.02))">
+              <div class="card-head"><div><h2 style="font-size:15px">🔐 登录中心 · 扫码一次长期保留</h2><div class="muted">登录态保存在本机独立浏览器配置目录（Cookie 已落盘），重启服务/浏览器都无需重复登录</div></div><button class="btn small primary" id="btnRadarLoginAll">一键打开全部平台登录</button></div>
+              <div id="radarLoginState" class="row-gap" style="flex-wrap:wrap;gap:8px;margin-top:8px"></div>
+              <div class="muted" id="radarLoginMeta" style="margin-top:6px;font-size:12px"></div>
+            </div></details>
+            <div class="form-grid"><label><span>来源平台</span><input id="radarPlatform" type="hidden" value="all"><div id="radarPlatforms" class="platform-pills"></div></label><label><span>一级类目</span><select id="radarCategory" class="select"><option value="">全部类目</option><option>家居日用</option><option>滋补保健</option><option>美妆个护</option><option>食品饮料</option><option>3C数码</option><option>服饰鞋包</option><option>母婴宠物</option><option>运动户外</option><option>汽车用品</option><option>图书文教</option><option>珠宝配饰</option><option>鲜花园艺</option></select></label><label><span>二级类目</span><select id="radarSubcategory" class="select"><option value="">全部细类</option></select></label><label><span>周期</span><select id="radarPeriod" class="select"><option value="7d">近 7 天</option><option value="30d">近 30 天</option></select></label><label><span>数量</span><select id="radarLimit" class="select"><option>10</option><option selected>20</option><option>50</option><option>100</option><option>200</option><option>500</option><option value="custom">自定义</option></select><input class="input" id="radarLimitCustom" type="number" min="1" max="500" placeholder="自定义条数" hidden></label><label><span>三级品类词（人工填，系统按词找）</span><div class="row-gap" style="gap:5px"><input class="input" id="radarKeyword" placeholder="如：保鲜袋, 筋膜枪, 车载吸尘器（多个用逗号分隔）" style="flex:1"><button class="btn small primary" id="btnRadarKeywordFind" title="按三级品类词在榜单与采集结果中查找">🔍 按词查找</button></div></label></div><label class="chk" style="margin-top:8px"><input id="radarOnlyNew" type="checkbox" checked>仅看库内未有的新素材</label>
+            <div id="radarSourceStatus" class="muted"></div><div id="radarStatus" class="truth-banner blue" style="margin-top:12px"></div><div id="radarRows" class="tpl-grid"></div>
+            <details class="more-opt"><summary>外部数据源设置</summary><p class="muted">填写已开通的 JSON / CSV 榜单地址。支持 {category}、{subcategory}、{period}、{limit}、{keyword} 参数。需要登录的数据源可导出后导入。</p><div class="form-grid"><label>来源名称<input id="radarSourceName" class="input" placeholder="数据源名称"></label><label>平台<select id="radarSourcePlatform" class="select"></select></label><label class="full">数据源地址<input id="radarSourceUrl" class="input" type="url" placeholder="https://…"></label></div><button class="btn small" id="btnSaveRadarSource">保存数据源</button><div id="radarSources"></div></details><details class="more-opt"><summary>导入榜单 CSV / JSON</summary><textarea id="radarImportData" class="textarea" rows="5" placeholder="title,themeCategory,qcCost,qcRoi,qcPlay3s,qcPlay5s,period"></textarea><button class="btn small" id="btnRadarImport">导入真实榜单数据</button></details>
+          </div>
+        </section>
+        <section class="view" id="view-compliance">
+          <div class="card batch-audit-panel">
+            <div class="card-head"><div><h2>🛡️ 添加素材，一键审核</h2><p class="muted">同时预筛画面/文本规则，并与本批视频、千川全部账户、本地库、历史成片查重。</p></div></div>
+            <div class="form-grid">
+              <label><span>批量添加待检视频</span><input id="complianceTempUpload" class="input" type="file" accept="video/*,.mp4,.mov,.m4v,.mkv,.webm,.avi" multiple></label>
+              <div id="complianceUploadState" class="muted" aria-live="polite"></div>
+              <label class="full"><span>从素材库选择已有视频（可多选）</span><select id="complianceAssets" class="select" multiple size="8"></select></label>
+            </div>
+            <div id="batchAuditProgress" class="muted" aria-live="polite" style="margin:10px 0"></div>
+            <button class="btn primary" id="btnBatchAudit">🛡️ 一键审核</button>
+          </div>
+          <div id="batchAuditKpis" class="handoff-kpis"></div>
+          <div id="batchAuditResults" class="audit-results"></div>
+          <details class="more-opt"><summary>规则库与白名单（全 12 类目 · 增删改 / 启用禁用 / 误报豁免）</summary>
+            <div class="row-gap" style="flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0">
+              <label class="chk" style="flex-direction:row;align-items:center;gap:4px"><span>类目筛选</span><select id="complianceRuleFilter" class="select small" style="width:auto"><option value="">全部类目</option></select></label>
+              <button class="btn small" id="btnComplianceRuleRefresh">↻ 刷新规则</button>
+            </div>
+            <div id="complianceRuleList" style="max-height:280px;overflow:auto"></div>
+            <div style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px">
+              <b style="font-size:13px">＋ 新增自定义规则</b>
+              <div class="form-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px">
+                <label><span>规则名称</span><input id="complianceRuleTitle" class="input" placeholder="如：虚假检测报告"></label>
+                <label><span>适用类目</span><select id="complianceRuleCategory" class="select"></select></label>
+                <label><span>风险等级</span><select id="complianceRuleSeverity" class="select"><option value="high">high（拦截）</option><option value="medium" selected>medium（复核）</option><option value="low">low（提示）</option></select></label>
+                <label><span>法规依据</span><input id="complianceRuleLegal" class="input" placeholder="如：广告法第九条"></label>
+                <label class="full"><span>命中词条（逗号分隔）</span><input id="complianceRuleTerms" class="input" placeholder="如：国家级,全网最低,永久"></label>
+                <label><span>语境豁免正则（逗号分隔）</span><input id="complianceRuleExempt" class="input" placeholder="如：不承诺100%,100%纯棉"></label>
+                <label><span>安全替换表达（逗号分隔）</span><input id="complianceRuleSafe" class="input" placeholder="如：表现优秀,以实测为准"></label>
+              </div>
+              <button class="btn small" id="btnComplianceAddRule" style="margin-top:8px">保存自定义规则</button>
+            </div>
+            <div style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px">
+              <b style="font-size:13px">语境豁免白名单</b>
+              <div class="row-gap" style="gap:6px;align-items:center;margin-top:6px">
+                <input id="complianceWhitelistPhrase" class="input" style="flex:1" placeholder="输入要豁免的短语，如：100%纯棉">
+                <button class="btn small" id="btnComplianceWhitelistAdd">加入白名单</button>
+              </div>
+              <div id="complianceWhitelistList" class="row-gap" style="flex-wrap:wrap;gap:6px;margin-top:8px"></div>
+            </div>
+          </details>
+        </section>
+        <section class="view" id="view-analytics"><div class="card"><div class="card-head"><div><h2>📊 爆款模板统计</h2><p class="muted">真实归档样本 · 缺失指标显示为 —</p></div><div class="row-gap"><select class="select" id="analyticsCategory"><option value="">全部类目</option></select><select class="select" id="analyticsPeriod"><option value="7d">近 7 天</option><option value="30d" selected>近 30 天</option><option value="all">全部</option></select><select class="select" id="analyticsAccount"><option value="">全部账户</option></select><select class="select" id="analyticsAiTag"><option value="">全部 AI 属性</option><option>纯AI视频</option><option>实拍+AI穿插</option><option>纯实拍</option></select><button class="btn primary small" id="btnAnalyticsRefresh">刷新</button></div></div><div id="analyticsKpis" class="kpi-row"></div><div class="analytics-chart-grid"><div class="card analytics-chart-card"><div class="card-head"><b>二级类目 · 爆款指数与 ROI</b><span class="muted">有记录才绘制</span></div><div id="analyticsTrend" class="analytics-trend"></div></div><div class="card analytics-chart-card"><div class="card-head"><b>Top 脚本框架 · 样本占比</b><span class="muted">0–100</span></div><div id="analyticsTop" class="analytics-top"></div></div></div><div class="card analytics-distribution"><div class="card-head"><b>类目分布</b><span id="analyticsDistribution" class="muted"></span></div><div id="analyticsDistributionBars"></div></div><div id="analyticsTemplates" class="fold-list"></div><div class="muted" id="analyticsFormula"></div><button class="btn small" id="btnCleanCache">清理过期媒体缓存</button></div></section>
+
         <!-- 5. 爆点库与导出（爆点收集库 + 导出中心合二为一） -->
         <section class="view" id="view-hub">
           <div class="rp-stack">
             <!-- 上半：爆点收集库（可分类筛选、可删除、可一键导出反推手册） -->
             <div class="card">
-              <div class="card-head">
-                <h2>🔥 爆点收集库</h2>
-                <div class="preset-bar" id="topicFilterBar"></div>
+              <div class="card-head topic-archive-head">
+                <div><h2>🔥 爆点收集库</h2><span class="muted" id="topicArchiveCount"></span></div>
+                <div class="topic-archive-tools">
+                  <input class="input" id="topicSearch" placeholder="搜索标题、钩子、公式、口播词…" aria-label="搜索爆点库">
+                  <select class="select" id="topicCategoryFilter" aria-label="按分类筛选"><option value="全部">全部分类</option></select>
+                  <select class="select" id="topicGradeFilter" aria-label="按评级筛选"><option value="全部">全部评级</option><option value="S">S 级</option><option value="A">A 级</option><option value="B">B 级</option></select>
+                  <select class="select" id="topicExportFormat" aria-label="对比表格式"><option value="csv">CSV</option><option value="md">Markdown</option></select>
+                  <button type="button" class="btn small" id="btnExportTopicCompare">📊 导出当前列表</button>
+                </div>
               </div>
-              <div id="topicArchiveGrid" class="tpl-grid"></div>
+              <div id="topicArchiveGrid" class="fold-list"></div>
             </div>
 
-            <!-- 下半：执行单与总包导出中心 -->
-            <div class="card">
+            <!-- 执行单是二创产物，默认收起以突出参考视频分析。 -->
+            <details class="card finished-fold" id="sheetExportPanel">
+              <summary>📋 二创执行单导出（拍摄 / 剪辑 / AI 生成）</summary>
+              <div class="finished-fold-body">
               <div class="card-head">
                 <div class="row-gap">
                   <h2>📋 执行单导出中心</h2>
@@ -652,7 +773,7 @@
                 </div>
                 <div class="row-gap">
                   <button class="btn small" id="btnCopySheet">复制</button>
-                  <button class="btn primary small" id="btnDownloadSheet">下载 .md</button>
+                  <button class="btn small" id="btnDownloadSheet">下载 .md</button>
                 </div>
               </div>
               <div class="tabs" id="sheetTabs">
@@ -662,8 +783,9 @@
                 <button class="tab" data-sheet="full">📦 完整总包</button>
               </div>
               <div class="truth-banner err" id="sheetTabooAlert" hidden></div>
-              <pre id="sheetPreview" class="sheet-pre">请先在「3. AI 爆款升级」生成一条方案，再在此选择导出。</pre>
-            </div>
+              <pre id="sheetPreview" class="sheet-pre">请先在「6. 单视频爆款升级」生成一条方案，再在此选择导出。</pre>
+              </div>
+            </details>
           </div>
         </section>
 
@@ -675,7 +797,7 @@
                 <h2>产品 Brief</h2>
                 <div class="row-gap">
                   <button class="btn small" id="btnSyncMinggeProd">🔄 抓鸣哥产品</button>
-                  <button class="btn small primary" id="btnNewProduct">+ 新建</button>
+                  <button class="btn small" id="btnNewProduct">+ 新建</button>
                 </div>
               </div>
               <input id="prodListSearch" class="input" placeholder="🔍 搜索产品名称 / 品类 / 卖点…" style="width:100%;margin-bottom:8px">
@@ -691,6 +813,8 @@
                 <label><span>所属品类</span><input id="pCategory" class="input" placeholder="例：食品保鲜袋"></label>
                 <label><span>售价</span><input id="pPrice" class="input" placeholder="例：59.9元/套"></label>
                 <label><span>目标人群</span><input id="pAudience" class="input" placeholder="例：25-40岁家庭主妇"></label>
+                <label><span>商品属性</span><select id="pProductType" class="select"><option value="">未填写</option><option>普通食品</option><option>保健食品</option><option>滋补类商品</option><option>抗菌日用品</option><option>其他</option></select></label>
+                <label><span>保健食品注册/备案凭证</span><input id="pHealthRegistration" class="input" placeholder="批文/备案编号；无则留空"></label>
                 <label class="full"><span>核心痛点（每行一条）</span><textarea id="pPains" class="textarea" rows="3"></textarea></label>
                 <label class="full"><span>核心卖点（每行一条）</span><textarea id="pSelling" class="textarea" rows="3"></textarea></label>
                 <label class="full"><span>违禁词红线（每行一条）</span><textarea id="pTaboos" class="textarea" rows="2"></textarea></label>
@@ -700,105 +824,194 @@
           </div>
         </section>
 
-        <!-- 6. API 配置（全局通用 · 一次保存永久沿用） -->
+        <!-- 6. API 配置（全局通用 · 方案 E：顶部 Tab 单卡片） -->
         <section class="view" id="view-api">
-          <div class="grid-2">
+          <div class="api-shell">
+            <div class="api-tabs" id="apiTabs">
+              <button type="button" class="api-tab-btn active" data-api-tab="tab-llm">💬 对话 API（主 + 备）</button>
+              <button type="button" class="api-tab-btn" data-api-tab="tab-media">🎨 生图 &amp; 生视频</button>
+              <button type="button" class="api-tab-btn" data-api-tab="tab-storage">☁️ 存储与其它</button>
+            </div>
+
+            <div class="api-tab-pane active" id="tab-llm">
             <div class="card">
               <div class="card-head">
                 <h2>全局 API 配置</h2>
+                <span class="badge" id="apiQuotaBadge" hidden></span>
                 <span class="badge ok">🔒 保存后永久沿用</span>
               </div>
-              <div class="preset-bar" id="apiPresetBar"></div>
-              <div class="form-grid" style="margin-top:12px">
+              <div class="preset-bar" id="apiPresetBar" style="display:none"></div>
+              <div class="form-grid" style="margin-top:10px">
                 <label class="full">
-                  <span>接口协议</span>
-                  <select id="apiWireApi" class="select" style="width:100%">
-                    <option value="responses">Responses API（/responses · Codex 中转）</option>
-                    <option value="chat_completions">Chat Completions（/chat/completions · 标准 OpenAI）</option>
-                    <option value="auto">自动识别</option>
+                  <span>快速预设（可选）</span>
+                  <select id="apiPresetSelect" class="select" style="width:100%">
+                    <option value="">-- 选择常用服务商自动填入 --</option>
                   </select>
                 </label>
-                <label class="full"><span>Base URL *</span><input id="apiBaseUrl" class="input" placeholder="如 https://openminds.one"></label>
-                <label class="full"><span>API Key * <em id="apiKeyHint" class="muted"></em></span><input id="apiKey" class="input" type="password" placeholder="留空保存则沿用已存 Key"></label>
-                <label class="full">
-                  <span>主模型名 *</span>
-                  <div class="row-gap">
-                    <input id="apiModel" class="input grow" list="remoteModelsList" placeholder="如 gpt-6.1-sol">
-                    <datalist id="remoteModelsList"></datalist>
-                    <button class="btn small" id="btnFetchModels" type="button">拉取</button>
-                  </div>
-                </label>
-                <label class="full chk" style="flex-direction:row; align-items:center; color:var(--text)">
-                  <input type="checkbox" id="apiSyncVlm" checked>
-                  <span>同步给 8766 拆片引擎作为 VLM</span>
-                </label>
               </div>
-              <div class="row-gap" style="margin-top:14px">
-                <button class="btn primary" id="btnSaveApi">保存并生效</button>
-                <button class="btn accent" id="btnTestApi">⚡ 测试连通</button>
-                <button class="btn danger ghost small" id="btnClearApiKey" style="margin-left:auto">清空 Key</button>
-              </div>
-              <div id="apiTestResult" class="api-test-box" hidden></div>
-            </div>
 
+              <details class="api-accordion" id="accPrimaryApi" open>
+                <summary><span>主 API 渠道</span><span class="badge ok" style="margin-left:auto">默认使用</span></summary>
+                <div class="api-accordion-body">
+                  <div class="form-grid">
+                    <label hidden>
+                      <span>接口协议</span>
+                      <select id="apiWireApi" class="select" style="width:100%">
+                        <option value="auto" selected>自动识别（推荐）</option>
+                        <option value="responses">Responses（/responses）</option>
+                        <option value="chat_completions">Chat Completions（/chat/completions）</option>
+                        <option value="claude_messages">Claude Messages</option>
+                        <option value="gemini_native">Gemini 原生</option>
+                      </select>
+                    </label>
+                    <label class="full">
+                      <span>主模型名 *</span>
+                      <div class="row-gap">
+                        <input id="apiModel" class="input grow" list="remoteModelsList" placeholder="如 gpt-6.1-sol">
+                        <select id="apiModelSelect" class="select" style="max-width:140px" title="从已拉取的模型中筛选"><option value="">选择模型</option></select>
+                        <datalist id="remoteModelsList"></datalist>
+                        <button class="btn small" id="btnFetchModels" type="button">拉取</button>
+                      </div>
+                    </label>
+                    <label class="full"><span>Base URL *</span><input id="apiBaseUrl" class="input" placeholder="如 https://openminds.one"></label>
+                    <label class="full"><span>API Key * <em id="apiKeyHint" class="muted"></em></span><input id="apiKey" class="input" type="password" placeholder="留空保存则沿用已存 Key"></label>
+                  </div>
+                  <div class="row-gap" style="margin-top:10px">
+                    <button class="btn small" id="btnSyncCcApi" type="button">🔄 同步 CC 到主渠道</button>
+                    <button class="btn small accent" id="btnTestApi" type="button">⚡ 测试主链接</button>
+                    <button class="btn small primary" id="btnSavePrimaryApi" type="button">保存主渠道</button>
+                    <button class="btn small danger ghost" id="btnClearApiKey" type="button">🗑️ 清空主 Key</button>
+                  </div>
+                  <div id="apiTestResult" class="api-test-box" hidden></div>
+                </div>
+              </details>
+
+              <details class="api-accordion" id="accFallbackApi">
+                <summary><span>备用 API 渠道</span><span class="badge" style="margin-left:auto">主渠道失败时自动切换</span></summary>
+                <div class="api-accordion-body">
+                  <div class="form-grid">
+                    <label class="full">
+                      <span>从 CC 导入到备用（可选）</span>
+                      <select id="apiFallbackCcSelect" class="select" style="width:100%">
+                        <option value="">-- 选择 CC 服务商导入到备用 --</option>
+                      </select>
+                    </label>
+                    <label hidden>
+                      <span>备用协议</span>
+                      <select id="apiFallbackWireApi" class="select" style="width:100%">
+                        <option value="auto" selected>自动识别（推荐）</option>
+                        <option value="responses">Responses（/responses）</option>
+                        <option value="chat_completions">Chat Completions（/chat/completions）</option>
+                        <option value="claude_messages">Claude Messages</option>
+                        <option value="gemini_native">Gemini 原生</option>
+                      </select>
+                    </label>
+                    <label class="full">
+                      <span>备用模型名</span>
+                      <div class="row-gap">
+                        <input id="apiFallbackModel" class="input grow" list="fallbackModelsList" placeholder="如 gpt-4o / deepseek-chat">
+                        <select id="apiFallbackModelSelect" class="select" style="max-width:140px" title="从已拉取的模型中筛选"><option value="">选择模型</option></select>
+                        <datalist id="fallbackModelsList"></datalist>
+                        <button class="btn small" id="btnFetchFallbackModels" type="button">拉取</button>
+                      </div>
+                    </label>
+                    <label class="full"><span>备用 Base URL</span><input id="apiFallbackBaseUrl" class="input" placeholder="如 https://api.openai.com/v1"></label>
+                    <label class="full"><span>备用 API Key <em id="apiFallbackKeyHint" class="muted"></em></span><input id="apiFallbackKey" class="input" type="password" placeholder="留空保存则沿用已存备用 Key"></label>
+                  </div>
+                  <div class="row-gap" style="margin-top:10px">
+                    <button class="btn small" id="btnSyncCcFallback" type="button">📋 复制主渠道到备用</button>
+                    <button class="btn small accent" id="btnTestFallbackApi" type="button">⚡ 测试备用链接</button>
+                    <button class="btn small primary" id="btnSaveFallbackApi" type="button">保存备用</button>
+                    <button class="btn small danger ghost" id="btnClearFallbackApi" type="button">🗑️ 清空备用</button>
+                  </div>
+                  <div id="apiFallbackTestResult" class="api-test-box" hidden></div>
+                </div>
+              </details>
+
+              <label class="chk" style="display:flex; flex-direction:row; align-items:center; gap:8px; color:var(--text); margin-top:12px; font-size:12.5px">
+                <input type="checkbox" id="apiSyncVlm" checked>
+                <span>同步给 8766 拆片引擎作为 VLM</span>
+              </label>
+
+              <div class="api-actions">
+                <button class="btn primary" id="btnSaveApi">保存配置</button>
+              </div>
+            </div>
+            </div><!-- /tab-llm -->
+
+            <div class="api-tab-pane" id="tab-media">
             <div class="card">
               <div class="card-head">
-                <h2>🎨 生图模型配置（可选 · 独立于对话模型）</h2>
-                <span class="badge">故事本图 / @人物 / @场景</span>
-              </div>
-              <div class="preset-bar" id="imgPresetBar"></div>
-              <div class="form-grid" style="margin-top:12px">
-                <label class="full">
-                  <span>生图接口协议</span>
-                  <select id="imgWireApi" class="select" style="width:100%">
-                    <option value="gemini_native">Gemini / Nano Banana 原生（:generateContent）</option>
-                    <option value="openai_images">OpenAI 兼容（/images/generations）</option>
-                  </select>
-                </label>
-                <label class="full"><span>生图 Base URL *</span><input id="imgBaseUrl" class="input" placeholder="如 https://generativelanguage.googleapis.com"></label>
-                <label class="full"><span>生图 API Key * <em id="imgKeyHint" class="muted"></em></span><input id="imgApiKey" class="input" type="password" placeholder="留空保存则沿用已存 Key"></label>
-                <label><span>生图模型名 *</span><input id="imgModel" class="input" placeholder="如 gemini-2.5-flash-image / gpt-image-1"></label>
-                <label><span>默认画幅</span>
-                  <select id="imgAspect" class="select" style="width:100%">
-                    <option value="9:16">9:16 竖屏（短视频）</option>
-                    <option value="16:9">16:9 横屏（故事本宽幅）</option>
-                    <option value="1:1">1:1 方图（人物定妆）</option>
-                  </select>
-                </label>
-              </div>
-              <div class="row-gap" style="margin-top:14px">
-                <button class="btn primary" id="btnSaveImgApi">保存生图配置</button>
-                <button class="btn accent" id="btnTestImgApi">⚡ 测试生图</button>
-                <button class="btn danger ghost small" id="btnClearImgKey" style="margin-left:auto">清空 Key</button>
-              </div>
-              <div id="imgTestResult" class="api-test-box" hidden></div>
-
-              <div class="card-head" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">
-                <h2>🎬 生视频模型配置（可选 · 独立于对话与生图）</h2>
-                <span class="badge">图生视频 / 文生视频</span>
-              </div>
-              <div class="preset-bar" id="vidPresetBar"></div>
-              <div class="form-grid" style="margin-top:10px">
-                <label class="full"><span>视频 Base URL *</span><input id="vidBaseUrl" class="input" placeholder="如 https://your-relay.com/v1"></label>
-                <label class="full"><span>视频 API Key * <em id="vidKeyHint" class="muted"></em></span><input id="vidApiKey" class="input" type="password" placeholder="留空保存则沿用已存 Key"></label>
-                <label><span>视频模型名 *</span><input id="vidModel" class="input" placeholder="如 seedance-2.0 / kling-v2 / minimax-h3"></label>
-                <label><span>默认时长</span>
-                  <select id="vidDuration" class="select" style="width:100%">
-                    <option value="5">5 秒</option>
-                    <option value="10">10 秒</option>
-                  </select>
-                </label>
-              </div>
-              <div class="row-gap" style="margin-top:10px">
-                <button class="btn primary small" id="btnSaveVidApi">保存视频配置</button>
-                <button class="btn danger ghost small" id="btnClearVidKey" style="margin-left:auto">清空 Key</button>
+                <h2>媒体模型配置（可选）</h2>
+                <span class="badge">独立于对话模型</span>
               </div>
 
-              <div class="card-head" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">
+              <details class="api-accordion" id="accImgApi">
+                <summary><span>🎨 生图模型配置</span><span class="badge" style="margin-left:auto">故事本图 / @人物 / @场景</span></summary>
+                <div class="api-accordion-body">
+                  <div class="preset-bar" id="imgPresetBar"></div>
+                  <div class="form-grid" style="margin-top:12px">
+                    <label class="full">
+                      <span>生图接口协议</span>
+                      <select id="imgWireApi" class="select" style="width:100%">
+                        <option value="gemini_native">Gemini / Nano Banana 原生（:generateContent）</option>
+                        <option value="openai_images">OpenAI 兼容（/images/generations）</option><option value="seedream">火山方舟 Seedream</option><option value="dashscope_async">通义万相异步</option><option value="comfyui">本地 ComfyUI 工作流</option>
+                      </select>
+                    </label>
+                    <label class="full"><span>生图 Base URL *</span><input id="imgBaseUrl" class="input" placeholder="如 https://generativelanguage.googleapis.com"></label>
+                    <label class="full"><span>生图 API Key * <em id="imgKeyHint" class="muted"></em></span><input id="imgApiKey" class="input" type="password" placeholder="留空保存则沿用已存 Key"></label>
+                    <label><span>生图模型名 *</span><input id="imgModel" class="input" placeholder="如 gemini-2.5-flash-image / gpt-image-1"></label>
+                    <label><span>默认画幅</span>
+                      <select id="imgAspect" class="select" style="width:100%">
+                        <option value="9:16">9:16 竖屏（短视频）</option>
+                        <option value="16:9">16:9 横屏（故事本宽幅）</option>
+                        <option value="1:1">1:1 方图（人物定妆）</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div class="row-gap" style="margin-top:14px">
+                    <button class="btn" id="btnSaveImgApi">保存生图配置</button>
+                    <button class="btn accent" id="btnTestImgApi">⚡ 测试生图</button>
+                    <details class="more-menu"><summary aria-label="密钥管理">⋯</summary><div class="more-menu-panel"><button class="btn small danger ghost" id="btnClearImgKey">清空已存 Key</button></div></details>
+                  </div>
+                  <div id="imgTestResult" class="api-test-box" hidden></div>
+                  <details class="more-opt"><summary>⋯ 生图高级配置</summary><label><span>ComfyUI API workflow JSON（提示词占位 {{prompt}}）</span><textarea id="comfyWorkflow" class="textarea" rows="5"></textarea></label></details>
+                </div>
+              </details>
+
+              <details class="api-accordion" id="accVidApi">
+                <summary><span>🎬 生视频模型配置</span><span class="badge" style="margin-left:auto">图生视频 / 文生视频</span></summary>
+                <div class="api-accordion-body">
+                  <div class="preset-bar" id="vidPresetBar"></div>
+                  <div class="form-grid" style="margin-top:10px">
+                    <label class="full"><span>视频 Base URL *</span><input id="vidBaseUrl" class="input" placeholder="如 https://your-relay.com/v1"></label>
+                    <label class="full"><span>视频 API Key * <em id="vidKeyHint" class="muted"></em></span><input id="vidApiKey" class="input" type="password" placeholder="留空保存则沿用已存 Key"></label>
+                    <label><span>视频协议</span><select id="vidWireApi" class="select"><option value="openai_videos">OpenAI 兼容异步</option><option value="seedance_native">Seedance 原生</option><option value="kling_native">Kling 原生（Bearer JWT）</option><option value="minimax_native">MiniMax 原生</option><option value="veo_native">Veo long-running</option></select></label>
+                    <label><span>视频模型名 *</span><input id="vidModel" class="input" placeholder="如 seedance-2.0 / kling-v2 / minimax-h3"></label>
+                    <label><span>默认时长</span>
+                      <select id="vidDuration" class="select" style="width:100%">
+                        <option value="5">5 秒</option>
+                        <option value="10">10 秒</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div class="row-gap" style="margin-top:10px">
+                    <button class="btn small" id="btnTestVidApi">⚡ 测试连接（不生成）</button><button class="btn small" id="btnSaveVidApi">保存视频配置</button>
+                    <details class="more-menu"><summary aria-label="密钥管理">⋯</summary><div class="more-menu-panel"><button class="btn small danger ghost" id="btnClearVidKey">清空已存 Key</button></div></details>
+                  </div>
+                </div>
+              </details>
+            </div>
+            </div><!-- /tab-media -->
+
+            <div class="api-tab-pane" id="tab-storage">
+            <div class="card">
+              <div class="card-head">
                 <h2>☁️ 云端对象存储配置（S3 / OSS / COS / R2）</h2>
                 <span class="badge">后续填 Key 即切真云端</span>
               </div>
               <div class="preset-bar" id="cloudPresetBar"></div>
+              <details class="more-opt"><summary>⋯ 存储与协议高级配置</summary><label><span>存储区域（R2 用 auto，S3 用实际 region）</span><input class="input" id="cloudRegion" value="auto"></label><label class="chk"><input type="checkbox" id="cloudPathStyle" checked>路径式 Bucket</label><label class="chk"><input type="checkbox" id="autoCleanLocal">上传验证成功后清理无引用的本地副本</label><div id="protocolAdvanced"></div><button class="btn small" id="btnSaveProtocolAdvanced">保存高级配置</button></details>
               <div class="form-grid" style="margin-top:10px">
                 <label class="full"><span>Endpoint</span><input id="cloudEndpoint" class="input" placeholder="如 https://oss-cn-hangzhou.aliyuncs.com"></label>
                 <label><span>Bucket 名称</span><input id="cloudBucket" class="input" placeholder="如 mingge-video-vault"></label>
@@ -807,14 +1020,15 @@
                 <label><span>Secret Key <em id="cloudKeyHint" class="muted"></em></span><input id="cloudSecretKey" class="input" type="password" placeholder="留空沿用已存"></label>
               </div>
               <div class="row-gap" style="margin-top:10px">
-                <button class="btn primary small" id="btnSaveCloudCfg">保存云端存储配置</button>
-                <button class="btn danger ghost small" id="btnClearCloudKey" style="margin-left:auto">清空 Key</button>
+                <button class="btn small" id="btnSaveCloudCfg">保存云端存储配置</button>
+                <details class="more-menu"><summary aria-label="密钥管理">⋯</summary><div class="more-menu-panel"><button class="btn small danger ghost" id="btnClearCloudKey">清空已存 Key</button></div></details>
               </div>
 
               <div class="card-head" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)"><h2>全局生效状态</h2></div>
               <div id="apiScopeBoard" class="scope-list"></div>
             </div>
-          </div>
+            </div><!-- /tab-storage -->
+          </div><!-- /api-shell -->
         </section>
 
         <!-- 7. 引擎设置 -->
@@ -832,6 +1046,6 @@
     </div>
   </div>
 
-  <script type="module" src="/app.js"></script>
+  <script type="module" src="/app.js?v=20261221c"></script>
 </body>
 </html>

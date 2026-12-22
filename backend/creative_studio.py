@@ -116,51 +116,100 @@ def init_creative_skeleton(
     }
 
 
+_ANGLE_PRESETS = {
+    "反转": "结尾神反转 / 打脸爽点",
+    "痛点": "痛点直击 / 共鸣扎心",
+    "对比": "强对比 / 反差冲击",
+    "口播": "口播干货 / 知识输出",
+    "强带货": "强带货转化 / 自然植入卖点",
+    "AI奇观": "AI 视觉奇观 / 电影感想象力",
+}
+
+
 def suggest_viral_themes(
-    source_job_id: str,
+    source_job_id: str = "",
     *,
     creative_direction: str = "",
     product: dict | None = None,
+    source_job_ids: list[str] | None = None,
+    product_ids: list[str] | None = None,
+    count: int = 5,
+    angle_preset: str = "",
+    avoid_themes: list[str] | None = None,
 ) -> tuple[bool, list[dict] | str]:
-    """根据当前拆片源视频的爆点基因，用 AI 快速推荐 5 个爆款选题方向供用户点选。"""
+    """根据拆片源视频的爆点基因，用 AI 批量推荐可直接开拍/AI二创的爆款选题。
+
+    向下兼容旧调用（source_job_id + product）；新增多源、多产品、条数控制、
+    角度偏好与换一批去重。返回结构化 items：theme/angle/hookType/sourceJobId/productId。
+    """
     base_url, api_key, model, _ = resolve_ai_config(prefer_text_model=True)
     if not (base_url and api_key and model):
         return False, "尚未配置全局 API：请先在左侧「API 配置」配置接口"
 
-    pack = get_or_build_reverse_pack(source_job_id)
-    if not pack:
-        return False, "找不到原视频的反推数据"
+    # 兼容单源与多源
+    jobs = [str(x).strip() for x in (source_job_ids or []) if str(x).strip()]
+    if source_job_id and source_job_id not in jobs:
+        jobs.insert(0, str(source_job_id).strip())
+    if not jobs:
+        return False, "请先选择拆片源视频"
 
-    va = pack.get("viralAnalysis") or {}
-    sd = pack.get("scriptDetail") or {}
-    vo_preview = str(sd.get("fullVoiceoverText") or "")[:900]
-    prompt = (
-        "你是顶级抖音爆款选题策划。请根据这条已拆解视频的爆点基因，快速给出 5 个可直接开拍/AI二创的新爆款选题方向。\n"
-        f"【原片爆点】分类：{va.get('topicCategory') or '未分类'}；公式：{va.get('reusableFormula') or '待提炼'}；钩子：{va.get('hookMechanism') or '—'}\n"
-        f"【原片台词摘录】\n{vo_preview or '（暂无字幕）'}\n"
-        f"【用户期望升级方向】{creative_direction or '不限，覆盖反转/反差/职场/AI想象力等高传播方向'}\n"
-        + (
-            f"【绑定产品（必须围绕该产品的卖点与痛点出爆款选题，严禁虚构未给参数）】\n"
-            f"- 名称：{product.get('name')}（品类：{product.get('category') or '—'}，售价：{product.get('price') or '—'}）\n"
-            f"- 人群：{product.get('audience') or '—'}\n"
-            f"- 核心痛点：{'；'.join((product.get('painPoints') or [])[:5]) or '—'}\n"
-            f"- 核心卖点：{'；'.join((product.get('sellingPoints') or [])[:6]) or '—'}\n"
-            if product else ""
-        )
-        + "\n严格返回纯 JSON 数组（不要 markdown 代码块），共 5 项：\n"
-        '[{"theme": "极具网感的爆款选题标题（18字内）", "angle": "一句话说明爽点/反转方向"}]'
-    )
-    ok_llm, raw, meta = call_llm(
-        "你是资深短视频爆款选题策划，只返回合法 JSON 数组。",
-        [{"type": "text", "text": prompt}],
-        prefer_text_model=True,
-        timeout=60,
-        temperature=0.8,
-    )
-    if not ok_llm:
-        return False, f"AI 推荐选题失败（{meta.get('wireApi')}）：{raw}"
     try:
-        cleaned = raw.strip()
+        count = max(3, min(20, int(count or 5)))
+    except (TypeError, ValueError):
+        count = 5
+
+    # 兼容单产品与多产品
+    products: list[dict] = []
+    if isinstance(product, dict) and product:
+        products.append(product)
+    for pid in (product_ids or []):
+        p = store.get_item("products", str(pid).strip())
+        if p and all(str(x.get("id")) != str(pid) for x in products):
+            products.append(p)
+
+    # 汇总所有源视频的爆点基因
+    gene_lines: list[str] = []
+    for jid in jobs[:8]:
+        pack = get_or_build_reverse_pack(jid)
+        if not pack:
+            continue
+        va = pack.get("viralAnalysis") or {}
+        sd = pack.get("scriptDetail") or {}
+        vo_preview = str(sd.get("fullVoiceoverText") or "")[:700]
+        gene_lines.append(
+            f"- 源 {jid}｜分类：{va.get('topicCategory') or '未分类'}；公式：{va.get('reusableFormula') or '待提炼'}；"
+            f"钩子：{va.get('hookMechanism') or '—'}；台词摘录：{vo_preview or '（暂无字幕）'}"
+        )
+    if not gene_lines:
+        return False, "找不到所选源视频的反推数据"
+
+    angle_text = _ANGLE_PRESETS.get(str(angle_preset).strip(), "")
+    avoid = [str(x).strip() for x in (avoid_themes or []) if str(x).strip()][:60]
+
+    product_lines: list[str] = []
+    for p in products[:6]:
+        product_lines.append(
+            f"- 名称：{p.get('name') or p.get('id')}（品类：{p.get('category') or '—'}，售价：{p.get('price') or '—'}）\n"
+            f"  人群：{p.get('audience') or '—'}\n"
+            f"  核心痛点：{'；'.join((p.get('painPoints') or [])[:5]) or '—'}\n"
+            f"  核心卖点：{'；'.join((p.get('sellingPoints') or [])[:6]) or '—'}"
+        )
+
+    prompt = (
+        f"你是顶级抖音爆款选题策划。请综合以下 {len(gene_lines)} 条已拆解视频的爆点基因，"
+        f"给出 {count} 个可直接开拍/AI二创的新爆款选题方向。\n"
+        "【原片爆点基因】\n" + "\n".join(gene_lines) + "\n"
+        + (f"【指定升级角度（每个选题都要体现）】{angle_text}\n" if angle_text else "")
+        + f"【用户期望升级方向】{creative_direction or '不限，覆盖反转/反差/职场/AI想象力等高传播方向'}\n"
+        + ("【绑定产品（必须围绕产品卖点与痛点，严禁虚构未给参数）】\n" + "\n".join(product_lines) + "\n" if product_lines else "")
+        + ("【换一批：请避开以下已有选题，不要重复或近似】\n" + "；".join(avoid) + "\n" if avoid else "")
+        + f"\n严格返回纯 JSON 数组（不要 markdown 代码块），共 {count} 项，每项字段：\n"
+        '[{"theme":"极具网感的爆款选题标题（18字内）","angle":"一句话说明爽点/反转方向","hookType":"钩子类型（痛点/反转/对比/好奇/共鸣/带货）","sourceJobId":"主要借鉴的源视频ID（从上面选，可空）","productId":"绑定产品ID（从上面选，可空）"}]'
+    )
+    system = "你是资深短视频爆款选题策划，只返回合法 JSON 数组，不要解释文字。"
+
+    def _parse(text: str) -> list[dict] | None:
+        cleaned = (text or "").strip()
         if "```" in cleaned:
             for part in cleaned.split("```"):
                 p = part.strip()
@@ -169,17 +218,54 @@ def suggest_viral_themes(
                 if p.startswith("["):
                     cleaned = p
                     break
-        items = json.loads(cleaned)
-        if not isinstance(items, list):
-            raise ValueError("返回非数组")
-        out = [
-            {"theme": str(x.get("theme") or "").strip(), "angle": str(x.get("angle") or "").strip()}
-            for x in items
-            if isinstance(x, dict) and str(x.get("theme") or "").strip()
-        ]
-        return True, out[:6]
-    except Exception as exc:
-        return False, f"解析推荐选题失败：{exc}｜片段：{raw[:160]}"
+        try:
+            data = json.loads(cleaned)
+        except Exception:
+            return None
+        if not isinstance(data, list):
+            return None
+        out: list[dict] = []
+        for x in data:
+            if not isinstance(x, dict):
+                continue
+            theme = str(x.get("theme") or "").strip()
+            if not theme:
+                continue
+            out.append({
+                "theme": theme,
+                "angle": str(x.get("angle") or "").strip(),
+                "hookType": str(x.get("hookType") or "").strip(),
+                "sourceJobId": str(x.get("sourceJobId") or "").strip(),
+                "productId": str(x.get("productId") or "").strip(),
+            })
+        return out
+
+    ok_llm, raw, meta = call_llm(system, [{"type": "text", "text": prompt}], prefer_text_model=True, timeout=60, temperature=0.85)
+    items = _parse(raw) if ok_llm else None
+    if items is None:
+        # 单次重试：要求仅返回数组
+        ok2, raw2, meta2 = call_llm(
+            system,
+            [{"type": "text", "text": "上次输出不是合法 JSON 数组。请重新严格输出一个 JSON 数组，不要任何多余文字。\n" + prompt}],
+            prefer_text_model=True, timeout=60, temperature=0.7,
+        )
+        if ok2:
+            items = _parse(raw2)
+        if not items:
+            reason = raw2 if ok2 else raw
+            return False, f"AI 推荐选题失败（{meta.get('wireApi')}）：{str(reason)[:200]}"
+
+    # 去重：避开已有选题 + 内部去重
+    avoid_keys = {str(x).strip() for x in avoid}
+    seen: set[str] = set()
+    deduped: list[dict] = []
+    for it in items:
+        key = "".join(ch for ch in it["theme"].lower() if ch.isalnum())
+        if not key or key in seen or key in avoid_keys:
+            continue
+        seen.add(key)
+        deduped.append(it)
+    return True, deduped[:count]
 
 
 def generate_ai_creative(

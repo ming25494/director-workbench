@@ -17,12 +17,32 @@ def list_batches() -> list[dict]:
     return store.list_items("batch_runs")
 
 
+def _theme_entries(raw_themes) -> list[dict]:
+    """Normalize themes (strings or AI-generated dicts) into {theme,sourceJobId,productId}."""
+    entries: list[dict] = []
+    for th in (raw_themes or []):
+        if isinstance(th, dict):
+            theme = str(th.get("theme") or "").strip()
+            if not theme:
+                continue
+            entries.append({
+                "theme": theme,
+                "sourceJobId": str(th.get("sourceJobId") or "").strip(),
+                "productId": str(th.get("productId") or "").strip(),
+            })
+        else:
+            theme = str(th).strip()
+            if theme:
+                entries.append({"theme": theme, "sourceJobId": "", "productId": ""})
+    return entries
+
+
 def create_batch_run(payload: dict) -> tuple[bool, dict | str]:
     mode = str(payload.get("mode") or "batch_upgrade").strip()
     name = str(payload.get("name") or "").strip()
     source_job_ids = [str(x).strip() for x in (payload.get("sourceJobIds") or []) if str(x).strip()]
     product_ids = [str(x).strip() for x in (payload.get("productIds") or []) if str(x).strip()]
-    themes = [str(x).strip() for x in (payload.get("themes") or []) if str(x).strip()]
+    pairing_mode = str(payload.get("pairingMode") or "product_x_theme").strip()
     pilot_limit = max(0, int(payload.get("pilotLimit") or 0))
     target_duration = str(payload.get("targetDuration") or "").strip()
     creative_direction = str(payload.get("creativeDirection") or "").strip()
@@ -30,6 +50,22 @@ def create_batch_run(payload: dict) -> tuple[bool, dict | str]:
 
     if not source_job_ids:
         return False, "请至少选择 1 条拆片源视频"
+
+    def _item(jid: str, pid: str, theme: str) -> dict:
+        p = store.get_item("products", pid) if pid else None
+        pname = (p or {}).get("name") or pid or "无产品"
+        return {
+            "id": f"item_{len(items)+1:03d}",
+            "kind": "upgrade",
+            "sourceJobId": jid,
+            "productId": pid,
+            "theme": theme,
+            "label": f"{pname[:24]}（源 {jid[-6:]}）",
+            "status": "pending",
+            "resultId": "",
+            "error": "",
+            "updatedAt": now_iso(),
+        }
 
     items: list[dict] = []
     if mode == "batch_reverse":
@@ -45,41 +81,47 @@ def create_batch_run(payload: dict) -> tuple[bool, dict | str]:
                 "updatedAt": now_iso(),
             })
     else:
-        # batch_upgrade: 拆片源 × (产品列表 或 选题列表)
-        if product_ids:
-            for jid in source_job_ids:
-                for pid in product_ids:
-                    p = store.get_item("products", pid)
-                    pname = (p or {}).get("name") or pid
-                    items.append({
-                        "id": f"item_{len(items)+1:03d}",
-                        "kind": "upgrade",
-                        "sourceJobId": jid,
-                        "productId": pid,
-                        "theme": themes[0] if themes else f"{pname} · 爆款升级",
-                        "label": f"{pname[:24]}（源 {jid[-6:]}）",
-                        "status": "pending",
-                        "resultId": "",
-                        "error": "",
-                        "updatedAt": now_iso(),
-                    })
-        elif themes:
-            for jid in source_job_ids:
-                for th in themes:
-                    items.append({
-                        "id": f"item_{len(items)+1:03d}",
-                        "kind": "upgrade",
-                        "sourceJobId": jid,
-                        "productId": "",
-                        "theme": th,
-                        "label": f"{th[:24]}（源 {jid[-6:]}）",
-                        "status": "pending",
-                        "resultId": "",
-                        "error": "",
-                        "updatedAt": now_iso(),
-                    })
+        themes = _theme_entries(payload.get("themes"))
+
+        if pairing_mode == "zip":
+            # AI 批量生成条目自带 sourceJobId/productId → 直接直通队列
+            embedded = [t for t in themes if t["sourceJobId"] or t["productId"]]
+            if embedded:
+                for t in embedded:
+                    jid = t["sourceJobId"] or source_job_ids[0]
+                    items.append(_item(jid, t["productId"], t["theme"]))
+            elif themes:
+                # 否则按行一一配对（源 / 产品 / 选题按行 zip）
+                for i in range(max(len(source_job_ids), len(themes))):
+                    jid = source_job_ids[i % len(source_job_ids)]
+                    pid = product_ids[i % len(product_ids)] if product_ids else ""
+                    items.append(_item(jid, pid, themes[i % len(themes)]["theme"]))
+            elif product_ids:
+                for i, pid in enumerate(product_ids):
+                    items.append(_item(source_job_ids[i % len(source_job_ids)], pid, f"{pid} · 爆款升级"))
+            else:
+                return False, "按行配对请至少填写 1 条选题或勾选 1 个产品"
         else:
-            return False, "批量爆款升级请至少勾选 1 个产品或填写 1 条选题"
+            # product_x_theme：产品 × 选题笛卡尔积，不再丢弃 themes[1:]
+            if product_ids and themes:
+                for jid in source_job_ids:
+                    for pid in product_ids:
+                        p = store.get_item("products", pid)
+                        pname = (p or {}).get("name") or pid
+                        for t in themes:
+                            items.append(_item(jid, pid, t["theme"]))
+            elif product_ids:
+                for jid in source_job_ids:
+                    for pid in product_ids:
+                        p = store.get_item("products", pid)
+                        pname = (p or {}).get("name") or pid
+                        items.append(_item(jid, pid, f"{pname} · 爆款升级"))
+            elif themes:
+                for jid in source_job_ids:
+                    for t in themes:
+                        items.append(_item(jid, "", t["theme"]))
+            else:
+                return False, "批量爆款升级请至少勾选 1 个产品或填写 1 条选题"
 
     run = store.upsert_item(
         "batch_runs",
@@ -87,6 +129,7 @@ def create_batch_run(payload: dict) -> tuple[bool, dict | str]:
             "name": name or (f"批量反推 ({len(items)}条)" if mode == "batch_reverse" else f"批量爆款升级 ({len(items)}条)"),
             "mode": mode,
             "status": "running",
+            "pairingMode": pairing_mode,
             "pilotLimit": pilot_limit,
             "pilotApproved": pilot_limit == 0,
             "targetDuration": target_duration,

@@ -38,11 +38,13 @@ GENERATED_VIDEOS_DIR = DATA_DIR / "generated_videos"
 GENERATED_VIDEOS_DIR.mkdir(parents=True, exist_ok=True)
 CLOUD_VAULT_DIR = DATA_DIR / "cloud_vault"
 CLOUD_VAULT_DIR.mkdir(parents=True, exist_ok=True)
+LOCAL_VAULT_DIR = DATA_DIR / "vault"
+LOCAL_VAULT_DIR.mkdir(parents=True, exist_ok=True)
 
 CLOUD_STORAGE_PRESETS = [
     {"id": "local_vault", "name": "本地云仓模式（免配置即用）", "endpoint": ""},
-    {"id": "aliyun_oss", "name": "阿里云 OSS（S3 兼容）", "endpoint": "https://oss-cn-hangzhou.aliyuncs.com"},
-    {"id": "tencent_cos", "name": "腾讯云 COS（S3 兼容）", "endpoint": "https://cos.ap-guangzhou.myqcloud.com"},
+    {"id": "aliyun_oss", "name": "阿里云 OSS（原生 V4 签名）", "endpoint": "https://oss-cn-hangzhou.aliyuncs.com"},
+    {"id": "tencent_cos", "name": "腾讯云 COS（原生签名）", "endpoint": "https://cos.ap-guangzhou.myqcloud.com"},
     {"id": "qiniu_s3", "name": "七牛云 Kodo（S3 兼容）", "endpoint": "https://s3-cn-east-1.qiniucs.com"},
     {"id": "cloudflare_r2", "name": "Cloudflare R2（S3 兼容）", "endpoint": "https://<account_id>.r2.cloudflarestorage.com"},
 ]
@@ -64,6 +66,11 @@ DEFAULT_SETTINGS = {
     "aiBaseUrl": os.environ.get("DIRECTOR_AI_BASE_URL", ""),
     "aiApiKey": os.environ.get("DIRECTOR_AI_API_KEY", ""),
     "aiModel": os.environ.get("DIRECTOR_AI_MODEL", ""),
+    # 全局备用 API（主渠道失败时自动切换）
+    "aiFallbackWireApi": "auto",
+    "aiFallbackBaseUrl": "",
+    "aiFallbackApiKey": "",
+    "aiFallbackModel": "",
     # 独立生图 API（用于故事本分镜图 / @人物定妆图 / @场景底图，互不干扰主 API）
     "imgProvider": "nano_banana_gemini",
     "imgWireApi": "gemini_native",
@@ -71,6 +78,10 @@ DEFAULT_SETTINGS = {
     "imgApiKey": "",
     "imgModel": "",
     "imgAspect": "9:16",
+    "comfyWorkflow": "",
+    "aiEndpointPath": "",
+    "imgEndpointPath": "",
+    "vidEndpointPath": "",
     # 独立生视频 API（用于首帧图生视频 / 文生视频）
     "vidProvider": "seedance_relay",
     "vidWireApi": "openai_videos",
@@ -78,6 +89,15 @@ DEFAULT_SETTINGS = {
     "vidApiKey": "",
     "vidModel": "",
     "vidDuration": "5",
+    "vidPollSeconds": 8,
+    "vidPollAttempts": 90,
+    "vidStatusPath": "/videos/generations/{task_id}",
+    "vidAuthHeader": "Authorization",
+    "vidAuthPrefix": "Bearer ",
+    "aiCustomAuthHeader": "Authorization",
+    "aiCustomAuthPrefix": "Bearer ",
+    "imgCustomAuthHeader": "Authorization",
+    "imgCustomAuthPrefix": "Bearer ",
     # 云端对象存储（S3 / 阿里云 OSS / 腾讯云 COS / R2 标准接口骨架）
     "cloudProvider": "local_vault",
     "cloudEndpoint": "",
@@ -85,9 +105,13 @@ DEFAULT_SETTINGS = {
     "cloudAccessKey": "",
     "cloudSecretKey": "",
     "cloudPublicBaseUrl": "",
+    "cloudRegion": "auto",
+    "cloudPathStyle": True,
+    "autoCleanLocal": False,
     # 可选：单独指定文本改写模型（留空则自动复用主 API 模型）
     "textModel": "",
     # 自动热同步给 8766 rea-video VLM 拆片
     "syncToReaVlm": True,
     "defaultPlatform": "抖音电商短视频",
+    "breakevenRoi": 2.0,
 }

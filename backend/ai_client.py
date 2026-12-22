@@ -13,6 +13,7 @@ from typing import Any
 
 from .config import VLM_BRIDGE_FILE
 from .store import now_iso, store
+from .protocol_config import configured_request
 
 
 def _make_tiny_png_data_url() -> str:
@@ -56,7 +57,7 @@ def resolve_ai_config(override: dict | None = None, prefer_text_model: bool = Fa
     primary_model = str(ov.get("aiModel") or s.get("aiModel") or "").strip()
     text_model = str(ov.get("textModel") or s.get("textModel") or "").strip()
     wire_api = str(ov.get("aiWireApi") or s.get("aiWireApi") or "responses").strip()
-    if wire_api not in ("responses", "chat_completions", "auto"):
+    if wire_api not in ("responses", "chat_completions", "claude_messages", "gemini_native", "auto"):
         wire_api = "auto"
     model = (text_model or primary_model) if prefer_text_model else primary_model
     return base_url, api_key, model, wire_api
@@ -78,7 +79,11 @@ def fetch_remote_models(override: dict | None = None) -> tuple[bool, list[str] |
     for endpoint in candidates:
         req = urllib.request.Request(
             endpoint,
-            headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json"},
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Accept": "application/json",
+                "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            },
             method="GET",
         )
         try:
@@ -145,6 +150,25 @@ def _parse_responses_body(raw_text: str, content_type: str) -> str:
     return _extract_responses_json_text(obj)
 
 
+def _read_all_with_deadline(resp, timeout: int, t0: float, chunk_size: int = 8192) -> bytes:
+    """带整体 deadline 的分块读取，防止 SSE 流慢速吐字/keep-alive 导致无限挂起。
+
+    urllib 的 urlopen(timeout=...) 只在 socket 单次 read 上生效，每次读到数据
+    就重置计时；若中转服务保持连接却长时间不发有效内容，resp.read() 会一直阻塞。
+    这里用整体 deadline 兜底：总耗时超过 timeout 即抛出 TimeoutError。
+    """
+    deadline = t0 + max(1, int(timeout))
+    chunks: list[bytes] = []
+    while True:
+        if time.time() >= deadline:
+            raise TimeoutError(f"整体读取超时（>{timeout}s）")
+        chunk = resp.read(chunk_size)
+        if not chunk:
+            break
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
 def _call_responses_api(
     base_url: str,
     api_key: str,
@@ -153,6 +177,7 @@ def _call_responses_api(
     user_parts: list[dict],
     timeout: int = 120,
     max_tokens: int | None = None,
+    settings: dict | None = None,
 ) -> tuple[bool, str, int]:
     """调用 Codex 兼容的 OpenAI Responses API（/responses，默认 stream=true 适配 Codex 中转）。"""
     endpoint = base_url if base_url.endswith("/responses") else base_url.rstrip("/") + "/responses"
@@ -178,7 +203,7 @@ def _call_responses_api(
     if max_tokens:
         body["max_output_tokens"] = max_tokens
 
-    req = urllib.request.Request(
+    req = configured_request(kind='ai',key=api_key,settings=settings, url=
         endpoint,
         data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
         headers={
@@ -193,7 +218,7 @@ def _call_responses_api(
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             ctype = resp.headers.get("Content-Type", "")
-            raw = resp.read().decode("utf-8", errors="replace")
+            raw = _read_all_with_deadline(resp, timeout, t0).decode("utf-8", errors="replace")
         ms = int((time.time() - t0) * 1000)
         parsed = _parse_responses_body(raw, ctype)
         if not parsed:
@@ -216,6 +241,7 @@ def _call_chat_completions_api(
     timeout: int = 120,
     temperature: float = 0.4,
     max_tokens: int | None = None,
+    settings: dict | None = None,
 ) -> tuple[bool, str, int]:
     """调用标准 OpenAI Chat Completions API（/chat/completions）。"""
     endpoint = base_url if base_url.endswith("/chat/completions") else base_url.rstrip("/") + "/chat/completions"
@@ -231,16 +257,20 @@ def _call_chat_completions_api(
     if max_tokens:
         body["max_tokens"] = max_tokens
 
-    req = urllib.request.Request(
+    req = configured_request(kind='ai',key=api_key,settings=settings, url=
         endpoint,
         data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key}",
+            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        },
         method="POST",
     )
     t0 = time.time()
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            res = json.loads(resp.read().decode("utf-8", errors="replace"))
+            res = json.loads(_read_all_with_deadline(resp, timeout, t0).decode("utf-8", errors="replace"))
         ms = int((time.time() - t0) * 1000)
         text = (((res.get("choices") or [{}])[0].get("message") or {}).get("content")) or ""
         if not str(text).strip():
@@ -254,28 +284,76 @@ def _call_chat_completions_api(
         return False, str(exc), ms
 
 
-def call_llm(
+
+def _call_claude_messages_api(base_url,api_key,model,system_prompt,user_parts,timeout=120,max_tokens=1200,settings=None):
+    t0=time.monotonic(); clean=base_url
+    for suffix in ('/v1/messages','/messages'):
+        if clean.endswith(suffix): clean=clean[:-len(suffix)]
+    url=clean+('/messages' if clean.endswith('/v1') else '/v1/messages'); content=[]
+    for part in user_parts:
+        if part.get('type')=='text': content.append({'type':'text','text':str(part.get('text') or '')})
+        elif part.get('type')=='image_url':
+            raw=str((part.get('image_url') or {}).get('url') or '')
+            if raw.startswith('data:') and ';base64,' in raw:
+                header,b64=raw.split(';base64,',1); content.append({'type':'image','source':{'type':'base64','media_type':header[5:],'data':b64}})
+            elif raw.startswith('https://'): content.append({'type':'image','source':{'type':'url','url':raw}})
+    payload={'model':model,'max_tokens':int(max_tokens or 1200),'system':system_prompt,'messages':[{'role':'user','content':content}]}
+    req=configured_request(url,kind='ai',key=api_key,settings=settings,data=json.dumps(payload).encode(),headers={'Content-Type':'application/json','x-api-key':api_key,'anthropic-version':'2023-06-01'},method='POST')
+    try:
+        with urllib.request.urlopen(req,timeout=timeout) as resp: data=json.loads(resp.read().decode())
+        text='\n'.join(str(x.get('text') or '') for x in data.get('content',[]) if x.get('type')=='text')
+        return bool(text),text or 'Claude returned no text',int((time.monotonic()-t0)*1000)
+    except Exception as exc: return False,str(exc),int((time.monotonic()-t0)*1000)
+
+
+def _call_gemini_native_api(base_url,api_key,model,system_prompt,user_parts,timeout=120,max_tokens=1200,settings=None):
+    t0=time.monotonic(); clean=base_url.rstrip('/')
+    for suffix in ('/v1beta','/v1'):
+        if clean.endswith(suffix): clean=clean[:-len(suffix)]
+    parts=[{'text':system_prompt+'\n\n'}]; images=[]
+    for item in user_parts:
+        if item.get('type')=='text': parts.append({'text':str(item.get('text') or '')})
+        elif item.get('type')=='image_url':
+            raw=str((item.get('image_url') or {}).get('url') or '')
+            if raw.startswith('data:') and ';base64,' in raw:
+                header,b64=raw.split(';base64,',1); parts.append({'inline_data':{'mime_type':header[5:],'data':b64}})
+    endpoint=clean+'/v1beta/models/'+urllib.parse.quote(model,safe='')+':generateContent?key='+urllib.parse.quote(api_key,safe='')
+    payload={'contents':[{'role':'user','parts':parts}],'generationConfig':{'maxOutputTokens':int(max_tokens or 1200)}}
+    req=configured_request(endpoint,kind='ai',key=api_key,settings=settings,data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'},method='POST')
+    try:
+        with urllib.request.urlopen(req,timeout=timeout) as resp: data=json.loads(resp.read().decode())
+        out='\n'.join(str(x.get('text') or '') for c in data.get('candidates',[]) for x in (c.get('content') or {}).get('parts',[]))
+        return bool(out),out or 'Gemini returned no text',int((time.monotonic()-t0)*1000)
+    except Exception as exc: return False,str(exc),int((time.monotonic()-t0)*1000)
+
+
+def _call_single_channel(
+    base_url: str,
+    api_key: str,
+    model: str,
+    wire_api: str,
     system_prompt: str,
     user_parts: list[dict],
     *,
-    override: dict | None = None,
-    prefer_text_model: bool = False,
     timeout: int = 120,
     temperature: float = 0.4,
     max_tokens: int | None = None,
+    settings: dict | None = None,
 ) -> tuple[bool, str, dict]:
-    """全局统一 LLM 调用入口：自动按配置的协议（responses / chat_completions / auto）发请求。"""
-    base_url, api_key, model, wire_api = resolve_ai_config(override, prefer_text_model=prefer_text_model)
-    if not (base_url and api_key and model):
-        return False, "尚未配置全局 API：请在左侧「🔑 API 配置中心」填写 Base URL、API Key 与模型名", {"wireApi": wire_api}
-
+    """向单个 API 渠道发起请求。"""
     if wire_api == "responses":
-        ok, text, ms = _call_responses_api(base_url, api_key, model, system_prompt, user_parts, timeout=timeout, max_tokens=max_tokens)
+        ok, text, ms = _call_responses_api(base_url, api_key, model, system_prompt, user_parts, timeout=timeout, max_tokens=max_tokens, settings=settings)
         return ok, text, {"wireApi": "responses", "model": model, "latencyMs": ms}
 
+    if wire_api == "claude_messages":
+        ok, text, ms = _call_claude_messages_api(base_url, api_key, model, system_prompt, user_parts, timeout=timeout, max_tokens=max_tokens or 1200, settings=settings)
+        return ok, text, {"wireApi": "claude_messages", "model": model, "latencyMs": ms}
+    if wire_api == "gemini_native":
+        ok, text, ms = _call_gemini_native_api(base_url, api_key, model, system_prompt, user_parts, timeout=timeout, max_tokens=max_tokens or 1200, settings=settings)
+        return ok, text, {"wireApi": "gemini_native", "model": model, "latencyMs": ms}
     if wire_api == "chat_completions":
         ok, text, ms = _call_chat_completions_api(
-            base_url, api_key, model, system_prompt, user_parts, timeout=timeout, temperature=temperature, max_tokens=max_tokens
+            base_url, api_key, model, system_prompt, user_parts, timeout=timeout, temperature=temperature, max_tokens=max_tokens, settings=settings
         )
         return ok, text, {"wireApi": "chat_completions", "model": model, "latencyMs": ms}
 
@@ -286,10 +364,10 @@ def call_llm(
     last_ms = 0
     for proto in order:
         if proto == "responses":
-            ok, text, ms = _call_responses_api(base_url, api_key, model, system_prompt, user_parts, timeout=timeout, max_tokens=max_tokens)
+            ok, text, ms = _call_responses_api(base_url, api_key, model, system_prompt, user_parts, timeout=timeout, max_tokens=max_tokens, settings=settings)
         else:
             ok, text, ms = _call_chat_completions_api(
-                base_url, api_key, model, system_prompt, user_parts, timeout=timeout, temperature=temperature, max_tokens=max_tokens
+                base_url, api_key, model, system_prompt, user_parts, timeout=timeout, temperature=temperature, max_tokens=max_tokens, settings=settings
             )
         if ok:
             return True, text, {"wireApi": proto, "model": model, "latencyMs": ms}
@@ -297,12 +375,83 @@ def call_llm(
     return False, last_err, {"wireApi": "auto", "model": model, "latencyMs": last_ms}
 
 
+def call_llm(
+    system_prompt: str,
+    user_parts: list[dict],
+    *,
+    override: dict | None = None,
+    prefer_text_model: bool = False,
+    timeout: int = 120,
+    temperature: float = 0.4,
+    max_tokens: int | None = None,
+) -> tuple[bool, str, dict]:
+    """全局统一 LLM 调用入口：优先主渠道，失败时自动切换备用渠道。"""
+    ov = override or {}
+    settings = dict(store.get_settings())
+    settings.update(ov)
+    base_url, api_key, model, wire_api = resolve_ai_config(ov, prefer_text_model=prefer_text_model)
+    if not (base_url and api_key and model):
+        return False, "尚未配置全局 API：请在左侧「🔑 API 配置中心」填写 Base URL、API Key 与模型名", {"wireApi": wire_api}
+
+    ok, text, meta = _call_single_channel(
+        base_url, api_key, model, wire_api, system_prompt, user_parts,
+        timeout=timeout, temperature=temperature, max_tokens=max_tokens, settings=settings,
+    )
+    if ok or ov.get("disableFallback"):
+        return ok, text, meta
+
+    fb_base = str(ov.get("aiFallbackBaseUrl") or settings.get("aiFallbackBaseUrl") or "").strip().rstrip("/")
+    fb_key = str(ov.get("aiFallbackApiKey") or settings.get("aiFallbackApiKey") or "").strip()
+    fb_model = str(ov.get("aiFallbackModel") or settings.get("aiFallbackModel") or "").strip()
+    fb_wire = str(ov.get("aiFallbackWireApi") or settings.get("aiFallbackWireApi") or "auto").strip()
+    if fb_wire not in ("responses", "chat_completions", "claude_messages", "gemini_native", "auto"):
+        fb_wire = "auto"
+
+    if fb_base and fb_key and fb_model:
+        fb_ok, fb_text, fb_meta = _call_single_channel(
+            fb_base, fb_key, fb_model, fb_wire, system_prompt, user_parts,
+            timeout=timeout, temperature=temperature, max_tokens=max_tokens, settings=settings,
+        )
+        fb_meta["fallbackUsed"] = True
+        fb_meta["primaryError"] = text
+        if fb_ok:
+            return True, fb_text, fb_meta
+        return False, f"主渠道失败: {text}；备用渠道失败: {fb_text}", fb_meta
+
+    return False, text, meta
+
+
 def test_ai_connection(override: dict | None = None, test_vision: bool = True) -> dict[str, Any]:
-    """实测文本对话 + 多模态看图连通性（同时兼容 Codex /responses 与 /chat/completions）。"""
+    """实测文本对话 + 多模态看图连通性（支持指定测试主渠道或备用渠道）。"""
+    ov = dict(override or {})
+    if ov.get("testTarget") == "fallback":
+        saved = store.get_settings()
+        fb_base = str(ov.get("aiFallbackBaseUrl") or saved.get("aiFallbackBaseUrl") or "").strip()
+        fb_key = str(ov.get("aiFallbackApiKey") or saved.get("aiFallbackApiKey") or "").strip()
+        fb_model = str(ov.get("aiFallbackModel") or saved.get("aiFallbackModel") or "").strip()
+        fb_wire = str(ov.get("aiFallbackWireApi") or saved.get("aiFallbackWireApi") or "auto").strip()
+        if not (fb_base and fb_key and fb_model):
+            return {
+                "ok": False,
+                "model": fb_model,
+                "wireApi": fb_wire,
+                "text": {"ok": False, "reply": "备用渠道未配置完整的 Base URL / API Key / 模型名", "latencyMs": 0},
+                "vision": None,
+            }
+        ov = {
+            "aiWireApi": fb_wire,
+            "aiBaseUrl": fb_base,
+            "aiApiKey": fb_key,
+            "aiModel": fb_model,
+            "disableFallback": True,
+        }
+    else:
+        ov["disableFallback"] = True
+
     t_ok, t_msg, t_meta = call_llm(
         "只回复 OK。",
         [{"type": "text", "text": "只回复 OK"}],
-        override=override,
+        override=ov,
         timeout=30,
         temperature=0,
         max_tokens=40,
@@ -321,13 +470,295 @@ def test_ai_connection(override: dict | None = None, test_vision: bool = True) -
                 {"type": "text", "text": "这张纯色图是什么颜色？只回复一个词。"},
                 {"type": "image_url", "image_url": {"url": _make_tiny_png_data_url()}},
             ],
-            override=override,
+            override=ov,
             timeout=35,
             temperature=0,
             max_tokens=40,
         )
         out["vision"] = {"ok": v_ok, "reply": v_msg[:140], "latencyMs": v_meta.get("latencyMs", 0)}
     return out
+
+
+def _read_cc_providers_raw() -> list[dict]:
+    """读取本机 ~/.claude/settings.json 与 ~/.cc-switch/cc-switch.db 中所有已配置的 Provider（含密钥，仅内部使用）。"""
+    import sqlite3
+    from pathlib import Path
+
+    home = Path.home()
+    out: list[dict] = []
+
+    claude_cfg = home / ".claude" / "settings.json"
+    if claude_cfg.exists():
+        try:
+            data = json.loads(claude_cfg.read_text(encoding="utf-8"))
+            env = data.get("env") or {}
+            url = str(env.get("ANTHROPIC_BASE_URL") or "").strip().rstrip("/")
+            key = str(env.get("ANTHROPIC_AUTH_TOKEN") or env.get("ANTHROPIC_API_KEY") or "").strip()
+            model = str(env.get("ANTHROPIC_MODEL") or "").strip()
+            if url and key:
+                out.append({
+                    "id": "claude_settings",
+                    "name": "Claude Code (settings.json)",
+                    "app_type": "claude",
+                    "is_current": 1,
+                    "aiBaseUrl": url,
+                    "aiApiKey": key,
+                    "aiModel": model or "claude-sonnet-4-20250514",
+                    "aiWireApi": "claude_messages",
+                    "source": "claude_settings",
+                })
+        except Exception:
+            pass
+
+    db_path = home / ".cc-switch" / "cc-switch.db"
+    if db_path.exists():
+        try:
+            conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute(
+                "SELECT id, name, settings_config, app_type, is_current FROM providers ORDER BY is_current DESC, sort_index ASC"
+            ).fetchall()
+            conn.close()
+            for row in rows:
+                if not row["settings_config"]:
+                    continue
+                cfg = json.loads(row["settings_config"])
+                env: dict = {}
+                if isinstance(cfg.get("env"), dict):
+                    env.update(cfg["env"])
+                if isinstance(cfg.get("auth"), dict):
+                    env.update(cfg["auth"])
+                if isinstance(cfg.get("options"), dict):
+                    env.update(cfg["options"])
+                if not env:
+                    env = cfg
+                else:
+                    for k_top in ("url", "base_url", "baseUrl", "baseURL", "apiKey", "api_key", "model"):
+                        if k_top in cfg and k_top not in env:
+                            env[k_top] = cfg[k_top]
+                cfg_text = cfg.get("config") if isinstance(cfg.get("config"), str) else ""
+                if cfg_text:
+                    import re as _re
+                    if not (env.get("base_url") or env.get("baseUrl") or env.get("OPENAI_BASE_URL")):
+                        m_url = _re.search(r'(?m)^\s*base_url\s*=\s*["\']([^"\']+)["\']', cfg_text)
+                        if m_url:
+                            env["base_url"] = m_url.group(1)
+                    if not (env.get("model") or env.get("ANTHROPIC_MODEL")):
+                        m_mod = _re.search(r'(?m)^\s*model\s*=\s*["\']([^"\']+)["\']', cfg_text)
+                        if m_mod:
+                            env["model"] = m_mod.group(1)
+                url = str(
+                    env.get("ANTHROPIC_BASE_URL")
+                    or env.get("OPENAI_BASE_URL")
+                    or env.get("GEMINI_BASE_URL")
+                    or env.get("base_url")
+                    or env.get("baseUrl")
+                    or env.get("baseURL")
+                    or env.get("url")
+                    or ""
+                ).strip().rstrip("/")
+                key = str(
+                    env.get("ANTHROPIC_AUTH_TOKEN")
+                    or env.get("ANTHROPIC_API_KEY")
+                    or env.get("OPENAI_API_KEY")
+                    or env.get("GEMINI_API_KEY")
+                    or env.get("GOOGLE_API_KEY")
+                    or env.get("api_key")
+                    or env.get("apiKey")
+                    or ""
+                ).strip()
+                if not url and key and (env.get("GEMINI_API_KEY") or env.get("GOOGLE_API_KEY")):
+                    url = "https://generativelanguage.googleapis.com/v1beta/openai"
+                model = str(env.get("ANTHROPIC_MODEL") or env.get("model") or "").strip()
+                if not model and isinstance(cfg.get("models"), dict) and cfg["models"]:
+                    model = str(next(iter(cfg["models"].keys())))
+                elif not model and isinstance(cfg.get("models"), list) and cfg["models"]:
+                    first_m = cfg["models"][0]
+                    model = str(first_m.get("id") or first_m.get("name") or first_m) if isinstance(first_m, dict) else str(first_m)
+                if url and key:
+                    wire = "claude_messages" if "ANTHROPIC_BASE_URL" in env else "auto"
+                    out.append({
+                        "id": str(row["id"]),
+                        "name": str(row["name"] or ""),
+                        "app_type": str(row["app_type"] or ""),
+                        "is_current": int(row["is_current"] or 0),
+                        "aiBaseUrl": url,
+                        "aiApiKey": key,
+                        "aiModel": model or "gpt-4o",
+                        "aiWireApi": wire,
+                        "source": f"cc-switch({row['name']})",
+                    })
+        except Exception:
+            pass
+
+    # 按名称去重：名称完全重复时只保留优先级最高的第一个可用项
+    seen_names: set[str] = set()
+    deduped: list[dict] = []
+    for item in out:
+        key_name = item["name"].strip()
+        if key_name in seen_names:
+            continue
+        seen_names.add(key_name)
+        deduped.append(item)
+    return deduped
+
+
+def _probe_cc_provider_ok(p: dict) -> bool:
+    """快速探测 CC 服务商是否有效（请求 /models 非 401/403 且可连通，超时 3s）。"""
+    base_url = p["aiBaseUrl"].rstrip("/")
+    api_key = p["aiApiKey"]
+    endpoints = [base_url + "/models"]
+    if not base_url.endswith("/v1"):
+        endpoints.append(base_url + "/v1/models")
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Accept": "application/json",
+        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    }
+    for ep in endpoints:
+        try:
+            req = urllib.request.Request(ep, headers=headers, method="GET")
+            with urllib.request.urlopen(req, timeout=3) as resp:
+                if 200 <= resp.status < 300:
+                    return True
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403):
+                return False
+            if e.code == 404:
+                continue
+        except Exception:
+            continue
+    return False
+
+
+def list_cc_providers(verified: bool = False) -> list[dict]:
+    """返回脱敏后的 CC-Switch 已配置服务商列表；verified=True 时仅保留实测有效的服务商。"""
+    raw = _read_cc_providers_raw()
+    if verified and raw:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=min(8, len(raw))) as pool:
+            flags = list(pool.map(_probe_cc_provider_ok, raw))
+        raw = [p for p, ok in zip(raw, flags) if ok]
+
+    items = []
+    for p in raw:
+        k = p["aiApiKey"]
+        masked = f"{k[:4]}...{k[-4:]}" if len(k) > 8 else "***"
+        items.append({
+            "id": p["id"],
+            "name": p["name"],
+            "appType": p["app_type"],
+            "isCurrent": bool(p["is_current"]),
+            "aiBaseUrl": p["aiBaseUrl"],
+            "aiModel": p["aiModel"],
+            "aiWireApi": p["aiWireApi"],
+            "keyMasked": masked,
+        })
+    return items
+
+
+def fetch_api_quota(override: dict | None = None) -> dict:
+    """真实探测 API 余额/使用额度（探测不到则返回 ok=False，不造假）。"""
+    base_url, api_key, _, _ = resolve_ai_config(override)
+    if not (base_url and api_key):
+        return {"ok": False}
+
+    root = base_url[:-3] if base_url.endswith("/v1") else base_url
+    headers = {"Authorization": f"Bearer {api_key}", "Accept": "application/json"}
+
+    # 1. 尝试标准 OpenAI / OneAPI / NewAPI 额度接口
+    sub_urls = [
+        f"{root}/v1/dashboard/billing/subscription",
+        f"{root}/dashboard/billing/subscription",
+    ]
+    for sub_url in sub_urls:
+        try:
+            req = urllib.request.Request(sub_url, headers=headers, method="GET")
+            with urllib.request.urlopen(req, timeout=6) as resp:
+                sub = json.loads(resp.read().decode("utf-8", errors="replace"))
+            limit_usd = sub.get("hard_limit_usd")
+            if limit_usd is None:
+                limit_usd = sub.get("system_hard_limit_usd")
+            if limit_usd is not None:
+                limit_val = float(limit_usd)
+                # 尝试查已用额度
+                used_val = None
+                try:
+                    import datetime as _dt
+                    today = _dt.date.today()
+                    start = today.replace(day=1).isoformat()
+                    end = (today + _dt.timedelta(days=1)).isoformat()
+                    u_url = f"{root}/v1/dashboard/billing/usage?start_date={start}&end_date={end}"
+                    ureq = urllib.request.Request(u_url, headers=headers, method="GET")
+                    with urllib.request.urlopen(ureq, timeout=6) as uresp:
+                        udata = json.loads(uresp.read().decode("utf-8", errors="replace"))
+                    if "total_usage" in udata:
+                        used_val = float(udata["total_usage"]) / 100.0
+                except Exception:
+                    pass
+                remain = round(max(0.0, limit_val - (used_val or 0.0)), 2) if used_val is not None else round(limit_val, 2)
+                pct = round((used_val / limit_val) * 100) if (used_val is not None and limit_val > 0) else None
+                return {
+                    "ok": True,
+                    "limit": round(limit_val, 2),
+                    "used": round(used_val, 2) if used_val is not None else None,
+                    "remaining": remain,
+                    "usedPercent": pct,
+                    "currency": "USD",
+                }
+        except Exception:
+            continue
+
+    return {"ok": False}
+
+
+def sync_cc_config(target: str = "primary", provider_hint: str = "", provider_id: str = "") -> tuple[bool, dict | str]:
+    """从本机 Claude Code 或 CC-Switch 读取 API 配置并同步到主渠道或备用渠道。"""
+    candidates = _read_cc_providers_raw()
+    if not candidates:
+        return False, "未在本机 ~/.claude/settings.json 或 ~/.cc-switch/cc-switch.db 中找到可用的 API 配置"
+
+    found = None
+    if provider_id:
+        matched = [c for c in candidates if c["id"] == provider_id]
+        if matched:
+            found = matched[0]
+    if not found and provider_hint:
+        hint = provider_hint.strip().lower()
+        matched = [c for c in candidates if hint in c["name"].lower() or hint in c["app_type"].lower()]
+        if matched:
+            found = matched[0]
+    if not found:
+        found = candidates[0]
+
+    if target == "fallback":
+        saved = store.save_settings({
+            "aiFallbackBaseUrl": found["aiBaseUrl"],
+            "aiFallbackApiKey": found["aiApiKey"],
+            "aiFallbackModel": found["aiModel"],
+            "aiFallbackWireApi": found["aiWireApi"],
+        })
+        return True, {
+            "target": "fallback",
+            "source": found["source"],
+            "aiBaseUrl": saved.get("aiFallbackBaseUrl", ""),
+            "aiModel": saved.get("aiFallbackModel", ""),
+            "aiWireApi": saved.get("aiFallbackWireApi", ""),
+        }
+
+    saved = store.save_settings({
+        "aiBaseUrl": found["aiBaseUrl"],
+        "aiApiKey": found["aiApiKey"],
+        "aiModel": found["aiModel"],
+        "aiWireApi": found["aiWireApi"],
+    })
+    return True, {
+        "target": "primary",
+        "source": found["source"],
+        "aiBaseUrl": saved.get("aiBaseUrl", ""),
+        "aiModel": saved.get("aiModel", ""),
+        "aiWireApi": saved.get("aiWireApi", ""),
+    }
 
 
 def resolve_image_config(override: dict | None = None) -> tuple[str, str, str, str, str]:
@@ -351,21 +782,31 @@ def generate_image(
     reference_images: list[tuple[str, bytes]] | None = None,
 ) -> tuple[bool, bytes | str, dict]:
     """统一生图接口：支持 Gemini / Nano Banana 原生 (:generateContent) 与 OpenAI 兼容 (/images/generations)。"""
+    settings = dict(store.get_settings()); settings.update(override or {})
     base_url, api_key, model, wire_api, default_aspect = resolve_image_config(override)
     use_aspect = aspect or default_aspect or "9:16"
     meta = {"wireApi": wire_api, "model": model, "aspect": use_aspect, "latencyMs": 0}
+    if wire_api in ('seedream','dashscope_async','comfyui'):
+        try:
+            from .image_protocols import generate
+            t0=time.monotonic(); raw=generate(wire_api,base_url,api_key,model,prompt,use_aspect,reference_images or [],override,timeout)
+            meta['latencyMs']=int((time.monotonic()-t0)*1000)
+            return True,raw,meta
+        except Exception as exc:return False,str(exc),meta
     if not (base_url and api_key and model):
         return False, "尚未配置生图模型 API：请先在左侧「API 配置 → 生图模型配置」填写 Base URL / Key / Model", meta
 
     references = reference_images or []
     t0 = time.monotonic()
     if wire_api == "gemini_native":
+        for suffix in ('/v1beta','/v1'):
+            if base_url.endswith(suffix):base_url=base_url[:-len(suffix)]
         url = f"{base_url}/v1beta/models/{urllib.parse.quote(model, safe='')}:generateContent?key={urllib.parse.quote(api_key, safe='')}"
         payload = {
             "contents": [{"parts": [{"text": f"{prompt}\n\nAspect ratio: {use_aspect}."}] + [{"inlineData": {"mimeType": mime, "data": base64.b64encode(raw).decode("ascii")}} for mime, raw in references]}],
             "generationConfig": {"responseModalities": ["IMAGE", "TEXT"]},
         }
-        req = urllib.request.Request(
+        req = configured_request(kind='img',key=api_key,settings=settings, url=
             url,
             data=json.dumps(payload).encode("utf-8"),
             headers={"Content-Type": "application/json", "User-Agent": "director-workbench/1.0"},
@@ -413,7 +854,7 @@ def generate_image(
         request_data = b"".join(parts)
         content_type = "multipart/form-data; boundary=" + boundary
         url = url.removesuffix("/images/generations") + "/images/edits"
-    req = urllib.request.Request(
+    req = configured_request(kind='img',key=api_key,settings=settings, url=
         url,
         data=request_data,
         headers={

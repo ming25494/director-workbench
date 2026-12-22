@@ -1,5 +1,6 @@
 """多项目资产画布：校验、参考图传递、作品记录与下游出口。仅使用标准库。"""
 from __future__ import annotations
+import hashlib
 import base64
 import json
 import math
@@ -80,8 +81,65 @@ def validate_graph(body: dict, canvas_id: str) -> dict:
     if not isinstance(vp, dict) or any(not math.isfinite(float(vp.get(k, 0))) for k in ("x", "y", "zoom")):
         raise ValueError("视口参数无效")
     vp = {"x": float(vp.get("x", 30)), "y": float(vp.get("y", 30)), "zoom": max(.15, min(2.5, float(vp.get("zoom", 1))))}
+    mode = "upgrade" if body.get("mode") == "upgrade" else "replicate"
+    source_ref = str(body.get("sourceRef") or "")[:500]
+    project_type = str(body.get("projectType") or (mode if source_ref else "custom"))
+    if project_type not in ("replicate", "upgrade", "custom"):
+        project_type = mode if source_ref else "custom"
+    bound_source_id = str(body.get("boundSourceId") or "")[:600]
     return {"id": canvas_id, "name": str(body.get("name") or "未命名画布")[:120],
-            "sourceRef": str(body.get("sourceRef") or ""), "nodes": nodes, "edges": edges, "groups": clean_groups, "viewport": vp}
+            "mode": mode, "projectType": project_type, "boundSourceId": bound_source_id,
+            "sourceRef": source_ref, "nodes": nodes, "edges": edges, "groups": clean_groups, "viewport": vp}
+
+
+STAGE_TYPES={1:{'character','scene'},2:{'storybook'},3:{'image'},4:{'video'}}
+
+def invalidate_downstream(graph,seeds,include_seeds=False):
+    affected=set(seeds) if include_seeds else set()
+    pending=list(seeds);seen=set()
+    while pending:
+        node_id=pending.pop()
+        if node_id in seen:continue
+        seen.add(node_id)
+        for edge in graph.get('edges',[]):
+            if edge['from']==node_id:affected.add(edge['to']);pending.append(edge['to'])
+    for node in graph.get('nodes',[]):
+        if node['id'] in affected and node.get('outputUrl') and node.get('type')!='source':node['status']='stale';node['error']='上游资产已调整，请重抽或上传确认新素材'
+
+def invalidate_changed_nodes(old,graph):
+    previous={n['id']:n for n in old.get('nodes',[])}
+    semantic=('prompt','model','aspect','duration','referenceUrl')
+    changed={n['id'] for n in graph.get('nodes',[]) if n['id'] in previous and any(n.get(k)!=previous[n['id']].get(k) for k in semantic)}
+    if old.get('sourceRef')!=graph.get('sourceRef') or old.get('mode','replicate')!=graph.get('mode','replicate'):changed.update(previous)
+    old_edges={(e['from'],e['to']) for e in old.get('edges',[])};new_edges={(e['from'],e['to']) for e in graph.get('edges',[])}
+    changed.update(to for _,to in old_edges^new_edges)
+    invalidate_downstream(graph,changed,True)
+
+
+def stage_of(node):
+    return next((i for i,types in STAGE_TYPES.items() if node.get('type') in types),0)
+
+def stage_fingerprint(graph,stage):
+    nodes=[{k:n.get(k) for k in ('id','type','prompt','referenceUrl','outputUrl','model','aspect','duration')} for n in graph.get('nodes',[]) if 0<stage_of(n)<=stage]
+    value={'mode':graph.get('mode','replicate'),'sourceRef':graph.get('sourceRef',''),'nodes':nodes,'edges':graph.get('edges',[])}
+    return hashlib.sha256(json.dumps(value,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+
+def current_stage(graph):
+    approved=graph.get('stageApprovals') or {}
+    for i in range(1,5):
+        if approved.get(str(i))!=stage_fingerprint(graph,i): return i
+    return 4
+
+def confirm_stage(canvas_id,stage):
+    if stage not in (1,2,3,4): raise ValueError('阶段需为 1–4')
+    with _LOCK:
+        if any(k[0]==canvas_id for k in _RUNNING): raise ValueError('请等待当前生成结束')
+        graph=get_canvas(canvas_id)
+        if stage!=current_stage(graph): raise ValueError('请先确认前一阶段')
+        nodes=[n for n in graph['nodes'] if stage_of(n)==stage]
+        if any(n.get('status')!='done' or not n.get('outputUrl') for n in nodes): raise ValueError('该阶段仍有未完成节点，请生成或上传替换')
+        graph.setdefault('stageApprovals',{})[str(stage)]=stage_fingerprint(graph,stage)
+        return store.upsert_item('canvas_graphs',graph,prefix='cvs')
 
 
 def get_canvas(canvas_id: str) -> dict:
@@ -98,13 +156,18 @@ def save_canvas(body: dict, canvas_id: str) -> dict:
     with _LOCK:
         if any(k[0] == canvas_id for k in _RUNNING):
             raise ValueError("画布正在生成资产，请等待当前节点完成后保存")
+        old=store.get_item('canvas_graphs',canvas_id) or {}
+        invalidate_changed_nodes(old,graph)
+        approvals=old.get('stageApprovals') or {}
+        graph['stageApprovals']={k:v for k,v in approvals.items() if v==stage_fingerprint(graph,int(k))}
         return store.upsert_item("canvas_graphs", graph, prefix="cvs")
 
 
 def _local_media(url: str) -> Path:
     parts = urllib.parse.urlparse(url)
     if parts.scheme or parts.netloc:
-        raise ValueError("参考图请先上传到本地资产库")
+        from .edit_media import media_path
+        return media_path({'url':url,'kind':'image'})
     path = urllib.parse.unquote(parts.path)
     roots = {"/api/generated-image/": GENERATED_IMAGES_DIR, "/api/generated-video/": GENERATED_VIDEOS_DIR, "/api/cloud/file/": CLOUD_VAULT_DIR}
     for prefix, root in roots.items():
@@ -140,7 +203,7 @@ def upstream(graph: dict, node_id: str) -> list[dict]:
     return result
 
 
-def run_node(canvas_id: str, node_id: str) -> dict:
+def run_node(canvas_id: str, node_id: str, stage_run=False) -> dict:
     key = (canvas_id, node_id)
     with _LOCK:
         if any(k[0] == canvas_id for k in _RUNNING):
@@ -148,6 +211,9 @@ def run_node(canvas_id: str, node_id: str) -> dict:
         graph = get_canvas(canvas_id)
         node = next((n for n in graph["nodes"] if n["id"] == node_id), None)
         if not node: raise LookupError("节点不存在")
+        if stage_run and stage_of(node)!=current_stage(graph): raise ValueError('请先确认前一阶段后再运行')
+        changed=stage_of(node)
+        graph['stageApprovals']={k:v for k,v in (graph.get('stageApprovals') or {}).items() if int(k)<changed}
         _RUNNING.add(key)
     try:
         if node["type"] == "source":
@@ -157,50 +223,26 @@ def run_node(canvas_id: str, node_id: str) -> dict:
             context = [f"[{n.get('title', n['type'])}] {n.get('prompt', '')}" for n in ancestors if n.get("prompt")]
             prompt = "\n\n".join(context + [str(node.get("prompt") or "")]).strip()
             if not prompt: raise ValueError("请填写提示词或连入上游节点")
+            from .compliance_audit import audit
+            prompt_review = audit({"targetType": "prompt", "category": graph.get("category") or "", "text": prompt})
+            if prompt_review["counts"]["high"]:
+                node.update(status="error", error="提示词预筛命中高风险项：" + "、".join(x["quote"] for x in prompt_review["findings"] if x["severity"] == "high")[:220])
+                store.upsert_item("canvas_graphs", graph, prefix="cvs")
+                raise ValueError(node["error"])
             refs = list(dict.fromkeys(n["outputUrl"] for n in ancestors if n.get("outputKind") == "image" and n.get("outputUrl")))
             if node.get("referenceUrl"): refs.append(node["referenceUrl"])
             node.update(status="running", error="")
             store.upsert_item("canvas_graphs", graph, prefix="cvs")
             settings = store.get_settings()
             if node["type"] == "video":
-                direct = [n for n in ancestors if any(e["from"] == n["id"] and e["to"] == node_id for e in graph["edges"])]
-                first = next((n["outputUrl"] for n in reversed(direct) if n.get("outputKind") == "image" and n.get("outputUrl")), node.get("referenceUrl", ""))
+                direct=[n for n in ancestors if any(e["from"]==n["id"] and e["to"]==node_id for e in graph["edges"])]
+                first=next((n["outputUrl"] for n in reversed(direct) if n.get("outputKind")=="image" and n.get("outputUrl")),node.get("referenceUrl",""))
                 if not first: raise ValueError("首帧生视频需先生成并连入上游图片")
-                mime, raw = _image_data(first)
-                video_model = str(node.get("model") or settings.get("vidModel") or "").strip()
-                if not all(settings.get(k) for k in ("vidBaseUrl", "vidApiKey")) or not video_model:
-                    raise ValueError("请先在 API 配置中填写生视频模型")
-                base = str(settings["vidBaseUrl"]).rstrip("/")
-                endpoint = base if base.endswith("/generations") else base + "/videos/generations"
-                duration = int(node.get("duration") or 5)
-                if duration not in (5, 10): raise ValueError("视频时长仅支持 5s / 10s")
-                payload = {"model": video_model, "prompt": prompt, "aspect_ratio": node.get("aspect", "9:16"), "duration": duration,
-                           "image_url": f"data:{mime};base64," + base64.b64encode(raw).decode("ascii")}
-                req = urllib.request.Request(endpoint, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json", "Authorization": "Bearer " + str(settings["vidApiKey"])})
-                with urllib.request.urlopen(req, timeout=180) as response:
-                    data = json.load(response)
-                first_data = (data.get("data") or [{}])[0] if isinstance(data.get("data"), list) else data
-                url = first_data.get("url") or first_data.get("video_url") or ""
-                if not url:
-                    raise ValueError("视频服务尚未返回可播放地址，任务 ID：" + str(data.get("id") or data.get("task_id") or "未返回") + "；当前接口需要同步返回 URL")
-                if not str(url).startswith(("https://", "http://")): raise ValueError("视频服务返回地址无效")
-                # 保存成品到本地，后期模块无需依赖短期有效的远程 URL。
-                target = GENERATED_VIDEOS_DIR / (make_id("canvas_vid") + ".mp4")
-                try:
-                    with urllib.request.urlopen(url, timeout=180) as response, target.open("wb") as out:
-                        total = 0
-                        while True:
-                            chunk = response.read(1024 * 1024)
-                            if not chunk: break
-                            total += len(chunk)
-                            if total > 500 * 1024 * 1024: raise ValueError("视频超过 500MB")
-                            out.write(chunk)
-                    if target.stat().st_size == 0: raise ValueError("服务返回空视频")
-                except Exception:
-                    target.unlink(missing_ok=True)
-                    raise
-                output_url = "/api/generated-video/" + target.name
-                kind, model = "video", video_model
+                mime,raw=_image_data(first)
+                image_url=f"data:{mime};base64,"+base64.b64encode(raw).decode("ascii")
+                from .video_client import generate_video
+                result=generate_video(prompt,image_url,node.get("aspect","9:16"),int(node.get("duration") or 5),str(node.get("title") or "画布生视频"),timeout=240,override={"vidModel":node.get("model") or settings.get("vidModel")},record=False)
+                output_url=result["url"];kind="video";model=result.get("model") or settings.get("vidModel")
             else:
                 images = [_image_data(url) for url in list(dict.fromkeys(refs))[:12]]
                 override = {"imgBaseUrl": settings.get("imgBaseUrl"), "imgApiKey": settings.get("imgApiKey"),
@@ -211,9 +253,12 @@ def run_node(canvas_id: str, node_id: str) -> dict:
                 target = GENERATED_IMAGES_DIR / (make_id("canvas_img") + ".png")
                 target.write_bytes(result)
                 output_url, kind, model = "/api/generated-image/" + target.name, "image", meta.get("model", "")
+                from .object_storage import publish_generated
+                uploaded=publish_generated(target,output_url);output_url=uploaded['url']
             record = store.upsert_item("generations", {"kind": kind, "url": output_url, "prompt": prompt, "tag": node.get("title") or node["type"],
                 "canvasId": canvas_id, "nodeId": node_id, "aspect": node.get("aspect", "9:16"), "duration": node.get("duration", 5) if kind == "video" else 0, "model": model}, prefix="gen")
             node.update(outputUrl=output_url, outputKind=kind, generationId=record["id"], status="done", error="")
+        invalidate_downstream(graph,[node_id])
         store.upsert_item("canvas_graphs", graph, prefix="cvs")
         return {"ok": True, "node": node, "canvas": graph}
     except Exception as exc:
@@ -231,12 +276,16 @@ def export_node(canvas_id: str, node_id: str, destination: str, slot: str = "dem
     path = _local_media(node["outputUrl"])
     common = {"title": node.get("title") or "画布资产", "mediaKind": node.get("outputKind", "image"), "sourceRef": canvas_id + ":" + node_id, "duration": node.get("duration", 5)}
     stable_id = ("canvas_" + canvas_id + "_" + node_id)
-    if destination in ("post", "remix"):
+    if destination == "remix":
         if slot not in ("hook", "pain", "demo", "scene", "contrast", "cta"): raise ValueError("片段槽位无效")
         return store.upsert_item("remix_clips", dict(common, id=stable_id, slot=slot, tags=["画布生成"], mediaPath=str(path)), prefix="clip")
-    if destination != "cloud": raise ValueError("出口类型无效")
-    return store.upsert_item("cloud_assets", dict(common, id=stable_id, vault="local_uploads", sourceKey=stable_id, assetType="画布资产",
+    if destination == 'cloud':
+        return store.upsert_item("cloud_assets", dict(common, id=stable_id, vault="local_uploads", sourceKey=stable_id, assetType="画布资产",
         previewUrl=node["outputUrl"], downloadUrl=node["outputUrl"], reviewStatus="待审核", reviewNote="", videoCategory="画布生成", aiTag="AI生成", shopTag="创作画布", syncStatus="本地云仓"), prefix="cv")
+    if destination == 'post':
+        if node.get('outputKind')!='video':raise ValueError('后期剪辑池目前只接收视频资产')
+        return store.upsert_item('post_sources',dict(common,id=stable_id,kind='video',mediaPath=str(path),source='创作画布'),prefix='postsrc')
+    raise ValueError('出口类型无效')
 
 
 def handle_canvas(handler, method: str, path: str) -> bool:
@@ -258,6 +307,11 @@ def handle_canvas(handler, method: str, path: str) -> bool:
                 handler.send_json({"ok": True, "canvas": graph}, 201)
             else: handler.send_json({"ok": False, "error": "方法不支持"}, 405)
             return True
+        stage_match=re.fullmatch(r'/api/canvases/([\w-]+)/confirm-stage',path)
+        if stage_match:
+            if method!='POST': handler.send_json({'ok':False,'error':'方法不支持'},405)
+            else: handler.send_json({'ok':True,'canvas':confirm_stage(stage_match[1],int(handler.read_json().get('stage') or 0))})
+            return True
         m = re.fullmatch(r"/api/canvases/([\w-]+)(?:/nodes/([\w-]+)/(run|export|upload))?", path)
         if not m: raise LookupError("画布地址不存在")
         canvas_id, node_id, action = m.groups()
@@ -274,7 +328,7 @@ def handle_canvas(handler, method: str, path: str) -> bool:
                 handler.send_json({"ok": True, "deleted": canvas_id})
             else: handler.send_json({"ok": False, "error": "方法不支持"}, 405)
         elif method != "POST": handler.send_json({"ok": False, "error": "方法不支持"}, 405)
-        elif action == "run": handler.send_json(run_node(canvas_id, node_id))
+        elif action == "run": handler.send_json(run_node(canvas_id, node_id, bool(handler.read_json().get("stageRun"))))
         elif action == "export":
             body = handler.read_json()
             handler.send_json({"ok": True, "item": export_node(canvas_id, node_id, str(body.get("destination")), str(body.get("slot") or "demo"))})
@@ -290,13 +344,18 @@ def handle_canvas(handler, method: str, path: str) -> bool:
                 ext = ".png" if raw.startswith(b'\x89PNG\r\n\x1a\n') else ".jpg" if raw.startswith(b'\xff\xd8\xff') else ".webp" if raw.startswith(b'RIFF') and raw[8:12] == b'WEBP' else ""
                 if not ext and raw[4:8] == b'ftyp': ext = ".mp4"
                 if not ext: raise ValueError("仅支持 PNG / JPEG / WebP / MP4")
+                if (node['type']=='video') != (ext=='.mp4'): raise ValueError('视频节点请上传 MP4，图片资产节点请上传图片')
+                if node['type']=='source': raise ValueError('来源节点请切换拆片/升级来源')
                 target = CLOUD_VAULT_DIR / (make_id("canvas_ref") + ext)
                 target.write_bytes(raw)
                 url = "/api/cloud/file/" + target.name
                 node.update(referenceUrl=url)
-                if node["type"] in ("character", "scene", "image"):
+                if node["type"] in ("character", "scene", "image", "storybook", "video"):
                     node.update(outputUrl=url, outputKind="video" if ext==".mp4" else "image", status="done", error="")
+                invalidate_downstream(graph,[node_id])
+                graph['stageApprovals']={k:v for k,v in (graph.get('stageApprovals') or {}).items() if int(k)<stage_of(node)}
                 store.upsert_item("canvas_graphs", graph, prefix="cvs")
+                store.upsert_item('generations',{'kind':node['outputKind'],'url':url,'previewUrl':url,'title':node.get('title'),'canvasId':canvas_id,'nodeId':node_id,'source':'local_upload'},prefix='gen')
             handler.send_json({"ok": True, "canvas": graph, "node": node})
     except LookupError as exc: handler.send_json({"ok": False, "error": str(exc)}, 404)
     except Exception as exc: handler.send_json({"ok": False, "error": str(exc)}, 400)
