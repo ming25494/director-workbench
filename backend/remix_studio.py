@@ -1291,8 +1291,15 @@ def generate_directory(payload: dict) -> dict:
             payload["instruction"] = auto_instruction
             payload["instructionSource"] = "auto"
             payload["instructionEvidence"] = evidence
-        # 开头类型数量不得超过视频条数，取较小值避免无意义的多类型。
-        payload["hookTypeCount"] = min(hook_type_count, requested_count)
+        # 开头条数界限：开头类型数不能超过视频条数（1 条视频不可能有 3 种开头）。
+        # 超限则收敛到条数并记录 warning，保证每条各用一种开头、不多不少。
+        effective_hook_types = min(hook_type_count, requested_count)
+        boundary_warning = ""
+        if hook_type_count > requested_count:
+            boundary_warning = ("开头类型数 %d 超过视频条数 %d，已收敛为 %d（每条至多一种开头）。"
+                                % (hook_type_count, requested_count, effective_hook_types))
+        payload["hookTypeCount"] = effective_hook_types
+        payload["boundaryWarning"] = boundary_warning
         payload["count"] = requested_count
         payload["storageTarget"] = "local"
         payload["accountId"] = ""
@@ -1631,6 +1638,7 @@ def _run_directory_batch(batch: str,payload: dict) -> None:
     state["instruction"] = str(payload.get("instruction") or "")
     state["instructionSource"] = str(payload.get("instructionSource") or "manual")
     state["instructionEvidence"] = payload.get("instructionEvidence") or {}
+    state["boundaryWarning"] = str(payload.get("boundaryWarning") or "")
     _upsert_state(batch, state)
     input_dir = None
     try:

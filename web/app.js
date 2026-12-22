@@ -1770,7 +1770,7 @@ document.addEventListener('click',async e=>{
   const delBtn=e.target.closest('[data-remix-delete-one]');if(delBtn){const [batchId,mp4]=delBtn.dataset.remixDeleteOne.split('|');if(!confirm('确定删除这条混剪成片吗？'))return;try{const r=await api('/api/remix/outputs/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:[{batchId,mp4}]})});state.remixSelected.delete(batchId+'|'+mp4);state.remixLearning=r.learning||state.remixLearning;toast('已删除成片，并已下调对应素材权重');await refreshAll();}catch(err){toast(err.message,6000);}return;}
 });
 $('remixAutoDuration')?.addEventListener('change',()=>{const custom=$('remixAutoDurationCustom');if(custom)custom.hidden=$('remixAutoDuration').value!=='custom';});
-$('btnRemixAuto')?.addEventListener('click',async()=>{const b=$('btnRemixAuto');const qianchuanAccountId=$('remixSourceAccount')?.value||'';if(!qianchuanAccountId)return toast('请先选择千川素材账户');const countRaw=Number($('remixOneClickCount')?.value);if(!Number.isInteger(countRaw)||countRaw<1||countRaw>20)return toast('视频条数请填写 1 到 20 之间的整数');const durationSelect=$('remixAutoDuration');const targetDuration=durationSelect?.value==='custom'?Number($('remixAutoDurationCustom')?.value):Number(durationSelect?.value||25);if(!Number.isFinite(targetDuration)||targetDuration<5||targetDuration>180)return toast('成片目标时长请填写 5–180 秒');b.disabled=true;b.textContent='正在分析账户素材并智能混剪…';try{const r=await api('/api/remix/generate-directory',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({qianchuanAccountId,targetDuration,count:countRaw,hookTypeCount:Number($('remixHookTypeCount')?.value||3),maxOverlap:Number($('remixMaxOverlap')?.value||0.8),instruction:$('remixOneClickInstruction')?.value.trim()||'',useHighlight:$('remixUseHighlight')?.checked!==false,useSourceAudio:$('remixSourceAudio')?.checked!==false,muteOutput:$('remixMuteOutput')?.checked===true,useTts:$('remixTts')?.checked||false})});toast('目标 '+targetDuration+' 秒（±10 秒）· '+Number($('remixHookTypeCount')?.value||3)+' 种开头 · 混剪已启动（'+r.total+' 条）');await refreshAll();}catch(err){toast(err.message,6000);}finally{b.disabled=false;b.textContent='🥢 一键智能混剪';}});
+$('btnRemixAuto')?.addEventListener('click',async()=>{const b=$('btnRemixAuto');const qianchuanAccountId=$('remixSourceAccount')?.value||'';if(!qianchuanAccountId)return toast('请先选择千川素材账户');const countRaw=Number($('remixOneClickCount')?.value);if(!Number.isInteger(countRaw)||countRaw<1||countRaw>20)return toast('视频条数请填写 1 到 20 之间的整数');const htcRaw=Number($('remixHookTypeCount')?.value||3);const htc=Math.min(htcRaw,countRaw);if(htcRaw>countRaw)toast('开头类型数超过视频条数，已收敛为 '+htc+' 种（每条至多一种开头）');if($('remixHookTypeCount'))$('remixHookTypeCount').value=htc;const durationSelect=$('remixAutoDuration');const targetDuration=durationSelect?.value==='custom'?Number($('remixAutoDurationCustom')?.value):Number(durationSelect?.value||25);if(!Number.isFinite(targetDuration)||targetDuration<5||targetDuration>180)return toast('成片目标时长请填写 5–180 秒');b.disabled=true;b.textContent='正在分析账户素材并智能混剪…';try{const r=await api('/api/remix/generate-directory',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({qianchuanAccountId,targetDuration,count:countRaw,hookTypeCount:htc,maxOverlap:Number($('remixMaxOverlap')?.value||0.8),instruction:$('remixOneClickInstruction')?.value.trim()||'',useHighlight:$('remixUseHighlight')?.checked!==false,useSourceAudio:$('remixSourceAudio')?.checked!==false,muteOutput:$('remixMuteOutput')?.checked===true,useTts:$('remixTts')?.checked||false})});toast('目标 '+targetDuration+' 秒（±10 秒）· '+htc+' 种开头 · 混剪已启动（'+r.total+' 条）');await refreshAll();}catch(err){toast(err.message,6000);}finally{b.disabled=false;b.textContent='🥢 一键智能混剪';}});
 $('btnPostImportFolder')?.addEventListener('click',async()=>{const b=$('btnPostImportFolder');b.disabled=true;b.textContent='导入素材中…';try{const r=await api('/api/post/sources/import-folder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({directory:$('postSourceDirectory').value.trim()})});state.postSources=r.items||[];renderPostStudio();toast('已导入 '+r.items.length+' 个素材');}catch(err){toast(err.message,6000);}finally{b.disabled=false;b.textContent='导入此目录素材';}});
 document.addEventListener('click',async e=>{
  const publish=e.target.closest('[data-remix-publish]');if(publish){const [batch,file]=publish.dataset.remixPublish.split('|');try{await api('/api/remix/publish/'+batch+'/'+file,{method:'POST'});toast('成片已推送云端审片');await refreshAll();}catch(err){toast(err.message,5000);}return;}
@@ -3363,4 +3363,31 @@ const handoffController = initHandoff({state,api,esc,toast,switchView,refreshAll
   fetch('/api/auth/me').then((r) => {
     if (r.status === 401) { gate.style.display = 'flex'; }
   }).catch(() => {});
+
+  // 开头类型数不得超过视频条数：条数变化时动态禁用超限选项，条数=1 时只允许 1 种。
+  const syncHookTypeLimit = () => {
+    const count = Number($('remixOneClickCount')?.value || 1);
+    const sel = $('remixHookTypeCount');
+    if (!sel) return;
+    [...sel.options].forEach((o) => { o.disabled = Number(o.value) > Math.max(1, count); });
+    if (Number(sel.value) > Math.max(1, count)) sel.value = Math.max(1, count);
+    const hint = $('remixHookTypeHint');
+    if (hint) hint.textContent = '当前视频 ' + count + ' 条，开头类型最多 ' + Math.max(1, count) + ' 种（每条至多一种开头）';
+  };
+  $('remixOneClickCount')?.addEventListener('input', syncHookTypeLimit);
+  $('remixOneClickCount')?.addEventListener('change', syncHookTypeLimit);
+  syncHookTypeLimit();
+
+  // 剪辑思路持久化：填过的思路保留在文本框，刷新/重开仍在；清空=删除，重填=替换。
+  const INSTR_KEY = 'director.remix.instruction';
+  const instrBox = $('remixOneClickInstruction');
+  if (instrBox) {
+    try { instrBox.value = localStorage.getItem(INSTR_KEY) || ''; } catch (e) {}
+    instrBox.addEventListener('input', () => {
+      try {
+        if (instrBox.value.trim()) localStorage.setItem(INSTR_KEY, instrBox.value);
+        else localStorage.removeItem(INSTR_KEY);
+      } catch (e) {}
+    });
+  }
 })();
