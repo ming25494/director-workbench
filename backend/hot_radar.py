@@ -371,7 +371,7 @@ def add_to_cloud(radar_id):
         except Exception:
             local_url=url
     copy.update(
-        vault='local_uploads',
+        vault='hot_radar',
         kind='video',
         mediaKind='video',
         videoUrl=local_url,
@@ -380,9 +380,9 @@ def add_to_cloud(radar_id):
         remoteVideoUrl=str(item.get('videoUrl') or ''),
         localSaved=local_saved,
         posterUrl=item.get('thumbUrl') or item.get('coverUrl') or '',
-        clipCategory='原始素材',
+        clipCategory='热点素材',
         reviewStatus='待审核',
-        syncStatus='已保存本地' if local_saved else '外部热点引用',
+        syncStatus='热点素材库 · 已保存本地' if local_saved else '热点素材库',
     )
     return store.upsert_item('cloud_assets',copy,'cv')
 

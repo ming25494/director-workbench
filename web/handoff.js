@@ -182,14 +182,11 @@ export function initHandoff(ctx) {
       const r=await api('/api/hot-radar/browser-capture',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider,...basePayload})});
       await loadRadarMeta();await loadRadar();
       $('btnRadarBrowserStatus')?.click();
-      const capEl=$('radarCaptureResult');
-      const msg=r.message||('抓取完成：'+Number(r.captured||0)+' 条');
-      if(capEl)capEl.innerHTML=esc(msg)+' <button type="button" class="btn small primary" style="margin-left:8px" onclick="document.getElementById(\'btnCaptureGoRadar\')?.click()">去热点素材榜筛选 →</button>';
-      toast(msg,7000);
+      toast(r.message||('抓取完成：'+Number(r.captured||0)+' 条'),7000);
     }catch(e){toast(e.message,6000);}
     finally{b.disabled=false;b.textContent='🚀 抓取当前板块';}
   });
-  document.addEventListener('workbench:view',e=>{if(e.detail==='radar'||e.detail==='radar-capture'){loadRadarMeta().catch(err=>toast(err.message));if(e.detail==='radar')loadRadar().catch(err=>toast(err.message));}});loadRadarMeta().catch(err=>toast(err.message));
+  document.addEventListener('workbench:view',e=>{if(e.detail==='radar'){loadRadarMeta().catch(err=>toast(err.message));loadRadar().catch(err=>toast(err.message));}});loadRadarMeta().catch(err=>toast(err.message));
 
   async function goAsset(item,action) {
     if(action==='audit'){switchView('compliance');fillAuditAssets([item.id]);await startAudit([item.id]);return;}

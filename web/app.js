@@ -45,8 +45,7 @@ function installSmartPicker(selectId, label, searchId='') {
 queueMicrotask(()=>{[['postSourceAssets','素材'],['remixAutoCloudAssets','云库素材'],['remixCloudAssets','云库素材'],['bwJobs','拆片源'],['crMultiJobs','拆片源']].forEach(([id,label])=>installSmartPicker(id,label));installSmartPicker('bwProducts','产品','bwProdSearch');installSmartPicker('crMultiProducts','产品','crMultiProdSearch');});
 
 const VIEW_META = {
-  radar: ['1. 热点素材榜', '人工筛选、删除无效素材，或一键添加到云端素材库'],
-  'radar-capture': ['爆款素材抓取', '抖音 / 千川 / 考古加 / 蝉妈妈 / 自定义单网址扫码登录与真实榜单采集'],
+  radar: ['1. 热点素材榜', '抓取热点素材、人工筛选删除，并一键存入云端「热点素材库」'],
   compliance: ['12. 合规与查重', '批量预筛 · 画面、口播与分镜节奏三维查重'],
   home: ['✨ 场景首页', '选择下方场景直接开始，右上角可随时切换极简/专业模式与三套主题'],
   analytics: ['2. 爆款模板统计', '真实归档聚合 · 类目指数与 ROI · 框架占比'],
@@ -3063,7 +3062,7 @@ function renderCloudVault() {
     const reworkN = allInVault.filter((x) => x.reviewStatus === '需返工').length;
     const aiN = allInVault.filter((x) => x.aiTag === '纯AI视频' || x.aiTag === '实拍+AI穿插').length;
     kpi.innerHTML = [
-      [vault === 'local_uploads' ? '本地上传库总数' : '千川与工作台云库', allInVault.length],
+      [vault === 'local_uploads' ? '本地上传库总数' : (vault === 'hot_radar' ? '热点素材库总数' : '千川与工作台云库'), allInVault.length],
       ['🤖 含AI元素', aiN],
       ['✅ 已过审', passN],
       ['🔁 需返工', reworkN],
@@ -3100,7 +3099,7 @@ function renderCloudVault() {
   else if (sortBy === 'p5_desc') list.sort((a, b) => Number(b.qcPlay5s || 0) - Number(a.qcPlay5s || 0));
 
   if (!list.length) {
-    grid.innerHTML = `<div class="empty-box" style="grid-column:1/-1">${vault === 'local_uploads' ? '本地上传库暂无素材。点击右上角「⬆️ 上传到本地上传库」上传你自己的视频或图片。' : '暂无匹配素材。可调整上方筛选条件或点「📥 同步千川素材」。'}</div>`;
+    grid.innerHTML = `<div class="empty-box" style="grid-column:1/-1">${vault === 'local_uploads' ? '本地上传库暂无素材。点击右上角「⬆️ 上传到本地上传库」上传你自己的视频或图片。' : (vault === 'hot_radar' ? '热点素材库暂无素材。请在「1. 热点素材榜」勾选或点击「📥 加热点库」存入这里，存入后会自动进入「2. 爆款模板统计」。' : '暂无匹配素材。可调整上方筛选条件或点「📥 同步千川素材」。')}</div>`;
     if ($('cloudPager')) $('cloudPager').hidden = true;
     syncCloudSelectionUi();
     return;
@@ -3125,7 +3124,7 @@ function renderCloudVault() {
     const rCls = it.reviewStatus === '已过审' ? 'ok' : (it.reviewStatus === '需返工' ? 'warn' : 'blue');
     const aiTag = it.aiTag || '待标记';
     const aiCls = aiTag === '纯AI视频' ? 'warn' : (aiTag === '实拍+AI穿插' ? 'blue' : 'ok');
-    const accountName=it.vault==='local_uploads'?'本地库':(it.accountName||(state.cloudAccounts||[]).find(a=>String(a.id)===String(it.accountId))?.name||'千川账户');
+    const accountName=it.vault==='local_uploads'?'本地库':(it.vault==='hot_radar'?'热点素材库':(it.accountName||(state.cloudAccounts||[]).find(a=>String(a.id)===String(it.accountId))?.name||'千川账户'));
     const complianceDetails=(it.complianceAudit?.findings||[]).map(f=>'<article class="compliance-find '+(f.severity==='high'?'high':'')+'"><small>'+esc(f.location||'素材文本')+' · '+esc(f.severity==='high'?'高风险':'需复核')+'</small><div class="quote">“'+esc(f.quote||'')+'”</div><b>'+esc(f.title||'规则命中')+'</b><p><b>规则：</b>'+esc(f.rule||'')+'<br><b>原因：</b>'+esc(f.reason||'')+'<br><b>建议：</b>'+esc(f.suggestion||'')+'</p></article>').join('');
     const displayTitle = String(it.title || it.topicTag || it.productName || (it.filename||'').replace(/\.[^.]+$/,'') || it.id).trim();
     const catLabel = it.clipCategory || it.videoCategory || '素材';
@@ -4172,7 +4171,7 @@ async function loadRadarBrowserStatus(){const el=$('radarBrowserStatus');if(!el)
 $('btnRadarBrowserStatus')?.addEventListener('click',loadRadarBrowserStatus);
 async function loadRadarLoginState(){const box=$('radarLoginState'),meta=$('radarLoginMeta');if(!box)return;try{const r=await api('/api/hot-radar/login-state');const ps=r.providers||[];box.innerHTML=ps.map(p=>{const color=p.remembered?'#1a7f37':(p.tier==='paid'?'#8a94a6':'#e8912d');const tierTag=p.tier==='paid'?'<small style="color:#6b7280">[付费]</small>':'<small style="color:#2563eb">[免费]</small>';const label=p.remembered?'✅ 已记住登录':(p.tier==='paid'?'⏸ 付费后续再登':'⏳ 待扫码登录');return '<span class="preset-chip" style="font-size:12px;border:1px solid '+color+';padding:4px 8px">'+tierTag+' '+esc(p.name.split('（')[0])+' <b style="color:'+color+'">'+label+'</b></span>';}).join('')||'<span class="muted">暂无平台状态</span>';const freePending=ps.filter(p=>p.tier!=='paid'&&!p.remembered).length;if(meta)meta.textContent=(freePending===0?'✅ 全部免费抖音榜单已记住登录':'还有 '+freePending+' 个免费抖音榜单待扫码：点右侧「一键打开抖音榜单登录」一次性扫码')+' · 配置目录：'+r.profile+(r.cookieUpdatedAt?(' · Cookie 更新：'+r.cookieUpdatedAt):'');}catch(e){if(meta)meta.textContent=e.message;}}
 $('btnRadarLoginAll')?.addEventListener('click',async()=>{const b=$('btnRadarLoginAll');b.disabled=true;try{const r=await api('/api/hot-radar/login-all',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});toast(r.message,8000);await loadRadarLoginState();await loadRadarBrowserStatus();}catch(e){toast(e.message,6000);}finally{b.disabled=false;}});
-document.addEventListener('workbench:view',e=>{if(e.detail==='radar-capture'){loadRadarLoginState().catch(()=>{});loadRadarBrowserStatus().catch(()=>{});}});
+document.addEventListener('workbench:view',e=>{if(e.detail==='radar'){loadRadarLoginState().catch(()=>{});}});
 loadRadarLoginState().catch(()=>{});
 $('btnRadarBrowserEnsure')?.addEventListener('click',async()=>{const b=$('btnRadarBrowserEnsure');b.disabled=true;try{const r=await api('/api/hot-radar/browser-ensure',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});toast(r.started?'调试浏览器已启动，请在打开的窗口扫码登录一次':'调试浏览器已在运行');await loadRadarBrowserStatus();}catch(e){toast(e.message,6000);}finally{b.disabled=false;}});
 $('btnRadarBrowserOpen')?.addEventListener('click',async()=>{try{const provider=$('radarBrowserProvider').value;const r=await api('/api/hot-radar/browser-open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider})});toast('已打开'+r.name+'榜单页，首次使用请扫码登录');await loadRadarBrowserStatus();}catch(e){toast(e.message,5000);}});
