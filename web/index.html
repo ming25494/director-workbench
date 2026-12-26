@@ -9,25 +9,6 @@
   <link rel="stylesheet" href="/canvas.css">
 </head>
 <body>
-  <!-- 登录 / 注册门禁 -->
-  <div id="authGate" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(248,250,252,.98);align-items:center;justify-content:center;padding:20px">
-    <div class="card" style="width:100%;max-width:400px;padding:24px;box-shadow:0 12px 32px rgba(15,23,42,.08)">
-      <div class="card-head" style="margin-bottom:14px">
-        <h2 id="authTitle">登录编导工作台</h2>
-        <span class="badge ok">🔒 账号鉴权</span>
-      </div>
-      <div class="form-grid" style="grid-template-columns:1fr;gap:10px">
-        <label><span>手机号或邮箱 *</span><input id="authAccount" class="input" placeholder="11位手机号 或 name@example.com"></label>
-        <label><span>密码（至少 6 位）*</span><input id="authPassword" class="input" type="password" placeholder="请输入密码"></label>
-        <label id="authNickWrap" hidden><span>昵称（可选）</span><input id="authNickname" class="input" placeholder="如：编导小王"></label>
-      </div>
-      <div id="authErr" class="muted" style="color:#dc2626;margin-top:8px;font-size:12px" hidden></div>
-      <div class="row-gap" style="margin-top:14px">
-        <button class="btn primary grow" id="btnAuthSubmit" type="button">登录进入</button>
-        <button class="btn" id="btnAuthToggle" type="button">去注册</button>
-      </div>
-    </div>
-  </div>
   <div class="shell">
     <!-- 极简左侧导航 -->
     <aside class="sidebar">

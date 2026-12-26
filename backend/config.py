@@ -12,6 +12,7 @@ VLM_BRIDGE_FILE = DATA_DIR / "vlm_bridge.json"
 HOST = os.environ.get("DIRECTOR_HOST") or ("0.0.0.0" if os.environ.get("PORT") else "127.0.0.1")
 PORT = int(os.environ.get("PORT") or os.environ.get("DIRECTOR_PORT") or "8767")
 WORKBENCH_PASSWORD = os.environ.get("WORKBENCH_PASSWORD", "").strip()
+AUTH_ENABLED = os.environ.get("WORKBENCH_AUTH_ENABLED", "0").strip().lower() in ("1", "true", "yes", "on")
 
 API_PRESETS = [
     {"id": "codex_relay", "name": "Codex 中转（/responses）", "baseUrl": "https://openminds.one", "sampleModel": "gpt-6.1-sol", "wireApi": "responses"},

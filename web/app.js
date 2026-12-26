@@ -4172,43 +4172,8 @@ syncRadarSubcategories();
 
 const handoffController = initHandoff({state,api,esc,toast,switchView,refreshAll,installSmartPicker,loadRadar,loadAnalytics,runSingleUploadJob,openUnifiedStudio,renderStudioSources,renderComplianceAssetOptions,getCanvas:()=>canvasStudio,setRadarTaxonomy:dict=>{Object.assign(RADAR_SUBCATEGORIES,dict);syncRadarSubcategories();}});
 
-// 登录 / 注册门禁控制
+// 混剪参数联动与剪辑思路持久化（登录板块已暂时移除，后续按需恢复）
 (() => {
-  const gate = $('authGate');
-  if (!gate) return;
-  let isRegister = false;
-  const syncMode = () => {
-    $('authTitle').textContent = isRegister ? '注册编导工作台账号' : '登录编导工作台';
-    $('btnAuthSubmit').textContent = isRegister ? '注册并进入' : '登录进入';
-    $('btnAuthToggle').textContent = isRegister ? '已有账号，去登录' : '去注册';
-    $('authNickWrap').hidden = !isRegister;
-    $('authErr').hidden = true;
-  };
-  $('btnAuthToggle')?.addEventListener('click', () => { isRegister = !isRegister; syncMode(); });
-  $('btnAuthSubmit')?.addEventListener('click', async () => {
-    const account = $('authAccount').value.trim();
-    const password = $('authPassword').value;
-    const nickname = $('authNickname').value.trim();
-    $('authErr').hidden = true;
-    try {
-      const resp = await fetch(isRegister ? '/api/auth/register' : '/api/auth/login', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ account, password, nickname }),
-      });
-      const data = await resp.json().catch(() => ({}));
-      if (!resp.ok || !data.ok) throw new Error(data.error || '操作失败');
-      gate.style.display = 'none';
-      await refreshAll();
-      toast(`欢迎，${data.user?.nickname || account}`);
-    } catch (err) {
-      $('authErr').textContent = err.message;
-      $('authErr').hidden = false;
-    }
-  });
-  fetch('/api/auth/me').then((r) => {
-    if (r.status === 401) { gate.style.display = 'flex'; }
-  }).catch(() => {});
-
   // 开头类型数不得超过视频条数：条数变化时动态禁用超限选项，条数=1 时只允许 1 种。
   const syncHookTypeLimit = () => {
     const count = Number($('remixOneClickCount')?.value || 1);

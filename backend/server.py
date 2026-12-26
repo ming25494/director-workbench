@@ -31,7 +31,7 @@ from .cloud_vault import (
     sync_from_workbench,
     update_cloud_asset,
 )
-from .config import API_PRESETS, CLOUD_STORAGE_PRESETS, CLOUD_VAULT_DIR, GENERATED_IMAGES_DIR, HOST, IMAGE_API_PRESETS, PORT, VIDEO_API_PRESETS, WEB_DIR, WORKBENCH_PASSWORD
+from .config import API_PRESETS, AUTH_ENABLED, CLOUD_STORAGE_PRESETS, CLOUD_VAULT_DIR, GENERATED_IMAGES_DIR, HOST, IMAGE_API_PRESETS, PORT, VIDEO_API_PRESETS, WEB_DIR, WORKBENCH_PASSWORD
 from .creative_studio import (
     creative_to_script,
     creative_to_sheets,
@@ -210,18 +210,22 @@ class DirectorHandler(BaseHTTPRequestHandler):
     def _check_auth(self, path: str) -> bool:
         if not path.startswith("/api/") or path == "/api/health" or path.startswith("/api/auth/"):
             return True
+        admin_only = (
+            (path == "/api/settings" and self.command in ("PUT", "POST", "DELETE"))
+            or path == "/api/ai/sync-cc"
+            or (path.startswith("/api/compliance/rules") and self.command in ("POST", "PUT", "DELETE"))
+        )
+        is_local = self.client_address[0] in ("127.0.0.1", "::1") and not self.headers.get("CF-Connecting-IP")
+        if not AUTH_ENABLED:
+            if admin_only and not is_local:
+                self.send_json({"ok": False, "error": "仅本地管理员有权限修改项目配置与文件"}, HTTPStatus.FORBIDDEN)
+                return False
+            return True
         u = self._get_session_user()
         if u:
-            admin_only = (
-                (path == "/api/settings" and self.command in ("PUT", "POST", "DELETE"))
-                or path == "/api/ai/sync-cc"
-                or (path.startswith("/api/compliance/rules") and self.command in ("POST", "PUT", "DELETE"))
-            )
-            if admin_only:
-                is_local = self.client_address[0] in ("127.0.0.1", "::1") and not self.headers.get("CF-Connecting-IP")
-                if (u.get("role") or "user") != "admin" or not is_local:
-                    self.send_json({"ok": False, "error": "仅本地管理员有权限修改项目配置与文件"}, HTTPStatus.FORBIDDEN)
-                    return False
+            if admin_only and ((u.get("role") or "user") != "admin" or not is_local):
+                self.send_json({"ok": False, "error": "仅本地管理员有权限修改项目配置与文件"}, HTTPStatus.FORBIDDEN)
+                return False
             return True
         if WORKBENCH_PASSWORD:
             import base64
@@ -246,10 +250,12 @@ class DirectorHandler(BaseHTTPRequestHandler):
         if handle_canvas(self, "GET", path): return
 
         if path == "/api/auth/me":
+            if not AUTH_ENABLED:
+                return self.send_json({"ok": True, "authEnabled": False, "user": None})
             u = self._get_session_user()
             if not u:
-                return self.send_json({"ok": False, "user": None}, HTTPStatus.UNAUTHORIZED)
-            return self.send_json({"ok": True, "user": {"id": u["id"], "account": u["account"], "nickname": u.get("nickname") or u["account"], "role": u.get("role") or "user"}})
+                return self.send_json({"ok": False, "authEnabled": True, "user": None}, HTTPStatus.UNAUTHORIZED)
+            return self.send_json({"ok": True, "authEnabled": True, "user": {"id": u["id"], "account": u["account"], "nickname": u.get("nickname") or u["account"], "role": u.get("role") or "user"}})
 
         if path == "/api/compliance/rules":
             from .compliance_rules import list_categories
@@ -907,10 +913,12 @@ class DirectorHandler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
 
         if path == "/api/auth/me":
+            if not AUTH_ENABLED:
+                return self.send_json({"ok": True, "authEnabled": False, "user": None})
             u = self._get_session_user()
             if not u:
-                return self.send_json({"ok": False, "user": None}, HTTPStatus.UNAUTHORIZED)
-            return self.send_json({"ok": True, "user": {"id": u["id"], "account": u["account"], "nickname": u.get("nickname") or u["account"], "role": u.get("role") or "user"}})
+                return self.send_json({"ok": False, "authEnabled": True, "user": None}, HTTPStatus.UNAUTHORIZED)
+            return self.send_json({"ok": True, "authEnabled": True, "user": {"id": u["id"], "account": u["account"], "nickname": u.get("nickname") or u["account"], "role": u.get("role") or "user"}})
 
         if path == "/api/compliance/rules":
             body = self.read_json()
