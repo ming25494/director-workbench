@@ -385,3 +385,19 @@ def add_to_cloud(radar_id):
         syncStatus='已保存本地' if local_saved else '外部热点引用',
     )
     return store.upsert_item('cloud_assets',copy,'cv')
+
+
+def delete_radar_items(ids):
+    """按 ID 批量或单条删除热点素材榜记录。"""
+    if isinstance(ids, str):
+        ids = [ids]
+    deleted = []
+    seen = set()
+    for raw_id in (ids or []):
+        rid = str(raw_id or '').strip()
+        if not rid or rid in seen:
+            continue
+        seen.add(rid)
+        if store.delete_item('hot_radar', rid):
+            deleted.append(rid)
+    return {'ok': True, 'deleted': len(deleted), 'ids': deleted}

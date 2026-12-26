@@ -45,7 +45,8 @@ function installSmartPicker(selectId, label, searchId='') {
 queueMicrotask(()=>{[['postSourceAssets','素材'],['remixAutoCloudAssets','云库素材'],['remixCloudAssets','云库素材'],['bwJobs','拆片源'],['crMultiJobs','拆片源']].forEach(([id,label])=>installSmartPicker(id,label));installSmartPicker('bwProducts','产品','bwProdSearch');installSmartPicker('crMultiProducts','产品','crMultiProdSearch');});
 
 const VIEW_META = {
-  radar: ['1. 热点素材榜', '外部真实榜单同步、类目搜筛与增量发现'],
+  radar: ['1. 热点素材榜', '人工筛选、删除无效素材，或一键添加到云端素材库'],
+  'radar-capture': ['爆款素材抓取', '抖音 / 千川 / 考古加 / 蝉妈妈 / 自定义单网址扫码登录与真实榜单采集'],
   compliance: ['12. 合规与查重', '批量预筛 · 画面、口播与分镜节奏三维查重'],
   home: ['✨ 场景首页', '选择下方场景直接开始，右上角可随时切换极简/专业模式与三套主题'],
   analytics: ['2. 爆款模板统计', '真实归档聚合 · 类目指数与 ROI · 框架占比'],
@@ -4031,8 +4032,8 @@ function renderRadar(){
     const mediaHtml=x.videoUrl
       ?'<video controls preload="none" poster="'+esc(x.thumbUrl||x.coverUrl||'/api/media-thumb/'+encodeURIComponent(x.id))+'" src="'+esc(x.videoUrl)+'" onerror="if(!this.dataset.proxied){this.dataset.proxied=\'1\';this.src=\''+proxySrc+'\';}else{this.outerHTML=\'<div class=muted style=padding:10px;text-align:center;font-size:11px>暂无预览</div>\';}"></video>'
       :((x.thumbUrl||x.coverUrl)?'<img loading="lazy" src="'+esc(x.thumbUrl||x.coverUrl)+'" alt="素材封面">':'<span class="muted" style="font-size:11px">暂无封面</span>');
-    return '<article class="card radar-card-b"><div class="radar-b-top"><div class="radar-b-thumb">'+mediaHtml+'</div><div class="radar-b-info"><div class="radar-b-head"><label class="chk" style="display:flex;align-items:center;gap:5px;min-width:0;flex:1"><input type="checkbox" data-radar-select="'+esc(x.id)+'" '+(state.radarSelected.has(String(x.id))?'checked':'')+'><b class="radar-b-title" title="'+esc(x.title||x.id)+'">#'+(i+1)+' '+esc(x.title||x.id)+'</b></label></div><div class="row-gap" style="gap:4px;flex-wrap:wrap;margin:4px 0">'+viralTag+'<span class="badge '+(x.alreadyInLibrary?'':'blue')+'">'+(x.alreadyInLibrary?'库内已有':'🆕 新')+'</span><span class="muted" style="font-size:11px">'+esc(x.dataSource||x.platform)+'</span></div><div class="cloud-metrics-4">'+metricsGrid+'</div></div></div>'+(reasonText?'<div class="muted ellipsis" style="font-size:11px" title="'+esc(reasonText)+'">'+esc(reasonText)+'</div>':'')+'<div class="radar-b-acts"><button class="btn small primary" data-radar="analyze" data-index="'+i+'">🎬 拆解</button><button class="btn small" data-radar="upgrade" data-index="'+i+'">🚀 升级</button><button class="btn small" data-radar="add-cloud" data-index="'+i+'">📥 存本地</button><button class="btn small" data-radar="dedup" data-index="'+i+'">🪄 去重</button><button class="btn small ghost" data-radar="supplement" data-index="'+i+'">🔗</button></div></article>';
-  }).join('')||'<div class="empty-box">暂无符合条件的素材。可点上方「全部素材」切换筛选，或选好板块与品类词后点「🚀 抓取当前板块」。</div>';
+    return '<article class="card radar-card-b"><div class="radar-b-top"><div class="radar-b-thumb">'+mediaHtml+'</div><div class="radar-b-info"><div class="radar-b-head"><label class="chk" style="display:flex;align-items:center;gap:5px;min-width:0;flex:1"><input type="checkbox" data-radar-select="'+esc(x.id)+'" '+(state.radarSelected.has(String(x.id))?'checked':'')+'><b class="radar-b-title" title="'+esc(x.title||x.id)+'">#'+(i+1)+' '+esc(x.title||x.id)+'</b></label></div><div class="row-gap" style="gap:4px;flex-wrap:wrap;margin:4px 0">'+viralTag+'<span class="badge '+(x.alreadyInLibrary?'':'blue')+'">'+(x.alreadyInLibrary?'库内已有':'🆕 新')+'</span><span class="muted" style="font-size:11px">'+esc(x.dataSource||x.platform)+'</span></div><div class="cloud-metrics-4">'+metricsGrid+'</div></div></div>'+(reasonText?'<div class="muted ellipsis" style="font-size:11px" title="'+esc(reasonText)+'">'+esc(reasonText)+'</div>':'')+'<div class="radar-b-acts"><button class="btn small primary" data-radar="analyze" data-index="'+i+'">🎬 拆解</button><button class="btn small" data-radar="upgrade" data-index="'+i+'">🚀 升级</button><button class="btn small" data-radar="add-cloud" data-index="'+i+'">'+(x.alreadyInLibrary?'✅ 已入库':'📥 加素材库')+'</button><button class="btn small" data-radar="dedup" data-index="'+i+'">🪄 去重</button><button class="btn small danger ghost" data-radar="delete" data-index="'+i+'">🗑️ 删除</button><button class="btn small ghost" data-radar="supplement" data-index="'+i+'" title="补充视频直链">🔗</button></div></article>';
+  }).join('')||'<div class="empty-box">暂无符合条件的素材。可点上方「全部素材」切换筛选，或点「🧲 去爆款素材抓取」采集新素材。</div>';
   wrap.querySelectorAll('[data-radar-select]').forEach((box)=>box.addEventListener('change',()=>{
     const id=String(box.dataset.radarSelect);
     if(box.checked)state.radarSelected.add(id);else state.radarSelected.delete(id);
@@ -4056,10 +4057,12 @@ $('radarSelectAll')?.addEventListener('change',()=>{
     if(checked)state.radarSelected.add(id);else state.radarSelected.delete(id);
   });
 });
+$('btnRadarGoCapture')?.addEventListener('click',()=>switchView('radar-capture'));
+$('btnCaptureGoRadar')?.addEventListener('click',()=>switchView('radar'));
 $('btnRadarBatchSave')?.addEventListener('click',async()=>{
   const ids=[...(state.radarSelected||[])];
-  if(!ids.length)return toast('请先勾选要保存到本地库的热点素材');
-  const btn=$('btnRadarBatchSave'); btn.disabled=true; btn.textContent='保存中…';
+  if(!ids.length)return toast('请先勾选要添加到素材库的热点素材');
+  const btn=$('btnRadarBatchSave'); btn.disabled=true; btn.textContent='添加中…';
   let okN=0;
   try{
     for(const id of ids){
@@ -4068,29 +4071,108 @@ $('btnRadarBatchSave')?.addEventListener('click',async()=>{
     state.radarSelected.clear();
     if($('radarSelectAll'))$('radarSelectAll').checked=false;
     await refreshAll();
-    toast(`✅ 已批量保存 ${okN}/${ids.length} 条热点素材到本地库`);
-  }finally{btn.disabled=false;btn.textContent='📥 批量保存本地';}
+    await loadRadar();
+    toast(`✅ 已添加 ${okN}/${ids.length} 条热点素材到云端素材库`);
+  }finally{btn.disabled=false;btn.textContent='📥 添加到素材库';}
+});
+$('btnRadarBatchDelete')?.addEventListener('click',async()=>{
+  const ids=[...(state.radarSelected||[])];
+  if(!ids.length)return toast('请先勾选要删除的热点素材');
+  if(!confirm(`确认从热点素材榜删除已选中的 ${ids.length} 条素材？（已保存到云端素材库的副本不受影响）`))return;
+  const btn=$('btnRadarBatchDelete'); btn.disabled=true; btn.textContent='删除中…';
+  try{
+    const res=await api('/api/hot-radar/batch-delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids})});
+    state.radarSelected.clear();
+    if($('radarSelectAll'))$('radarSelectAll').checked=false;
+    await loadRadar();
+    toast(`🗑️ 已删除 ${res.deleted||0} 条热点素材`);
+  }catch(e){toast(e.message,5000);}
+  finally{btn.disabled=false;btn.textContent='🗑️ 删除选中';}
 });
 const RADAR_SUBCATEGORIES={'家居日用':['保鲜袋/锁鲜袋','真空压缩袋','收纳整理','免打孔挂钩','厨卫清洁','晾晒衣架','拖把工具','居家百货'],'滋补保健':['传统滋补','养生茶饮','益生菌','胶原蛋白','营养膳食','轻食代餐'],'美妆个护':['面部护肤','身体洗护','洗脸巾','彩妆香氛','口腔护理'],'食品饮料':['休闲零食','肉蛋生鲜','冲饮咖啡','茶饮乳品','粮油调味'],'3C数码':['厨房小电','生活家电','个护小电','手机配件','电脑办公'],'服饰鞋包':['男装','女装','内衣家居服','鞋靴','箱包配饰'],'母婴宠物':['婴童食品','童装童鞋','母婴用品','宠物食品','宠物用品'],'运动户外':['运动服饰','健身器材','露营出行','户外装备'],'汽车用品':['车载电器','汽车内饰','汽车清洁'],'图书文教':['图书音像','文具教具','教育用品'],'珠宝配饰':['珠宝首饰','钟表眼镜','时尚配饰'],'鲜花园艺':['鲜花绿植','园艺工具']};
-function syncRadarSubcategories(){const s=$('radarSubcategory');if(!s)return;const prior=s.value,items=RADAR_SUBCATEGORIES[$('radarCategory')?.value]||[];s.innerHTML='<option value="">全部细类</option>'+items.map(x=>'<option>'+esc(x)+'</option>').join('');if(items.includes(prior))s.value=prior;}
-function applyRadarTaxonomy(categories){if(!categories||typeof categories!=='object')return;Object.assign(RADAR_SUBCATEGORIES,categories);const cat=$('radarCategory');if(cat){const prior=cat.value;const names=Object.keys(categories);cat.innerHTML='<option value="">全部类目</option>'+names.map(n=>'<option>'+esc(n)+'</option>').join('');if(names.includes(prior))cat.value=prior;}syncRadarSubcategories();}
-async function loadRadar(){try{const custom=$('radarLimitCustom')?.value;const limit=$('radarLimit').value==='custom'?(custom||20):$('radarLimit').value;const q=new URLSearchParams({category:$('radarCategory').value,subcategory:$('radarSubcategory')?.value||'',platform:'douyin',onlyNew:$('radarOnlyNew')?.checked?'1':'0',viralOnly:$('radarViralOnly')?.checked?'1':'0',hasVideo:$('radarHasVideo')?.checked?'1':'0',period:$('radarPeriod').value,limit,keyword:$('radarKeyword').value});const r=await api('/api/hot-radar?'+q);state.radarItems=r.items||[];state.radarStatus=r;applyRadarTaxonomy(r.categories);renderRadar();}catch(e){toast(e.message,5000);}}
+function syncRadarSubcategories(){
+  [['radarCategory','radarSubcategory'],['radarFilterCategory','radarFilterSubcategory']].forEach(([catId,subId])=>{
+    const s=$(subId);if(!s)return;
+    const prior=s.value,items=RADAR_SUBCATEGORIES[$(catId)?.value]||[];
+    s.innerHTML='<option value="">全部细类</option>'+items.map(x=>'<option>'+esc(x)+'</option>').join('');
+    if(items.includes(prior))s.value=prior;
+  });
+}
+function applyRadarTaxonomy(categories){
+  if(!categories||typeof categories!=='object')return;
+  Object.assign(RADAR_SUBCATEGORIES,categories);
+  const names=Object.keys(categories);
+  ['radarCategory','radarFilterCategory'].forEach(id=>{
+    const cat=$(id);if(!cat)return;
+    const prior=cat.value;
+    cat.innerHTML='<option value="">全部类目</option>'+names.map(n=>'<option>'+esc(n)+'</option>').join('');
+    if(names.includes(prior))cat.value=prior;
+  });
+  syncRadarSubcategories();
+}
+async function loadRadar(){
+  try{
+    const limitEl=$('radarFilterLimit')||$('radarLimit');
+    const customEl=$('radarFilterLimitCustom')||$('radarLimitCustom');
+    const limit=limitEl?.value==='custom'?(customEl?.value||50):(limitEl?.value||50);
+    const q=new URLSearchParams({
+      category:$('radarFilterCategory')?.value??'',
+      subcategory:$('radarFilterSubcategory')?.value??'',
+      platform:'douyin',
+      onlyNew:$('radarOnlyNew')?.checked?'1':'0',
+      viralOnly:$('radarViralOnly')?.checked?'1':'0',
+      hasVideo:$('radarHasVideo')?.checked?'1':'0',
+      period:$('radarFilterPeriod')?.value||'7d',
+      limit,
+      keyword:$('radarFilterKeyword')?.value??'',
+    });
+    const r=await api('/api/hot-radar?'+q);
+    state.radarItems=r.items||[];
+    state.radarStatus=r;
+    applyRadarTaxonomy(r.categories);
+    renderRadar();
+  }catch(e){toast(e.message,5000);}
+}
 function renderAnalytics(){ renderDashboard(state.analyticsData,{state,esc,metric}); }
 
 async function loadAnalytics(){try{state.analyticsData=await api('/api/analytics/templates?'+new URLSearchParams({category:$('analyticsCategory').value,period:$('analyticsPeriod').value,accountId:$('analyticsAccount')?.value||'',aiTag:$('analyticsAiTag')?.value||''}));renderAnalytics();}catch(e){toast(e.message);}}
 
-['radarCategory','radarSubcategory','radarPlatform','radarOnlyNew','radarViralOnly','radarHasVideo','radarPeriod','radarLimit'].forEach(id=>$(id)?.addEventListener('change',()=>{if(id==='radarCategory')syncRadarSubcategories();loadRadar();}));
-document.getElementById('radarLimit')?.addEventListener('change',e=>{const input=$('radarLimitCustom');input.hidden=e.target.value!=='custom';if(!input.hidden)input.focus();});
-$('radarLimitCustom')?.addEventListener('input',loadRadar);
-$('radarKeyword')?.addEventListener('change',loadRadar);
-$('btnRadarKeywordFind')?.addEventListener('click',async()=>{const kw=$('radarKeyword')?.value.trim()||'';if(!kw)return toast('请先填写三级品类词');await loadRadar();toast('已按三级品类词「'+kw+'」查找：'+((state.radarStatus?.items||[]).length)+' 条匹配');});
+['radarCategory'].forEach(id=>$(id)?.addEventListener('change',syncRadarSubcategories));
+['radarFilterCategory','radarFilterSubcategory','radarPlatform','radarOnlyNew','radarViralOnly','radarHasVideo','radarFilterPeriod','radarFilterLimit'].forEach(id=>$(id)?.addEventListener('change',()=>{if(id==='radarFilterCategory')syncRadarSubcategories();loadRadar();}));
+document.getElementById('radarLimit')?.addEventListener('change',e=>{const input=$('radarLimitCustom');if(!input)return;input.hidden=e.target.value!=='custom';if(!input.hidden)input.focus();});
+document.getElementById('radarFilterLimit')?.addEventListener('change',e=>{const input=$('radarFilterLimitCustom');if(!input)return;input.hidden=e.target.value!=='custom';if(!input.hidden)input.focus();});
+$('radarFilterLimitCustom')?.addEventListener('input',loadRadar);
+$('radarFilterKeyword')?.addEventListener('keydown',e=>{if(e.key==='Enter')loadRadar();});
+$('btnRadarFilterSearch')?.addEventListener('click',loadRadar);
+$('btnRadarFilterReset')?.addEventListener('click',()=>{
+  if($('radarFilterKeyword'))$('radarFilterKeyword').value='';
+  if($('radarFilterCategory'))$('radarFilterCategory').value='';
+  if($('radarFilterSubcategory'))$('radarFilterSubcategory').value='';
+  if($('radarFilterPeriod'))$('radarFilterPeriod').value='7d';
+  if($('radarFilterLimit'))$('radarFilterLimit').value='50';
+  if($('radarFilterLimitCustom')){$('radarFilterLimitCustom').value='';$('radarFilterLimitCustom').hidden=true;}
+  if($('radarViralOnly'))$('radarViralOnly').checked=false;
+  if($('radarOnlyNew'))$('radarOnlyNew').checked=false;
+  if($('radarHasVideo'))$('radarHasVideo').checked=false;
+  $('radarQuickChips')?.querySelectorAll('[data-radar-chip]').forEach(b=>b.classList.toggle('primary',b.dataset.radarChip==='all'));
+  syncRadarSubcategories();
+  loadRadar();
+});
+$('btnRadarKeywordFind')?.addEventListener('click',async()=>{
+  const kw=$('radarKeyword')?.value.trim()||'';
+  if(!kw)return toast('请先填写三级品类词');
+  if($('radarFilterKeyword'))$('radarFilterKeyword').value=kw;
+  switchView('radar');
+  await loadRadar();
+  toast('已按三级品类词「'+kw+'」查找：'+((state.radarStatus?.items||[]).length)+' 条匹配');
+});
 const RADAR_STATE_LABEL={browser_off:'调试浏览器未启动',page_closed:'未打开平台榜单页',login_required:'需要登录',ready:'已就绪可抓',unknown:'状态未确认'};
 const RADAR_STATE_COLOR={browser_off:'#d93025',page_closed:'#e8912d',login_required:'#e8912d',ready:'#1a7f37',unknown:'#8a94a6'};
 async function loadRadarBrowserStatus(){const el=$('radarBrowserStatus');if(!el)return;try{const r=await api('/api/hot-radar/browser-status');const stateMap={logged_in:'已登录',login_required:'需要登录',unknown:'状态未确认',closed:'未打开'};const overall=r.overall||(r.available?'unknown':'browser_off');let html='<span style="color:'+(RADAR_STATE_COLOR[overall]||'#8a94a6')+';font-weight:600">● '+(RADAR_STATE_LABEL[overall]||overall)+'</span>';if(r.available){const providers=r.providers||[];html+='<div style="margin-top:4px">'+providers.map(x=>x.name.split('（')[0]+'：'+(stateMap[x.state]||x.state)+(x.onRanking?' · 榜单页':'')).join(' &nbsp;·&nbsp; ')+'</div>';}else{html+='<div style="margin-top:4px">'+(r.message||'')+'</div>';}el.innerHTML=html;}catch(e){el.textContent=e.message;}}
 $('btnRadarBrowserStatus')?.addEventListener('click',loadRadarBrowserStatus);
 async function loadRadarLoginState(){const box=$('radarLoginState'),meta=$('radarLoginMeta');if(!box)return;try{const r=await api('/api/hot-radar/login-state');const ps=r.providers||[];box.innerHTML=ps.map(p=>{const color=p.remembered?'#1a7f37':(p.tier==='paid'?'#8a94a6':'#e8912d');const tierTag=p.tier==='paid'?'<small style="color:#6b7280">[付费]</small>':'<small style="color:#2563eb">[免费]</small>';const label=p.remembered?'✅ 已记住登录':(p.tier==='paid'?'⏸ 付费后续再登':'⏳ 待扫码登录');return '<span class="preset-chip" style="font-size:12px;border:1px solid '+color+';padding:4px 8px">'+tierTag+' '+esc(p.name.split('（')[0])+' <b style="color:'+color+'">'+label+'</b></span>';}).join('')||'<span class="muted">暂无平台状态</span>';const freePending=ps.filter(p=>p.tier!=='paid'&&!p.remembered).length;if(meta)meta.textContent=(freePending===0?'✅ 全部免费抖音榜单已记住登录':'还有 '+freePending+' 个免费抖音榜单待扫码：点右侧「一键打开抖音榜单登录」一次性扫码')+' · 配置目录：'+r.profile+(r.cookieUpdatedAt?(' · Cookie 更新：'+r.cookieUpdatedAt):'');}catch(e){if(meta)meta.textContent=e.message;}}
 $('btnRadarLoginAll')?.addEventListener('click',async()=>{const b=$('btnRadarLoginAll');b.disabled=true;try{const r=await api('/api/hot-radar/login-all',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});toast(r.message,8000);await loadRadarLoginState();await loadRadarBrowserStatus();}catch(e){toast(e.message,6000);}finally{b.disabled=false;}});
-document.addEventListener('workbench:view',e=>{if(e.detail==='radar')loadRadarLoginState().catch(()=>{});});
+document.addEventListener('workbench:view',e=>{if(e.detail==='radar-capture'){loadRadarLoginState().catch(()=>{});loadRadarBrowserStatus().catch(()=>{});}});
 loadRadarLoginState().catch(()=>{});
 $('btnRadarBrowserEnsure')?.addEventListener('click',async()=>{const b=$('btnRadarBrowserEnsure');b.disabled=true;try{const r=await api('/api/hot-radar/browser-ensure',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});toast(r.started?'调试浏览器已启动，请在打开的窗口扫码登录一次':'调试浏览器已在运行');await loadRadarBrowserStatus();}catch(e){toast(e.message,6000);}finally{b.disabled=false;}});
 $('btnRadarBrowserOpen')?.addEventListener('click',async()=>{try{const provider=$('radarBrowserProvider').value;const r=await api('/api/hot-radar/browser-open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider})});toast('已打开'+r.name+'榜单页，首次使用请扫码登录');await loadRadarBrowserStatus();}catch(e){toast(e.message,5000);}});
@@ -4115,7 +4197,7 @@ $('btnCleanCache')?.addEventListener('click',async()=>{try{const r=await api('/a
 document.addEventListener('click',async e=>{
  const use=e.target.closest('[data-template-use]');if(use){const t=state.analyticsData.templates[Number(use.dataset.index)];if(t.sourceJobId&&[...$('crSourceJob').options].some(o=>o.value===t.sourceJobId)){$('crSourceJob').value=t.sourceJobId;$('crSourceJob').dispatchEvent(new Event('change',{bubbles:true}));}if(use.dataset.templateUse==='remix'){if($('remixInstruction'))$('remixInstruction').value=t.formula;if($('remixOneClickInstruction'))$('remixOneClickInstruction').value='参考爆款模板：'+t.formula+'（均耗 ¥'+(t.costAvg||0)+'）';switchView('remix');toast('已带入爆款模板到一键混剪：'+t.formula,4500);}else{const field=$('crDirection')||$('crExtraDirection');if(field)field.value=t.formula;switchView('creative');toast('已选择模板：'+t.formula,5000);}return;}
  const b=e.target.closest('[data-radar]');if(!b)return;const x=state.radarItems[Number(b.dataset.index)];b.disabled=true;
- try{if(b.dataset.radar==='add-cloud'){const res=await api('/api/hot-radar/add-cloud',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:x.id})});await refreshAll();await loadRadar();toast(res?.item?.localSaved?'已下载保存至本地库':'已加入本地云库');}else if(b.dataset.radar==='dedup'){const res=await api('/api/hot-radar/add-cloud',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:x.id})});await refreshAll();if(res?.item?.id&&$('dedupAssetSelect')){$('dedupAssetSelect').value=res.item.id;$('dedupAssetSelect').dispatchEvent(new Event('change'));}switchView('dedup');toast('已载入「去重与去水印」：'+(x.title||x.id),4500);}else if(b.dataset.radar==='supplement'){const url=prompt('请输入该素材的有效视频直链（http(s)://...）：',x.videoUrl||'');if(!url||!url.trim())return;await api('/api/hot-radar/supplement-link',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:x.id,videoUrl:url.trim()})});await loadRadar();toast('已补充视频链接');}else await handoffController.goAsset(x,b.dataset.radar);}catch(err){toast(err.message,6500);}finally{b.disabled=false;}
+ try{if(b.dataset.radar==='add-cloud'){const res=await api('/api/hot-radar/add-cloud',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:x.id})});await refreshAll();await loadRadar();toast(res?.item?.localSaved?'✅ 已下载并添加到素材库':'✅ 已添加到云端素材库');}else if(b.dataset.radar==='delete'){if(!confirm('确认从热点素材榜删除「'+(x.title||x.id)+'」？（已保存到素材库的副本不受影响）'))return;await api('/api/hot-radar/'+encodeURIComponent(x.id),{method:'DELETE'});state.radarSelected?.delete(String(x.id));await loadRadar();toast('🗑️ 已从热点素材榜删除');}else if(b.dataset.radar==='dedup'){const res=await api('/api/hot-radar/add-cloud',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:x.id})});await refreshAll();if(res?.item?.id&&$('dedupAssetSelect')){$('dedupAssetSelect').value=res.item.id;$('dedupAssetSelect').dispatchEvent(new Event('change'));}switchView('dedup');toast('已载入「去重与去水印」：'+(x.title||x.id),4500);}else if(b.dataset.radar==='supplement'){const url=prompt('请输入该素材的有效视频直链（http(s)://...）：',x.videoUrl||'');if(!url||!url.trim())return;await api('/api/hot-radar/supplement-link',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:x.id,videoUrl:url.trim()})});await loadRadar();toast('已补充视频链接');}else await handoffController.goAsset(x,b.dataset.radar);}catch(err){toast(err.message,6500);}finally{b.disabled=false;}
 });
 // Preserve references to video URLs while releasing inactive buffers.
 function releaseHiddenVideos(){document.querySelectorAll('.view:not(.active) video').forEach(v=>{if(v.getAttribute('src')){v.dataset.deferredSrc=v.getAttribute('src');v.pause();v.removeAttribute('src');v.load();}});document.querySelectorAll('.view.active video[data-deferred-src]').forEach(v=>{v.src=v.dataset.deferredSrc;delete v.dataset.deferredSrc;v.preload='none';});}

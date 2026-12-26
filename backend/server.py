@@ -878,14 +878,17 @@ class DirectorHandler(BaseHTTPRequestHandler):
             except Exception as exc:
                 return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
 
-        if path in ("/api/hot-radar/sources", "/api/hot-radar/sync", "/api/hot-radar/add-cloud"):
-            from .hot_radar import save_source, sync_sources, add_to_cloud
+        if path in ("/api/hot-radar/sources", "/api/hot-radar/sync", "/api/hot-radar/add-cloud", "/api/hot-radar/batch-delete"):
+            from .hot_radar import save_source, sync_sources, add_to_cloud, delete_radar_items
             try:
                 body = self.read_json()
                 if path.endswith('/sources'):
                     return self.send_json({"ok": True, "item": save_source(body)})
                 if path.endswith('/add-cloud'):
                     return self.send_json({"ok": True, "item": add_to_cloud(str(body.get('id') or ''))})
+                if path.endswith('/batch-delete'):
+                    ids = body.get('ids') or ([] if not body.get('id') else [body.get('id')])
+                    return self.send_json(delete_radar_items(ids))
                 return self.send_json(sync_sources(body))
             except Exception as exc:
                 return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
@@ -2000,6 +2003,14 @@ class DirectorHandler(BaseHTTPRequestHandler):
             saved = store.upsert_item("creative_projects", body, prefix="cr")
             return self.send_json({"ok": True, "item": saved})
 
+        m = re.fullmatch(r"/api/hot-radar/([\w.-]+)", path)
+        if m:
+            from .hot_radar import delete_radar_items
+            res = delete_radar_items([m.group(1)])
+            if not res["deleted"]:
+                return self.send_json({"ok": False, "error": "榜单素材不存在"}, HTTPStatus.NOT_FOUND)
+            return self.send_json({"ok": True, "deleted": m.group(1)})
+
         m = re.fullmatch(r"/api/cloud/assets/([\w.-]+)", path)
         if m:
             ok = store.delete_item("cloud_assets", m.group(1))
@@ -2094,6 +2105,14 @@ class DirectorHandler(BaseHTTPRequestHandler):
             ok = store.delete_item("creative_projects", m.group(1))
             if not ok:
                 return self.send_json({"ok": False, "error": "创意项目不存在"}, HTTPStatus.NOT_FOUND)
+            return self.send_json({"ok": True, "deleted": m.group(1)})
+
+        m = re.fullmatch(r"/api/hot-radar/([\w.-]+)", path)
+        if m:
+            from .hot_radar import delete_radar_items
+            res = delete_radar_items([m.group(1)])
+            if not res["deleted"]:
+                return self.send_json({"ok": False, "error": "榜单素材不存在"}, HTTPStatus.NOT_FOUND)
             return self.send_json({"ok": True, "deleted": m.group(1)})
 
         m = re.fullmatch(r"/api/cloud/assets/([\w.-]+)", path)

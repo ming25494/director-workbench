@@ -24,6 +24,7 @@
         <button class="nav-item" data-view="home" id="navHomeItem"><span>✨</span><span>场景首页</span></button>
         <div class="nav-group" data-pro-only="1">阶段一 · 找爆款</div>
         <button class="nav-item" data-view="radar" data-pro-only="1"><span>🔥</span><span>1. 热点素材榜</span></button>
+        <button class="nav-item" data-view="radar-capture" data-pro-only="1"><span>🧲</span><span>爆款素材抓取</span></button>
         <button class="nav-item" data-view="analytics" data-pro-only="1"><span>📊</span><span>2. 爆款模板统计</span></button>
         <button class="nav-item" data-view="hub" data-pro-only="1"><span>✨</span><span>3. 爆点库与导出</span><em class="nav-count" id="cntTopics">0</em></button>
         <div class="nav-group" data-simple-only="1">6 大创作场景</div>
@@ -763,6 +764,69 @@
 
         <section class="view" id="view-radar">
             <div class="card">
+              <div class="card-head" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">
+                <div>
+                  <h2 style="margin:0">🔥 热点素材榜</h2>
+                  <div class="muted" style="font-size:12px;margin-top:2px">人工筛选、删除无效素材，或一键添加到云端素材库</div>
+                </div>
+                <div class="row-gap" style="gap:8px;flex-wrap:wrap">
+                  <button type="button" class="btn small primary" id="btnRadarGoCapture">🧲 去爆款素材抓取</button>
+                </div>
+              </div>
+
+              <!-- 隐藏原重复纯文字复选框，保留 DOM 兼容 -->
+              <div hidden>
+                <input id="radarOnlyNew" type="checkbox">
+                <input id="radarViralOnly" type="checkbox" checked>
+                <input id="radarHasVideo" type="checkbox">
+                <input id="radarPlatform" type="hidden" value="douyin">
+                <div id="radarPlatforms" class="platform-pills"></div>
+              </div>
+
+              <div class="radar-top-row2" id="radarQuickChips" style="margin-top:0">
+                <div class="row-gap" style="flex-wrap:wrap;gap:6px;flex:1">
+                  <button type="button" class="btn small" data-radar-chip="all">全部素材</button>
+                  <button type="button" class="btn small primary" data-radar-chip="viral">🔥 仅看爆款</button>
+                  <button type="button" class="btn small" data-radar-chip="new">🆕 库外新素材</button>
+                  <button type="button" class="btn small" data-radar-chip="video">🎬 仅看带视频</button>
+                  <input class="input small" id="radarFilterKeyword" placeholder="🔍 人工筛选关键词（标题/卖点/类目）" style="min-width:190px;max-width:260px">
+                  <button type="button" class="btn small" id="btnRadarFilterSearch">筛选</button>
+                  <button type="button" class="btn small ghost" id="btnRadarFilterReset">重置</button>
+                  <details class="more-menu">
+                    <summary class="btn small">⚙️ 类目 / 周期 / 数量</summary>
+                    <div class="more-menu-panel" style="width:280px;padding:10px;display:grid;gap:8px">
+                      <label style="font-size:11.5px">一级类目<select id="radarFilterCategory" class="select small" style="margin-top:4px"><option value="">全部类目</option><option>家居日用</option><option>滋补保健</option><option>美妆个护</option><option>食品饮料</option><option>3C数码</option><option>服饰鞋包</option><option>母婴宠物</option><option>运动户外</option><option>汽车用品</option><option>图书文教</option><option>珠宝配饰</option><option>鲜花园艺</option></select></label>
+                      <label style="font-size:11.5px">二级类目<select id="radarFilterSubcategory" class="select small" style="margin-top:4px"><option value="">全部细类</option></select></label>
+                      <label style="font-size:11.5px">周期<select id="radarFilterPeriod" class="select small" style="margin-top:4px"><option value="7d">近 7 天</option><option value="30d">近 30 天</option></select></label>
+                      <label style="font-size:11.5px">显示数量<select id="radarFilterLimit" class="select small" style="margin-top:4px"><option>10</option><option>20</option><option selected>50</option><option>100</option><option>200</option><option>500</option><option value="custom">自定义</option></select></label>
+                      <input class="input small" id="radarFilterLimitCustom" type="number" min="1" max="500" placeholder="自定义条数" hidden>
+                    </div>
+                  </details>
+                </div>
+                <span class="row-gap" style="gap:6px;flex-wrap:wrap">
+                  <label class="chk" style="display:flex;align-items:center;gap:4px;font-size:12px"><input type="checkbox" id="radarSelectAll">全选</label>
+                  <button type="button" class="btn small primary" id="btnRadarBatchSave">📥 添加到素材库</button>
+                  <button type="button" class="btn small danger" id="btnRadarBatchDelete">🗑️ 删除选中</button>
+                </span>
+              </div>
+
+              <div id="radarStatus" class="truth-banner blue" style="margin-top:10px"></div>
+              <div id="radarRows" class="radar-grid-b"></div>
+            </div>
+        </section>
+
+        <section class="view" id="view-radar-capture">
+            <div class="card">
+              <div class="card-head" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">
+                <div>
+                  <h2 style="margin:0">🧲 爆款素材抓取</h2>
+                  <div class="muted" style="font-size:12px;margin-top:2px">从抖音 / 千川 / 考古加 / 蝉妈妈或自定义单网址抓取真实爆款素材，自动汇入「热点素材榜」供人工筛选</div>
+                </div>
+                <div class="row-gap" style="gap:8px;flex-wrap:wrap">
+                  <button type="button" class="btn small" id="btnCaptureGoRadar">🔥 查看热点素材榜</button>
+                </div>
+              </div>
+
               <div class="radar-top-row1">
                 <select id="radarBrowserProvider" class="select">
                   <option value="douyin">1. 抖音（品类词视频抓取）</option>
@@ -782,48 +846,33 @@
                 <input class="input" id="radarCustomUrl" placeholder="https://... 粘贴要登录或抓取的完整页面地址">
               </div>
 
-              <!-- 隐藏原重复纯文字复选框，保留 DOM 兼容 -->
-              <div hidden>
-                <input id="radarOnlyNew" type="checkbox" checked>
-                <input id="radarViralOnly" type="checkbox" checked>
-                <input id="radarHasVideo" type="checkbox">
-                <input id="radarPlatform" type="hidden" value="douyin">
-                <div id="radarPlatforms" class="platform-pills"></div>
+              <div class="form-grid" style="grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px">
+                <label style="font-size:12px">一级类目<select id="radarCategory" class="select small" style="margin-top:4px"><option value="">全部类目</option><option>家居日用</option><option>滋补保健</option><option>美妆个护</option><option>食品饮料</option><option>3C数码</option><option>服饰鞋包</option><option>母婴宠物</option><option>运动户外</option><option>汽车用品</option><option>图书文教</option><option>珠宝配饰</option><option>鲜花园艺</option></select></label>
+                <label style="font-size:12px">二级类目<select id="radarSubcategory" class="select small" style="margin-top:4px"><option value="">全部细类</option></select></label>
+                <label style="font-size:12px">抓取周期<select id="radarPeriod" class="select small" style="margin-top:4px"><option value="7d">近 7 天</option><option value="30d">近 30 天</option></select></label>
+                <label style="font-size:12px">抓取数量<select id="radarLimit" class="select small" style="margin-top:4px"><option>10</option><option selected>20</option><option>50</option><option>100</option><option>200</option><option>500</option><option value="custom">自定义</option></select></label>
               </div>
+              <input class="input small" id="radarLimitCustom" type="number" min="1" max="500" placeholder="自定义抓取条数" style="margin-top:8px;max-width:220px" hidden>
 
-              <div class="radar-top-row2" id="radarQuickChips">
-                <div class="row-gap" style="flex-wrap:wrap;gap:6px">
-                  <button type="button" class="btn small" data-radar-chip="all">全部素材</button>
-                  <button type="button" class="btn small primary" data-radar-chip="viral">🔥 仅看爆款</button>
-                  <button type="button" class="btn small" data-radar-chip="new">🆕 库外新素材</button>
-                  <button type="button" class="btn small" data-radar-chip="video">🎬 仅看带视频</button>
-                  <details class="more-menu">
-                    <summary class="btn small">⚙️ 类目 / 周期 / 数量</summary>
-                    <div class="more-menu-panel" style="width:280px;padding:10px;display:grid;gap:8px">
-                      <label style="font-size:11.5px">一级类目<select id="radarCategory" class="select small" style="margin-top:4px"><option value="">全部类目</option><option>家居日用</option><option>滋补保健</option><option>美妆个护</option><option>食品饮料</option><option>3C数码</option><option>服饰鞋包</option><option>母婴宠物</option><option>运动户外</option><option>汽车用品</option><option>图书文教</option><option>珠宝配饰</option><option>鲜花园艺</option></select></label>
-                      <label style="font-size:11.5px">二级类目<select id="radarSubcategory" class="select small" style="margin-top:4px"><option value="">全部细类</option></select></label>
-                      <label style="font-size:11.5px">周期<select id="radarPeriod" class="select small" style="margin-top:4px"><option value="7d">近 7 天</option><option value="30d">近 30 天</option></select></label>
-                      <label style="font-size:11.5px">数量<select id="radarLimit" class="select small" style="margin-top:4px"><option>10</option><option selected>20</option><option>50</option><option>100</option><option>200</option><option>500</option><option value="custom">自定义</option></select></label>
-                      <input class="input small" id="radarLimitCustom" type="number" min="1" max="500" placeholder="自定义条数" hidden>
-                    </div>
-                  </details>
-                  <details class="more-menu">
-                    <summary class="btn small">🔐 登录态</summary>
-                    <div class="more-menu-panel" style="width:300px;padding:10px">
-                      <div class="row-gap" style="margin-bottom:6px"><button class="btn small" id="btnRadarBrowserStatus">↻ 检测当前状态</button><div id="radarBrowserStatus" class="muted" aria-live="polite"></div></div>
-                      <div id="radarLoginState" class="row-gap" style="flex-wrap:wrap;gap:6px"></div>
-                      <div class="muted" id="radarLoginMeta" style="margin-top:6px;font-size:11.5px"></div>
-                    </div>
-                  </details>
+              <div id="radarCaptureResult" class="truth-banner blue" style="margin-top:14px">选择平台、填好品类词后点击「🚀 抓取当前板块」，抓取完成的结果会自动进入「1. 热点素材榜」。</div>
+            </div>
+
+            <div class="card" style="margin-top:14px">
+              <div class="card-head" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">
+                <div>
+                  <h3 style="margin:0">🔐 抓取浏览器与平台登录态</h3>
+                  <div class="muted" style="font-size:12px;margin-top:2px">首次使用只需在弹出窗口扫码登录一次，后续抓取会自动复用登录态</div>
                 </div>
-                <span class="row-gap" style="gap:8px">
-                  <label class="chk" style="display:flex;align-items:center;gap:4px;font-size:12px"><input type="checkbox" id="radarSelectAll">全选</label>
-                  <button type="button" class="btn small" id="btnRadarBatchSave">📥 批量保存本地</button>
-                </span>
+                <div class="row-gap" style="gap:6px;flex-wrap:wrap">
+                  <button class="btn small" id="btnRadarBrowserEnsure" type="button">① 启动浏览器</button>
+                  <button class="btn small" id="btnRadarBrowserOpen" type="button">② 打开当前平台页</button>
+                  <button class="btn small" id="btnRadarLoginAll" type="button">一键打开全部免费榜单登录</button>
+                  <button class="btn small" id="btnRadarBrowserStatus" type="button">↻ 检测当前状态</button>
+                </div>
               </div>
-
-              <div id="radarStatus" class="truth-banner blue" style="margin-top:10px"></div>
-              <div id="radarRows" class="radar-grid-b"></div>
+              <div id="radarBrowserStatus" class="muted" aria-live="polite" style="margin-bottom:8px"></div>
+              <div id="radarLoginState" class="row-gap" style="flex-wrap:wrap;gap:6px"></div>
+              <div class="muted" id="radarLoginMeta" style="margin-top:8px;font-size:11.5px"></div>
             </div>
         </section>
         <section class="view" id="view-ecom">
