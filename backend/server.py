@@ -183,6 +183,15 @@ class DirectorHandler(BaseHTTPRequestHandler):
                     self.wfile.write(chunk); length-=len(chunk)
             except (BrokenPipeError,ConnectionResetError): pass
 
+    def _is_https(self) -> bool:
+        proto = (self.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip().lower()
+        cf_visitor = self.headers.get("CF-Visitor") or ""
+        return proto == "https" or '"scheme":"https"' in cf_visitor.replace(" ", "")
+
+    def _session_cookie(self, value: str, max_age: int = 2592000) -> str:
+        secure = "; Secure" if self._is_https() else ""
+        return f"wb_session={value}; Path=/; HttpOnly; SameSite=Lax; Max-Age={max_age}{secure}"
+
     def _get_session_user(self) -> dict | None:
         cookie = self.headers.get("Cookie") or ""
         token = ""
@@ -656,7 +665,7 @@ class DirectorHandler(BaseHTTPRequestHandler):
             payload = json.dumps({"ok": True, "user": {"id": user["id"], "account": account, "nickname": nickname, "role": role}}, ensure_ascii=False).encode("utf-8")
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Set-Cookie", f"wb_session={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000")
+            self.send_header("Set-Cookie", self._session_cookie(token))
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
             self.wfile.write(payload)
@@ -678,7 +687,7 @@ class DirectorHandler(BaseHTTPRequestHandler):
             payload = json.dumps({"ok": True, "user": {"id": user["id"], "account": account, "nickname": user.get("nickname") or account, "role": user.get("role") or "user"}}, ensure_ascii=False).encode("utf-8")
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Set-Cookie", f"wb_session={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000")
+            self.send_header("Set-Cookie", self._session_cookie(token))
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
             self.wfile.write(payload)
@@ -688,7 +697,7 @@ class DirectorHandler(BaseHTTPRequestHandler):
             payload = b'{"ok":true}'
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Set-Cookie", "wb_session=; Path=/; HttpOnly; Max-Age=0")
+            self.send_header("Set-Cookie", self._session_cookie("", max_age=0))
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
             self.wfile.write(payload)
