@@ -21,9 +21,11 @@ export function initCanvasStudio(ctx) {
   state.canvas.viewport ||= { x: 150, y: 100, zoom: .9 };
   state.canvasLoaded ??= false;
   host.classList.add('canvas-studio');
+  host.dataset.canvasLayout = 'reference-dark';
   host.innerHTML = `
     <div class="cs-app">
       <header class="cs-topbar">
+        <button class="cs-button cs-back-workbench" type="button" data-canvas-back>← 返回工作台</button>
         <div class="cs-project-brand"><span class="cs-logo">▦</span><select id="csProject" aria-label="画布项目"></select><button class="cs-square" data-cs="new" title="新建画布">＋</button></div>
         <i class="cs-vrule"></i>
         <select id="csMode" class="cs-button" aria-label="画布模式"><option value="replicate">🎬 爆款复刻画布</option><option value="upgrade">🚀 爆款升级画布</option></select><select id="stSourceSelect" class="cs-source-select" aria-label="内容来源"><option value="">选择拆片 / 升级来源</option></select>
@@ -31,11 +33,14 @@ export function initCanvasStudio(ctx) {
         <div class="cs-grow"></div>
         <span id="csSaveLabel" class="cs-save-label">已保存</span>
         <button class="cs-square" data-cs="undo" title="撤销 ⌘Z">↶</button><button class="cs-square" data-cs="redo" title="重做 ⇧⌘Z">↷</button>
-        <button class="cs-button" data-cs="save">保存</button>
+        <button class="cs-button" data-cs="save">保存</button><button class="cs-button cs-export-top" data-cs="export-video">导出成片</button>
+        <button class="cs-button cs-libtv-top" data-cs="sync-libtv" title="一键把当前画布的节点、提示词、连线与素材 1:1 复刻到 LibTV 无限画布">🚀 一键复刻到 LibTV</button>
         <details class="more-menu" id="canvasToolsMenu"><summary>⚙️ 更多</summary><div class="more-menu-panel">
           <button class="btn small" data-cs="duplicate-project">复制画布</button>
           <button class="btn small" data-cs="rename">重命名</button>
           <button class="btn small" data-cs="export">导出 JSON</button>
+          <button class="btn small" data-cs="export-libtv-brief">📦 导出 LibTV Brief</button>
+          <button class="btn small" data-cs="config-libtv">🔑 配置 LibTV Key</button>
           <label class="btn small cs-file-label">导入 JSON<input type="file" accept="application/json,.json" data-cs-import></label>
           <button class="btn small" data-cs="group">分组</button>
           <button class="btn small" data-cs="ungroup">解组</button>
@@ -45,6 +50,18 @@ export function initCanvasStudio(ctx) {
       <div class="cs-stage-gates" id="csStageGates"></div><div class="cs-stage" id="csStage" tabindex="0" aria-label="无限画布">
         <div class="cs-world" id="csWorld"><svg id="csEdges" class="cs-edges" aria-label="画布连线"></svg><div id="csGroups"></div><div id="csNodes"></div></div>
         <div id="csMarquee" class="cs-marquee" hidden></div>
+        <nav class="cs-side-rail" aria-label="创作画布工具">
+          <button data-cs="assets" title="素材库" aria-label="打开素材库" aria-expanded="false" aria-controls="csAssets"><b>▧</b><small>素材</small></button>
+          <button data-cs="palette" title="添加创作节点" aria-label="添加创作节点" aria-expanded="false" aria-controls="csPalette"><b>＋</b><small>节点</small></button>
+          <button data-cs="history" title="生成历史" aria-label="打开生成历史" aria-expanded="false" aria-controls="csAssets"><b>◷</b><small>历史</small></button>
+          <i></i>
+          <button data-cs="autobuild" title="从当前来源自动搭建画布" aria-label="自动搭建画布"><b>✦</b><small>搭建</small></button>
+        </nav>
+        <aside id="csPalette" class="cs-float-panel cs-node-palette" aria-label="添加创作节点" hidden>
+          <header class="cs-panel-head"><strong>添加创作节点</strong><button data-cs="close-palette" aria-label="关闭节点面板">×</button></header>
+          <p class="cs-palette-hint">沿用当前项目的生成流程，新增节点后可拖动、连线和编辑参数。</p>
+          <div class="cs-palette-list">${Object.entries(NODE).filter(([k]) => k !== 'source').map(([key, v]) => `<button class="cs-button" data-cs="add-node" data-type="${key}"><b>${v.icon}</b>${v.name}<span>＋</span></button>`).join('')}</div>
+        </aside>
         <aside id="csAssets" class="cs-float-panel cs-asset-panel" hidden></aside><aside id="csInspector" class="cs-float-panel cs-inspector" hidden></aside>
         <div id="csMiniMap" class="cs-minimap"></div>
         <div class="cs-dock">
@@ -54,16 +71,30 @@ export function initCanvasStudio(ctx) {
           <button class="cs-square" data-cs="fit" title="适配画布 ⌘0">⛶</button><button class="cs-square" data-cs="zoom-out" title="缩小">−</button><span id="csZoom" class="cs-zoom">90%</span><button class="cs-square" data-cs="zoom-in" title="放大">＋</button><i></i><button class="cs-dock-action" data-cs="history" title="生成历史">◷<small>历史</small></button>
         </div>
         <div class="cs-hint">滚轮平移 · ⌘/Ctrl + 滚轮缩放 · Shift 拖动空白处框选 · Space 临时抓手</div>
+        <section class="cs-shot-track" aria-label="镜头轨道预览"><header><strong>▤ 镜头轨道</strong><small>按画布节点顺序预览 · 点击镜头编辑节点</small></header><div class="cs-shot-ruler" id="csShotRuler"></div><div class="cs-shot-list" id="csShotList"></div></section>
       </div>
       <input type="file" accept="image/png,image/jpeg,image/webp,video/mp4,.mp4" data-cs-image hidden>
     </div>`;
 
   const $ = (s, root = host) => root.querySelector(s);
+  const layout=document.createElement('div');layout.className='cs-layout';
+  $('#csStage').before(layout);
+  layout.append($('.cs-side-rail'),$('#csAssets'),$('#csStage'),$('#csInspector'),$('#csPalette'));
+  $('#csAssets').hidden = false;
   const stage = $('#csStage'), world = $('#csWorld'), nodesEl = $('#csNodes'), edgesEl = $('#csEdges');
   const undoStack = [], redoStack = [], maxHistory = 60;
   let selected = new Set(), selectedEdge = -1, activeTool = 'select', space = false, link = null, pointer = null;
   let drag = null, marquee = null, dirty = false, rev = 0, timer = null, saving = Promise.resolve(), running = false, stopAfterNode = false;
   let assetTab = 'project', projectBinding = Promise.resolve();
+  function syncRail() {
+    const assetsOpen = !$('#csAssets').hidden, paletteOpen = !$('#csPalette').hidden;
+    host.querySelectorAll('.cs-side-rail [data-cs]').forEach(button => {
+      const action = button.dataset.cs;
+      const active = action === 'palette' ? paletteOpen : action === 'assets' ? assetsOpen && assetTab !== 'history' : action === 'history' ? assetsOpen && assetTab === 'history' : false;
+      button.classList.toggle('is-active', active);
+      if (button.hasAttribute('aria-controls')) button.setAttribute('aria-expanded', String(active));
+    });
+  }
   const snap = () => clone(state.canvas);
   const setSave = (text, kind = '') => { const el = $('#csSaveLabel'); el.textContent = text; el.className = 'cs-save-label ' + kind; };
   const editAllowed = () => !running;
@@ -140,9 +171,16 @@ export function initCanvasStudio(ctx) {
   function renderMiniMap(){const map=$('#csMiniMap');if(!map)return;const ns=state.canvas.nodes||[];if(!ns.length){map.innerHTML='<small>画布预览</small>';return;}const W=160,H=96,p=7,xs=ns.map(n=>+n.x||0),ys=ns.map(n=>+n.y||0),minX=Math.min(...xs)-40,maxX=Math.max(...xs)+320,minY=Math.min(...ys)-40,maxY=Math.max(...ys)+200,s=Math.min((W-p*2)/(maxX-minX),(H-p*2)/(maxY-minY));const dots=ns.map(n=>`<i class="cs-map-node ${NODE[n.type]?.tone||'slate'}" style="left:${p+((+n.x||0)-minX)*s}px;top:${p+((+n.y||0)-minY)*s}px;width:${Math.max(3,220*s)}px;height:${Math.max(2,32*s)}px"></i>`).join('');const v=state.canvas.viewport,r=stage.getBoundingClientRect(),vx=-v.x/v.zoom,vy=-v.y/v.zoom;map.innerHTML=`<div class="cs-map-content" style="width:${W}px;height:${H}px">${dots}<b style="left:${p+(vx-minX)*s}px;top:${p+(vy-minY)*s}px;width:${Math.max(8,r.width/v.zoom*s)}px;height:${Math.max(7,r.height/v.zoom*s)}px"></b></div>`;map.onclick=e=>{const mr=map.getBoundingClientRect(),wx=(e.clientX-mr.left-p)/s+minX,wy=(e.clientY-mr.top-p)/s+minY;setViewport({x:stage.clientWidth/2-wx*v.zoom,y:stage.clientHeight/2-wy*v.zoom});};}
 
 
+  function renderTimeline(){
+    const list=$('#csShotList'),ruler=$('#csShotRuler');if(!list||!ruler)return;
+    const shots=(state.canvas.nodes||[]).filter(n=>['storybook','image','video'].includes(n.type));
+    const total=shots.reduce((sum,n)=>sum+(Number(n.duration)||5),0)||30;
+    ruler.innerHTML=Array.from({length:Math.max(2,Math.ceil(total/5)+1)},(_,i)=>'<span>'+String(Math.floor(i*5/60)).padStart(2,'0')+':'+String(i*5%60).padStart(2,'0')+'</span>').join('');
+    list.innerHTML=shots.map((n,i)=>'<button class="cs-shot '+(n.type==='video'?'video ':'')+(selected.has(n.id)?'is-selected':'')+'" data-cs="timeline-select" data-id="'+esc(n.id)+'" style="flex:'+(Number(n.duration)||5)+' 1 0"><b>'+String(i+1).padStart(2,'0')+' '+esc(n.title||NODE[n.type]?.name||'镜头')+'</b><small>'+(Number(n.duration)||5)+' 秒 · '+esc(NODE[n.type]?.name||'')+'</small></button>').join('')||'<span class="cs-shot-empty">添加画布节点后，此处显示镜头预览</span>';
+  }
   function renderInspector() {
     const panel=$('#csInspector'), node=state.canvas.nodes.find(n=>selected.has(n.id));
-    if(!node){panel.hidden=true;return;} panel.hidden=false;const m=NODE[node.type]||NODE.image;
+    if(!node){panel.hidden=false;panel.innerHTML='<div class="cs-panel-head"><strong>节点设置</strong></div><div class="cs-inspector-empty">选择画布节点或底部镜头，编辑参数与创作要求。</div>';return;} panel.hidden=false;const m=NODE[node.type]||NODE.image;
     const aspect=['9:16','16:9','1:1'].includes(node.aspect)?node.aspect:'9:16';
     panel.innerHTML=`<div class="cs-panel-head"><div><small>NODE SETTINGS</small><strong>${m.icon} ${esc(node.title||m.name)}</strong></div><button data-cs="close-inspector">×</button></div>
       <label class="cs-field"><span>节点名称</span><input data-field="title" maxlength="120" value="${esc(node.title||'')}"></label>
@@ -160,6 +198,7 @@ export function initCanvasStudio(ctx) {
     });
   }
   function renderAssets() {
+    syncRail();
     const panel=$('#csAssets');if(panel.hidden)return;
     const query=(panel.querySelector('[data-asset-search]')?.value||'').toLowerCase();
     const raw=[...(state.cloudAssets||[]).map(a=>({...a,_origin:'云仓',_url:a.previewUrl||a.downloadUrl||a.url,_kind:a.mediaKind||a.assetType})),...(state.generations||[]).filter(a=>a.url).map(a=>({...a,_origin:'生成历史',_url:a.url,_kind:a.kind})),...(state.canvas.nodes||[]).filter(a=>a.outputUrl).map(a=>({id:a.id,title:a.title,tag:a.title,_origin:'当前画布',_url:a.outputUrl,_kind:a.outputKind}))];
@@ -172,7 +211,7 @@ export function initCanvasStudio(ctx) {
   }
   function render() {
     state.canvas.nodes ||= [];state.canvas.edges ||= [];state.canvas.groups ||= [];state.canvas.viewport ||= {x:100,y:80,zoom:.9};
-    renderStageGates();renderProjects();renderNodes();renderInspector();renderAssets();setViewport();updateUndo();renderSvg();
+    renderStageGates();renderProjects();renderNodes();renderInspector();renderAssets();renderTimeline();setViewport();updateUndo();renderSvg();
     const select=$('#stSourceSelect');if(select)select.value=state.canvas.sourceRef||select.value||'';
     try{localStorage.setItem('director.canvas.lastId',state.canvas.id||'default');}catch{}
     host.classList.toggle('is-running',running);
@@ -245,9 +284,38 @@ export function initCanvasStudio(ctx) {
     edgesEl.innerHTML=paths.join('');edgesEl.querySelectorAll('[data-edge]').forEach(el=>el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();selectedEdge=+el.dataset.edge;link={reroute:selectedEdge,from:state.canvas.edges[selectedEdge].from};pointer=toWorld(e.clientX,e.clientY);renderSvg();window.addEventListener('pointermove',moveLink);window.addEventListener('pointerup',endLink,{once:true});}));
   }
   // Keep SVG world coordinates aligned even when nodes are beyond the initial viewport.
-  function renderCanvas(){renderStageGates();renderNodes();renderInspector();renderAssets();setViewport();updateUndo();renderSvg();}
+  function renderCanvas(){renderStageGates();renderNodes();renderInspector();renderAssets();renderTimeline();setViewport();updateUndo();renderSvg();}
   const runButton=document.createElement('button');runButton.className='cs-button cs-primary cs-run-flow';runButton.dataset.cs='run-flow';runButton.textContent='▶ 运行当前阶段';$('.cs-topbar').append(runButton);
   const stopButton=document.createElement('button');stopButton.className='cs-button cs-danger';stopButton.dataset.cs='stop-flow';stopButton.textContent='停止后续';stopButton.hidden=true;$('.cs-topbar').append(stopButton);
+  async function configLibtvKey(){
+    const cfg=await api('/api/settings').catch(()=>({settings:{}}));
+    const cur=cfg.settings||{};
+    const key=prompt('请输入 LibTV Access Key（liblib.tv → 插件/CLI 获取）\n当前状态：'+(cur.hasLibtvAccessKey?(cur.libtvAccessKeyMasked||'已配置'):'未配置')+'\n留空并确定可清空已存 Key','');
+    if(key===null)return;
+    try{
+      await api('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(key.trim()?{libtvAccessKey:key.trim()}:{clearLibtvAccessKey:true})});
+      toast(key.trim()?'LibTV Access Key 已保存':'已清空 LibTV Key');
+    }catch(err){toast('保存失败：'+err.message,6000);}
+  }
+  async function syncToLibtv(){
+    if(dirty){try{await saveCanvasNow();}catch(err){return toast('同步前保存失败：'+err.message,6000);}}
+    let accessKey='';
+    const cfg=await api('/api/settings').catch(()=>({settings:{}}));
+    if(!cfg.settings?.hasLibtvAccessKey){
+      const key=prompt('首次一键复刻到 LibTV 需要 Access Key（liblib.tv → 插件/CLI 获取）：','');
+      if(!key||!key.trim())return toast('未填写 LibTV Access Key');
+      accessKey=key.trim();
+      try{await api('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({libtvAccessKey:accessKey})});}catch(err){return toast('保存 Key 失败：'+err.message,6000);}
+    }
+      setSave('正在复刻到 LibTV…','saving');
+    try{
+      const r=await api(`/api/canvases/${encodeURIComponent(state.canvas.id)}/sync-libtv`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(accessKey?{accessKey}:{})});
+      setSave('已复刻到 LibTV','saved');
+      const how = r.mode==='cli' ? 'CLI 精确逐节点' : 'LibTV Agent 1:1';
+      toast(`已${how}复刻：${r.nodesCreated||0} 节点 · ${r.edgesCreated||0} 连线 · ${r.uploadedCount||0} 素材${r.skipped?.length?'，跳过 '+r.skipped.length+' 个':''}`,6000);
+      if(r.projectUrl)window.open(r.projectUrl,'_blank','noopener');
+    }catch(err){setSave('复刻失败','error');toast('复刻失败：'+err.message,8000);}
+  }
   host.addEventListener('click',async e=>{
     const tool=e.target.closest('[data-tool]');if(tool){activeTool=tool.dataset.tool;host.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('is-active',b===tool));return;}
     const b=e.target.closest('[data-cs]');if(!b)return;const action=b.dataset.cs;
@@ -255,15 +323,24 @@ export function initCanvasStudio(ctx) {
     if(action==='rename'){const name=prompt('画布名称',state.canvas.name||'创作画布');if(name?.trim()){record();state.canvas.name=name.trim().slice(0,120);touch();renderProjects();saveCanvasNow().catch(err=>toast(err.message,6000));}return;}
     if(action==='duplicate-project'){try{await createProject({...snap(),name:(state.canvas.name||'画布')+' 副本',projectType:'custom',boundSourceId:''});toast('画布副本已创建');}catch(err){toast(err.message,6000);}return;}
     if(action==='delete-project'){if(state.canvas.id==='default')return toast('默认画布不可删除');if(!confirm(`确认删除“${state.canvas.name||'未命名画布'}”？`))return;try{await flush();await api(`/api/canvases/${encodeURIComponent(state.canvas.id)}`,{method:'DELETE'});await loadProjects();const next=state.canvasProjects[0];if(next)await switchProject(next.id);toast('画布已删除');}catch(err){toast(err.message,6000);}return;}
+    if(action==='undo'){undo();return;}
+    if(action==='redo'){redo();return;}
+    if(action==='export-video'){const n=state.canvas.nodes.find(n=>selected.has(n.id)&&n.outputKind==='video'&&n.outputUrl)||[...state.canvas.nodes].reverse().find(n=>n.outputKind==='video'&&n.outputUrl);if(!n)return toast('请先生成视频，再导出成片');const a=document.createElement('a');a.href=n.outputUrl;a.download=(n.title||'创作成片')+'.mp4';a.target='_blank';a.rel='noopener';a.click();return;}
     if(action==='save'){try{await saveCanvasNow({toast:true});}catch(err){toast('保存失败：'+err.message,6000);}return;}
     if(action==='export'){const blob=new Blob([JSON.stringify(state.canvas,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=(state.canvas.name||'canvas').replace(/[\\/:*?"<>|]/g,'_')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return;}
+    if(action==='sync-libtv'){await syncToLibtv();return;}
+    if(action==='config-libtv'){await configLibtvKey();return;}
+    if(action==='export-libtv-brief'){try{const r=await api(`/api/canvases/${encodeURIComponent(state.canvas.id)}/libtv-brief`);const blob=new Blob([JSON.stringify(r.manifest||r.brief,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=(r.manifest?.name||r.brief.name||'canvas').replace(/[\\/:*?"<>|]/g,'_')+'_libtv_replicate.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('LibTV 1:1 复刻清单已导出');}catch(err){toast('导出失败：'+err.message,6000);}return;}
     if(action==='autobuild'){try{await autoBuild();}catch(err){toast('自动搭建失败：'+err.message,6000);}return;}
     if(action==='add-toggle'){const menu=$('#csAddMenu');menu.hidden=!menu.hidden;return;}
-    if(action==='add-node'){addNode(b.dataset.type);$('#csAddMenu').hidden=true;return;}
-    if(action==='assets'){const p=$('#csAssets');p.hidden=!p.hidden;assetTab='project';renderAssets();return;}
-    if(action==='history'){const p=$('#csAssets');p.hidden=false;assetTab='history';renderAssets();return;}
-    if(action==='close-assets'){ $('#csAssets').hidden=true;return;}
-    if(action==='close-inspector'){selected.clear();renderInspector();syncSelection();return;}
+    if(action==='palette'){const p=$('#csPalette');p.hidden=!p.hidden;$('#csAssets').hidden=true;$('#csAddMenu').hidden=true;syncRail();return;}
+    if(action==='close-palette'){$('#csPalette').hidden=true;syncRail();return;}
+    if(action==='add-node'){addNode(b.dataset.type);$('#csAddMenu').hidden=true;$('#csPalette').hidden=true;syncRail();return;}
+    if(action==='assets'){const p=$('#csAssets');p.hidden=!p.hidden&&assetTab!=='history';$('#csPalette').hidden=true;assetTab='project';renderAssets();return;}
+    if(action==='history'){const p=$('#csAssets');p.hidden=false;$('#csPalette').hidden=true;assetTab='history';renderAssets();return;}
+    if(action==='close-assets'){ $('#csAssets').hidden=true;syncRail();return;}
+    if(action==='timeline-select'){selected=new Set([b.dataset.id]);renderNodes();renderInspector();renderTimeline();return;}
+    if(action==='close-inspector'){selected.clear();renderInspector();syncSelection();renderTimeline();return;}
     if(action==='fit'){fitCanvas();return;}
     if(action==='zoom-in'||action==='zoom-out'){const r=stage.getBoundingClientRect();zoomAt(r.left+r.width/2,r.top+r.height/2,action==='zoom-in'?1.15:1/1.15);return;}
     if(action==='confirm-stage'){if(running)return;try{await flush();const r=await api('/api/canvases/'+encodeURIComponent(state.canvas.id)+'/confirm-stage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stage:activeStage()})});state.canvas=r.canvas;render();toast('阶段已确认；点击运行当前阶段才会继续生成');}catch(err){toast(err.message,6000);}return;}
@@ -288,7 +365,7 @@ export function initCanvasStudio(ctx) {
   $('[data-cs-image]').addEventListener('change',e=>{const file=e.target.files?.[0],id=e.target.dataset.node;e.target.value='';uploadImage(file,id);});
   $('#csAssets').addEventListener('input',e=>{if(e.target.matches('[data-asset-search]')){const pos=e.target.selectionStart;renderAssets();const next=$('#csAssets [data-asset-search]');next.focus();next.setSelectionRange(pos,pos);}});
   host.addEventListener('pointerdown',e=>{
-    if(e.target.closest('.cs-node,.cs-float-panel,.cs-dock,.cs-minimap,.cs-topbar')||e.target.closest('.cs-edge'))return;
+    if(e.target.closest('.cs-node,.cs-float-panel,.cs-side-rail,.cs-dock,.cs-minimap,.cs-topbar,.cs-shot-track,.cs-stage-gates')||e.target.closest('.cs-edge'))return;
     stage.focus({preventScroll:true});
     const pan=activeTool==='hand'||space||e.button===1;
     if(pan&&(e.button===0||e.button===1)){e.preventDefault();drag={kind:'pan',x:e.clientX,y:e.clientY,vx:state.canvas.viewport.x,vy:state.canvas.viewport.y};stage.classList.add('is-panning');window.addEventListener('pointermove',moveStage);window.addEventListener('pointerup',endStage,{once:true});return;}

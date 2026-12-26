@@ -1,5 +1,6 @@
 """本地混剪片段池与异步 FFmpeg 批量出片。"""
 from __future__ import annotations
+import datetime
 import itertools
 import base64
 import json
@@ -445,42 +446,123 @@ def _clip_slot(title: str, index: int = 0) -> str:
     return ("hook", "pain", "demo", "scene", "contrast", "cta")[index % 6]
 
 
-def _classify_slots(paths: list[Path], title: str, transcripts: list[str] | None = None, detailed: bool = False) -> dict[int, object]:
-    transcripts = transcripts or []
+_ASR_CACHE_DIR = DATA_DIR / "media_cache" / "asr_segments"
+
+
+def _asr_cache_load(key: str) -> list[dict] | None:
+    try:
+        data = json.loads((_ASR_CACHE_DIR / (key + ".json")).read_text(encoding="utf-8"))
+        segs = data.get("segments")
+        if isinstance(segs, list):
+            return segs
+    except Exception:
+        pass
+    return None
+
+
+def _asr_cache_save(key: str, segs: list[dict]) -> None:
+    try:
+        _ASR_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = _ASR_CACHE_DIR / (key + ".json.tmp")
+        tmp.write_text(json.dumps({"segments": segs}, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, _ASR_CACHE_DIR / (key + ".json"))
+    except Exception:
+        pass
+
+
+def _cached_transcribe_segments(src: Path, total: float) -> list[dict]:
+    """Read or compute Whisper segments once per source video (mtime+size keyed)."""
+    from . import local_asr
+    if not src.is_file():
+        return local_asr.transcribe_segments(src)
+    key = _cut_cache_key(src, total)
+    cached = _asr_cache_load(key)
+    if cached is not None:
+        return cached
+    segs = local_asr.transcribe_segments(src)
+    if segs:
+        _asr_cache_save(key, segs)
+    return segs
+
+
+def _slice_transcript(segs: list[dict], start: float, end: float) -> str:
+    """Slice transcript text overlapping [start, end] from pre-transcribed source segments."""
+    if not segs:
+        return ""
+    lo, hi = float(start) - 0.15, float(end) + 0.15
+    parts = []
+    for seg in segs:
+        try:
+            s0, s1 = float(seg.get("start") or 0), float(seg.get("end") or 0)
+        except (TypeError, ValueError):
+            continue
+        if s1 >= lo and s0 <= hi:
+            txt = str(seg.get("text") or "").strip()
+            if txt:
+                parts.append(txt)
+    return "".join(parts).strip()
+
+
+def _classify_slots_chunk(paths: list[Path], title: str, transcripts: list[str], detailed: bool) -> dict[int, object]:
+    """Classify a small chunk of clips (<= 8) via VLM so payloads stay reliable."""
     schema = '{"slots":[{"index":1,"slot":"hook|pain|demo|scene|contrast|cta|other","hookType":"problem|contrast|demo|result|question|offer|none","claim":"本段明确表达","visualEvidence":["可见证据"],"endingType":"收束|承接|未完成|未知","confidence":0.0}]}'
     prompt = ('分析每段的多帧画面和逐字口播，返回纯JSON '+schema+'。定义：hook=开头能独立抓注意的具体反差/问题/结果，不是“第一段”；hookType是预设开场形式：problem问题/损失、contrast前后反差、demo动作演示、result结果证据、question提问、offer明确优惠；没有证据用none。pain=用户困扰及后果；demo=产品动作或实测证据，不能仅凭产品出现判定；scene=使用情境；contrast=有明确前后/对象对照；cta=明确行动指令或购买收口；other=证据不足。只写画面/字幕/口播能支持的证据，不推断看不见的动作。endingType判断本段话语功能，不等同于ASR句子完整。低把握用other和低confidence。标题：'+title)
     parts = [{"type": "text", "text": prompt}]
-    for i, path in enumerate(paths, 1):
-        parts.append({"type": "text", "text": f"分镜序号 {i}；口播ASR（无则空）: {transcripts[i-1] if i <= len(transcripts) else ''}"})
-        duration = _probe_duration(path) or 0.0
-        for frame_no, at in enumerate(sorted(set((0.15, max(0.15, duration * 0.5), max(0.15, duration - 0.15)))), 1):
-            frame = path.parent / (path.stem + f"_semantic_{frame_no}.jpg")
-            proc = run_process([FFMPEG, "-y", "-ss", f"{at:.3f}", "-i", str(path), "-frames:v", "1", "-vf", "scale=512:-2", "-q:v", "8", str(frame)], capture_output=True, text=True, timeout=30)
-            if proc.returncode or not frame.is_file(): continue
-            parts.append({"type": "text", "text": f"分镜{i}关键帧{frame_no}"})
-            parts.append({"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(frame.read_bytes()).decode("ascii")}})
-    if len(parts) == 1:
-        return {}
-    ok, raw, _ = call_llm("你是短视频语义分析师。结合口播和多帧画面判断功能，结论必须有证据。仅返回JSON。", parts, prefer_text_model=False, timeout=90, temperature=0.1, max_tokens=min(5000, 500 + len(paths) * 180))
-    if not ok:
-        return {}
+    temp_frames: list[Path] = []
     try:
-        marker = chr(96) * 3
-        payload = str(raw).strip().removeprefix(marker + "json").removesuffix(marker).strip()
-        parsed = json.loads(payload[payload.find("{"):payload.rfind("}") + 1])
-        allowed = SLOTS | {"other"}
-        out = {}
-        for row in parsed.get("slots", []):
-            idx = int(row.get("index") or 0)
-            if idx < 1 or idx > len(paths) or row.get("slot") not in allowed: continue
-            if detailed:
-                hook_type = str(row.get("hookType") or "none")
-                if hook_type not in {"problem", "contrast", "demo", "result", "question", "offer", "none"}: hook_type = "none"
-                out[idx] = {"slot": row["slot"], "hookType": hook_type, "claim": str(row.get("claim") or ""), "visualEvidence": row.get("visualEvidence") if isinstance(row.get("visualEvidence"), list) else [], "endingType": str(row.get("endingType") or "未知"), "confidence": max(0.0, min(1.0, float(row.get("confidence") or 0.0)))}
-            else: out[idx] = row["slot"]
-        return out
-    except Exception:
+        for i, path in enumerate(paths, 1):
+            parts.append({"type": "text", "text": f"分镜序号 {i}；口播ASR（无则空）: {transcripts[i-1] if i <= len(transcripts) else ''}"})
+            duration = _probe_duration(path) or 0.0
+            sample_points = (0.15, max(0.15, duration * 0.5), max(0.15, duration - 0.15)) if len(paths) <= 4 else (max(0.15, duration * 0.25), max(0.15, duration * 0.75))
+            for frame_no, at in enumerate(sorted(set(sample_points)), 1):
+                frame = path.parent / (path.stem + f"_semantic_{frame_no}.jpg")
+                proc = run_process([FFMPEG, "-y", "-ss", f"{at:.3f}", "-i", str(path), "-frames:v", "1", "-vf", "scale=512:-2", "-q:v", "8", str(frame)], capture_output=True, text=True, timeout=30)
+                if proc.returncode or not frame.is_file(): continue
+                temp_frames.append(frame)
+                parts.append({"type": "text", "text": f"分镜{i}关键帧{frame_no}"})
+                parts.append({"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(frame.read_bytes()).decode("ascii")}})
+        if len(parts) == 1:
+            return {}
+        ok, raw, _ = call_llm("你是短视频语义分析师。结合口播和多帧画面判断功能，结论必须有证据。仅返回JSON。", parts, prefer_text_model=False, timeout=90, temperature=0.1, max_tokens=min(4000, 500 + len(paths) * 200))
+        if not ok:
+            return {}
+        try:
+            marker = chr(96) * 3
+            payload = str(raw).strip().removeprefix(marker + "json").removesuffix(marker).strip()
+            parsed = json.loads(payload[payload.find("{"):payload.rfind("}") + 1])
+            allowed = SLOTS | {"other"}
+            out = {}
+            for row in parsed.get("slots", []):
+                idx = int(row.get("index") or 0)
+                if idx < 1 or idx > len(paths) or row.get("slot") not in allowed: continue
+                if detailed:
+                    hook_type = str(row.get("hookType") or "none")
+                    if hook_type not in {"problem", "contrast", "demo", "result", "question", "offer", "none"}: hook_type = "none"
+                    out[idx] = {"slot": row["slot"], "hookType": hook_type, "claim": str(row.get("claim") or ""), "visualEvidence": row.get("visualEvidence") if isinstance(row.get("visualEvidence"), list) else [], "endingType": str(row.get("endingType") or "未知"), "confidence": max(0.0, min(1.0, float(row.get("confidence") or 0.0)))}
+                else: out[idx] = row["slot"]
+            return out
+        except Exception:
+            return {}
+    finally:
+        for frame in temp_frames:
+            try: frame.unlink(missing_ok=True)
+            except Exception: pass
+
+
+def _classify_slots(paths: list[Path], title: str, transcripts: list[str] | None = None, detailed: bool = False) -> dict[int, object]:
+    """Classify clips in chunks of <= 8 so VLM calls stay fast and reliable."""
+    transcripts = transcripts or []
+    if not paths:
         return {}
+    chunk_size = 8
+    out: dict[int, object] = {}
+    for offset in range(0, len(paths), chunk_size):
+        chunk_paths = paths[offset:offset + chunk_size]
+        chunk_tr = [transcripts[i] if i < len(transcripts) else "" for i in range(offset, offset + len(chunk_paths))]
+        sub = _classify_slots_chunk(chunk_paths, title, chunk_tr, detailed)
+        for local_idx, val in sub.items():
+            out[offset + local_idx] = val
+    return out
 
 
 _HIGHLIGHT_CACHE_DIR = DATA_DIR / "media_cache" / "highlight"
@@ -968,11 +1050,12 @@ def _run_batch(batch: str, payload: dict, combinations: list[list[dict]]) -> Non
         except Exception as exc: state.setdefault("errors",[]).append({"index":i,"error":str(exc)})
         state["updatedAt"]=now_iso()
         _upsert_state(batch, state)
-    state["status"]="stopped" if stopped else ("done" if state["done"]==state["total"] else "partial")
-    state["progress"] = 100 if state["status"]=="done" else round((state["done"] / max(1, len(combinations))) * 100, 1)
+    state["status"]="stopped" if stopped else ("done" if state["done"]==state["total"] else ("failed" if state["done"]==0 else "partial"))
+    state["progress"] = 100 if state["status"]=="done" else (0 if state["status"]=="failed" else round((state["done"] / max(1, len(combinations))) * 100, 1))
     if stopped: state["stage"]="已停止"
+    elif state["status"]=="failed": state["stage"]="失败"
     _upsert_state(batch, state)
-    if state["status"] in ("stopped","failed"):
+    if state["status"] in ("stopped", "failed"):
         purge_batch(batch)
 
 def _dedupe_picks(picks: list[dict], pools: list[list[dict]]) -> list[dict]:
@@ -1073,6 +1156,7 @@ def _directory_clips(
     priority = source_priority or {}
     files.sort(key=lambda p: (priority.get(p.stem, 1000000), p.name))
     selected=files[:300]
+    source_asr: dict[str, list[dict]] = {}
     for f_idx,src in enumerate(selected):
         if on_progress:
             on_progress(f_idx, len(selected), "正在切镜分析画面 %d/%d…"%(f_idx+1,len(selected)))
@@ -1082,14 +1166,15 @@ def _directory_clips(
         if total <= .5: continue
         # 口播切片：先让 API 看带时间戳逐字稿 + 多帧画面，挑出高光区间再剪切；
         # 非口播 / API 失败 / 无合法高光时回退到句子边界切镜。
-        highlight_info: dict[str, dict] = {}
+        highlight_info: dict[tuple[float, float], dict] = {}
         segments: list[tuple[float, float]] = []
         if use_highlight:
-            from . import local_asr as _asr
             try:
-                hl_segs = _asr.transcribe_segments(src)
+                hl_segs = _cached_transcribe_segments(src, total)
             except Exception:
                 hl_segs = []
+            if hl_segs:
+                source_asr[str(src.resolve())] = hl_segs
             highlights = _detect_highlight_windows(src, total, hl_segs) if hl_segs else None
             if highlights:
                 segments = [(float(h["start"]), float(h["end"])) for h in highlights]
@@ -1127,7 +1212,7 @@ def _directory_clips(
                     target.unlink(missing_ok=True)
                     return []
             # 临时候选不写入用户精选的混剪素材库。
-            clip={"id":make_id("candidate"),"title":src.stem+" · 镜头 %03d"%len(clips),"slot":"demo","mediaPath":str(target),"mediaKind":"video","duration":round(end-start,2),"sourceRef":"auto:"+batch,"sourceFileName":src.name,"accountName":"千川账户素材" if batch else "本地上传","tags":["自动切片","临时候选"],"start":start,"end":end}
+            clip={"id":make_id("candidate"),"title":src.stem+" · 镜头 %03d"%len(clips),"slot":"demo","mediaPath":str(target),"mediaKind":"video","duration":round(end-start,2),"sourceRef":"auto:"+batch,"sourceFileName":src.name,"sourcePath":str(src.resolve()),"accountName":"千川账户素材" if batch else "本地上传","tags":["自动切片","临时候选"],"start":start,"end":end}
             # 高光切出来的片段带上 API 识别的理由/钩子类型/明确表达，供后续语义编排使用。
             hl = highlight_info.get((round(float(start), 2), round(float(end), 2)))
             if hl:
@@ -1142,29 +1227,64 @@ def _directory_clips(
     with _LOCK:
         if batch in _PURGED_BATCHES:
             return []
-    # ASR each already-cut segment so ordering uses speech semantics, not filenames or role labels alone.
+    # Reuse full-video ASR transcript when available; only run segment Whisper when missing.
     from . import local_asr
     for c in clips:
-        segs = local_asr.transcribe_segments(Path(c["mediaPath"]))
-        c["transcript"] = "".join(str(s.get("text") or "").strip() for s in segs).strip()
+        cached_segs = source_asr.get(str(c.get("sourcePath") or ""))
+        if cached_segs:
+            c["transcript"] = _slice_transcript(cached_segs, c["start"], c["end"])
+        else:
+            segs = local_asr.transcribe_segments(Path(c["mediaPath"]))
+            c["transcript"] = "".join(str(s.get("text") or "").strip() for s in segs).strip()
     labels=_classify_slots([Path(c["mediaPath"]) for c in clips],instruction,[c.get("transcript","") for c in clips],detailed=True)
+    _hook_to_slot = {"problem": "pain", "contrast": "contrast", "demo": "demo", "result": "contrast", "question": "hook", "offer": "cta"}
     for i,c in enumerate(clips,1):
-        label=labels.get(i,{"slot":"other","claim":"","visualEvidence":[],"endingType":"未知","confidence":0.0})
-        c.update(label if isinstance(label,dict) else {"slot":str(label)})
-        c["slot"] = c.get("slot") if c.get("confidence",0) >= 0.55 else "other"
-        c["tags"]=["自动切片","多帧+ASR语义分析" if i in labels else "分类待确认"]
-    summary=[{"index":i+1,"title":c["title"],"duration":c["duration"],"role":c["slot"],"transcript":c.get("transcript",""),"claim":c.get("claim",""),"visualEvidence":c.get("visualEvidence",[]),"endingType":c.get("endingType","未知"),"confidence":c.get("confidence",0)} for i,c in enumerate(clips)]
-    prompt="按语义因果而非槽位顺序编排，优先满足：hook→pain/需求→解决方案→可见或口播证据→场景/对比→明确CTA；不是每条都必须包含全部槽位。输出纯JSON {\"order\":[1,...],\"transitions\":[{\"from\":1,\"to\":2,\"relation\":\"因果/回答/举证/对比/同一主题延续\",\"evidence\":\"引用两段具体内容说明为何接得上\"}],\"endingReason\":\"说明最后一段如何收口；若无CTA需说明为何自然结束\"}。相邻镜头必须有明确语义桥梁；不要为了槽位强行排序。拒绝语义无关拼接。思路："+instruction[:1500]+"\n片段："+json.dumps(summary,ensure_ascii=False)
+        orig_hook = str(c.get("hookType") or "none")
+        orig_claim = str(c.get("claim") or "")
+        orig_reason = str(c.get("highlightReason") or "")
+        label = labels.get(i)
+        if isinstance(label, dict):
+            merged_slot = str(label.get("slot") or "other")
+            conf = float(label.get("confidence") or 0.0)
+            if conf < 0.55:
+                merged_slot = _hook_to_slot.get(orig_hook) or local_asr.classify_slot_by_text(c.get("transcript", ""), default="other")
+            c.update(label)
+            c["slot"] = merged_slot
+            if str(c.get("hookType") or "none") == "none" and orig_hook != "none":
+                c["hookType"] = orig_hook
+            if not str(c.get("claim") or "").strip() and orig_claim:
+                c["claim"] = orig_claim
+        elif isinstance(label, str):
+            c["slot"] = label
+        else:
+            inferred_slot = _hook_to_slot.get(orig_hook) or local_asr.classify_slot_by_text(c.get("transcript", ""), default="other")
+            c.setdefault("visualEvidence", [])
+            c.setdefault("endingType", "未知")
+            c["slot"] = inferred_slot
+            c["confidence"] = 0.7 if (orig_hook != "none" or orig_claim) else 0.35
+            c["hookType"] = orig_hook
+            c["claim"] = orig_claim
+        if orig_reason:
+            c["highlightReason"] = orig_reason
+        c["tags"]=["自动切片","多帧+ASR语义分析" if i in labels else ("口播高光" if orig_hook != "none" else "分类待确认")]
+    summary=[{"index":i+1,"title":c["title"],"duration":c["duration"],"role":c["slot"],"hookType":c.get("hookType","none"),"transcript":c.get("transcript",""),"claim":c.get("claim",""),"visualEvidence":c.get("visualEvidence",[]),"endingType":c.get("endingType","未知"),"confidence":c.get("confidence",0)} for i,c in enumerate(clips)]
+    prompt="按语义因果而非槽位顺序编排，优先满足：hook→pain/需求→解决方案→可见或口播证据→场景/对比→明确CTA；不是每条都必须包含全部槽位。输出纯JSON {\"order\":[1,...],\"transitions\":[{\"from\":1,\"to\":2,\"relation\":\"因果/回答/举证/对比/同一主题延续\",\"evidence\":\"引用两段具体内容说明为何接得上\"}],\"endingReason\":\"说明最后一段如何收口；若无CTA需说明为何自然结束\"}。注意：order 必须尽量包含全部片段索引 1.."+str(len(clips))+" 的排序，不要遗漏片段。思路："+instruction[:1500]+"\n片段："+json.dumps(summary,ensure_ascii=False)
     ok,raw,_=call_llm("你是懂短视频转化叙事的剪辑导演。钩子是注意力机制而非第一段标签；pain要由解决方案回应；卖点必须有素材证据；结尾要形成行为收口或明确自然结束。不得编造。只返回JSON。",[{"type":"text","text":prompt}],prefer_text_model=True,timeout=90,temperature=.2,max_tokens=2400)
     order=[]; transition_rows=[]; ending_reason=""
     if ok:
         try:
             raw=str(raw); data=json.loads(raw[raw.find("{"):raw.rfind("}")+1]); raw_order=data.get("order",[])
-            order=[int(x)-1 for x in raw_order]
-            if not order or len(order)!=len(set(order)) or any(x<0 or x>=len(clips) for x in order): order=[]
+            seen_idx=set()
+            for x in raw_order:
+                idx = int(x) - 1
+                if 0 <= idx < len(clips) and idx not in seen_idx:
+                    seen_idx.add(idx)
+                    order.append(idx)
             transition_rows=data.get("transitions") if isinstance(data.get("transitions"),list) else []
             ending_reason=str(data.get("endingReason") or "").strip()
-            if len(order)>1 and (len(transition_rows)!=len(order)-1 or any(not isinstance(x,dict) or not str(x.get("evidence") or "").strip() for x in transition_rows) or not ending_reason): order=[]
+            # Never discard remaining candidate clips if the LLM returned a partial order.
+            if order and len(order) < len(clips):
+                order.extend(i for i in range(len(clips)) if i not in seen_idx)
         except Exception: order=[]
     if not order:
         # This is only the candidate-pool pre-order. The final per-video plan is
@@ -1177,12 +1297,6 @@ def _directory_clips(
     for i,c in enumerate(ordered):
         c["transitionEvidence"] = transition_rows[i-1] if i and i-1 < len(transition_rows) else {"relation":"候选池","evidence":"待最终成片方案独立审查" if not transition_rows else ""}
     ordered[-1]["endingReason"] = ending_reason
-    # Persist evidence-backed editorial roles. Missing/low-confidence decisions remain explicit, never silently relabeled demo.
-    for c in ordered:
-        label=labels.get(clips.index(c)+1,{"slot":"other","claim":"","visualEvidence":[],"endingType":"未知","confidence":0.0})
-        c.update(label)
-        if float(c.get("confidence") or 0) < .55: c["slot"] = "other"
-        c["tags"]=["自动切片","多帧+ASR语义分析" if clips.index(c)+1 in labels else "分类待确认"]
     return ordered
 
 def _probe_duration(path: Path) -> float:
@@ -1602,25 +1716,56 @@ def _select_distinct_variant_plans(rows: list[dict], by_id: dict[str, dict], cou
     return variants
 
 
+def _diagnose_anchor_plan(row: dict, anchor_id: str, by_id: dict[str, dict],
+                          used_ids: set[str], target_duration: float,
+                          use_tts: bool = False) -> tuple[tuple[list[str], list[dict], str, list[str], list[dict]] | None, str]:
+    """Validate a model plan around one locked opening and return (plan, reject_reason)."""
+    ids = [str(v) for v in row.get("clipIds") or []]
+    joins = row.get("joins") or []
+    ending = str(row.get("endingReason") or "").strip()
+    voices = row.get("voiceovers") or []
+    if len(ids) < 3:
+        return None, f"镜头数 {len(ids)} < 3"
+    if ids[0] != str(anchor_id):
+        return None, f"首镜不是锁定的 {anchor_id}"
+    if len(ids) != len(set(ids)):
+        return None, "方案内存在重复 clipId"
+    missing = [v for v in ids if v not in by_id]
+    if missing:
+        return None, f"存在无效 clipId: {','.join(missing[:3])}"
+    reused = [v for v in ids if v in used_ids]
+    if reused:
+        return None, f"复用已出片镜头: {','.join(reused[:3])}"
+    if not ending:
+        return None, "缺少 endingReason 收束说明"
+    if len(joins) != len(ids) - 1 or any(
+        not isinstance(j, dict) or not str(j.get("evidence") or "").strip() or j.get("from") != ids[i] or j.get("to") != ids[i + 1]
+        for i, j in enumerate(joins)
+    ):
+        return None, "joins 数量或相邻 from/to/evidence 不匹配"
+    if use_tts and (not isinstance(voices, list) or len(voices) != len(ids) or any(not isinstance(v, str) or not v.strip() for v in voices)):
+        return None, "开启配音时 voiceovers 必须与 clipIds 等长且非空"
+    combo = [by_id[v] for v in ids]
+    duration = sum(max(.5, float(c.get("duration") or 3)) for c in combo)
+    lo, hi = max(0.0, float(target_duration) - 10.0), float(target_duration) + 10.0
+    if not lo <= duration <= hi:
+        return None, f"总时长 {duration:.1f}s 超出允许范围 {lo:.0f}–{hi:.0f}s"
+    return (ids, joins, ending, voices, combo), ""
+
+
 def _validated_anchor_plan(row: dict, anchor_id: str, by_id: dict[str, dict],
                            used_ids: set[str], target_duration: float,
                            use_tts: bool = False) -> tuple[list[str], list[dict], str, list[str], list[dict]] | None:
     """Validate a model plan around one locked opening before it can be selected."""
-    ids=[str(v) for v in row.get("clipIds") or []]
-    joins=row.get("joins") or []
-    ending=str(row.get("endingReason") or "").strip()
-    voices=row.get("voiceovers") or []
-    if len(ids)<3 or ids[0]!=str(anchor_id) or len(ids)!=len(set(ids)) or any(v not in by_id or v in used_ids for v in ids):
-        return None
-    if len(joins)!=len(ids)-1 or not ending or any(not isinstance(j,dict) or not str(j.get("evidence") or "").strip() or j.get("from")!=ids[i] or j.get("to")!=ids[i+1] for i,j in enumerate(joins)):
-        return None
-    if use_tts and (not isinstance(voices,list) or len(voices)!=len(ids) or any(not isinstance(v,str) or not v.strip() for v in voices)):
-        return None
-    combo=[by_id[v] for v in ids]
-    duration=sum(max(.5,float(c.get("duration") or 3)) for c in combo)
-    if not max(0.0,float(target_duration)-10.0)<=duration<=float(target_duration)+10.0:
-        return None
-    return ids,joins,ending,voices,combo
+    plan, _ = _diagnose_anchor_plan(row, anchor_id, by_id, used_ids, target_duration, use_tts)
+    return plan
+
+
+def _hook_attempt_schedule(planned_types: list[str], count: int) -> list[str]:
+    """Give every requested video a planning attempt, cycling available types."""
+    if not planned_types:
+        return []
+    return [planned_types[i % len(planned_types)] for i in range(count)]
 
 
 def _run_directory_batch(batch: str,payload: dict) -> None:
@@ -1726,28 +1871,69 @@ def _run_directory_batch(batch: str,payload: dict) -> None:
         state["plannedHookTypes"]=planned_types
         state["hookTypeCount"]=len(planned_types)
         state["maxOverlap"]=max_overlap
-        # 按时长自主决定结构：短片精简、长片展开，避免固定 6 槽导致信息不完整。
+        # 按时长和实际切片平均时长共同决定合理镜数，避免强凑过多镜头导致超长。
         structure = _structure_for_duration(target_duration)
+        avg_clip_dur = sum(max(.5, float(c.get("duration") or 3)) for c in ordered) / max(1, len(ordered))
+        adaptive_shots = max(3, min(structure["shots"], round(target_duration / max(3.0, avg_clip_dur))))
+        structure = dict(structure, shots=adaptive_shots, perShotSec=round(target_duration / max(1, adaptive_shots), 1))
         state["suggestedStructure"] = structure
         used_hook_types=set()
-        for hook_type in planned_types:
+        failed_anchor_ids=set()
+        semantic_reviews: dict[tuple[str, ...], dict] = {}
+        lo_dur, hi_dur = max(0.0, target_duration - 10.0), target_duration + 10.0
+
+        def _pick_anchor(preferred_type: str, used_ids: set[str], used_sources: set[str]):
+            # 1) 优先按计划的开场类型从 Top5/高优池里选未使用来源的锚点
+            pool = [c for c in type_pool.get(preferred_type, [])
+                    if str(c.get("id")) not in used_ids and str(c.get("id")) not in failed_anchor_ids and _source_of(c) not in used_sources]
+            if pool:
+                pool.sort(key=_anchor_rank)
+                return pool[0], preferred_type
+            # 2) 若该类型已无未用来源，回退到其他仍有未用来源的开场类型
+            for alt_type in list(planned_types) + [t for t in (*hook_types, "none") if t not in planned_types]:
+                alt_pool = [c for c in type_pool.get(alt_type, [])
+                            if str(c.get("id")) not in used_ids and str(c.get("id")) not in failed_anchor_ids and _source_of(c) not in used_sources]
+                if alt_pool:
+                    alt_pool.sort(key=_anchor_rank)
+                    return alt_pool[0], alt_type
+            # 3) 当视频条数 > Top5 来源数时，从第 6–10 名素材池继续挑独立开场
+            extra_pool = [c for c in ordered
+                          if str(c.get("id")) not in used_ids and str(c.get("id")) not in failed_anchor_ids and _source_of(c) not in used_sources]
+            if extra_pool:
+                extra_pool.sort(key=_anchor_rank)
+                return extra_pool[0], str(extra_pool[0].get("hookType") or "none")
+            return None, preferred_type
+
+        def _try_parse_plans(raw_text: str) -> list[dict]:
+            try:
+                text = str(raw_text)
+                rows = json.loads(text[text.find("{"):text.rfind("}") + 1]).get("plans") or []
+                return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+            except (ValueError, TypeError, AttributeError):
+                return []
+
+        # 开头类型是多样性目标，不是产出上限；若某次候选未通过质检，允许继续尝试其余未用来源，直到产齐 count 条或耗尽可用锚点。
+        max_plan_attempts = max(count, min(count + 4, 14))
+        for attempt_no, hook_type in enumerate(_hook_attempt_schedule(planned_types, max_plan_attempts)):
             if len(variants)>=count: break
+            _gate(batch)
             used_ids={str(c.get("id")) for v in variants for c in v}
-            anchors=[c for c in type_pool.get(hook_type,[]) if str(c.get("id")) not in used_ids]
-            if not anchors:
-                planning_diagnostics.append({"hookType":hook_type,"status":"no_anchor_clip"}); continue
-            anchors.sort(key=_anchor_rank)
-            anchor=anchors[0]
+            used_sources={_source_of(v[0]) for v in variants if v}
+            anchor, actual_type = _pick_anchor(hook_type, used_ids, used_sources)
+            if not anchor:
+                planning_diagnostics.append({"hookType":hook_type,"status":"no_anchor_clip"})
+                break
             hook_source=_source_of(anchor)
             available=[anchor]+[c for c in ordered if c is not anchor and str(c.get("id")) not in used_ids]
-            archetype=hook_type if hook_type in hook_types else "none"
+            archetype=actual_type if actual_type in hook_types else "none"
             used_hook_types.add(archetype)
+            _set_progress(state, 42 + (attempt_no / max(1, count)) * 12, f"正在智能编排第 {len(variants)+1}/{count} 条…")
             evidence=[{"id":c["id"],"slot":c.get("slot"),"hookType":c.get("hookType","none"),"duration":c.get("duration"),"source":c.get("sourceFileName",""),"transcript":c.get("transcript",""),"claim":c.get("claim",""),"visualEvidence":c.get("visualEvidence",[]),"endingType":c.get("endingType","未知"),"confidence":c.get("confidence",0)} for c in available]
             schema={"plans":[{"clipIds":["..."],"joins":[{"from":"...","to":"...","relation":"因果/回答/举证/对比/延续","evidence":"引用具体台词或可见内容"}],"endingReason":"最后一镜为何收束","voiceovers":[]}]}
-            struct_hint=("本片目标 %.0f 秒，结构自选为「%s」：按槽位顺序 [%s] 编排，共 %d 镜，"
-                         "每镜约 %.1f 秒；这是按时长优化后的结构，不要硬塞更多槽位导致每镜过短、信息不完整，"
-                         "也不要少到讲不清卖点。"%(target_duration,structure["desc"],"→".join(structure["slots"]),structure["shots"],structure["perShotSec"]))
-            prompt="只设计1条完整方案，首镜必须精确为 "+str(anchor["id"])+"，不可替换。开场形式："+archetype_names[archetype]+"，必须被口播/画面证据支持。中段按产品信息、画面证据、ASR和时长预算编排：先回应开场，再展示具体卖点/操作证据；不支持的功效不得宣称。结尾必须完整收束或明确CTA，禁止以‘还/所以/然后’等悬空承接句结尾。镜头原始时长合计在 "+str(max(0,target_duration-10))+"–"+str(target_duration+10)+" 秒，禁止裁中段凑时长。只能引用候选ID，不得重复。输出纯JSON："+json.dumps(schema,ensure_ascii=False)+"；joins数量=镜头数-1。思路："+str(payload.get("instruction") or "")+"；"+("历史反馈："+learn_hint+"。" if learn_hint else "")+"\n"+struct_hint+"\n候选："+json.dumps(evidence,ensure_ascii=False)
+            struct_hint=("本片目标 %.0f 秒（严格允许 %.0f–%.0f 秒）。当前候选片段均长 %.1f 秒，建议编排约 %d 镜（至少 3 镜，优先确保总时长严格落在 %.0f–%.0f 秒且叙事完整）；"
+                         "参考结构「%s」[%s]，不要为了硬凑更多镜头导致总时长超出上限。"
+                         % (target_duration, lo_dur, hi_dur, avg_clip_dur, structure["shots"], lo_dur, hi_dur, structure["desc"], "→".join(structure["slots"])))
+            prompt="只设计1条完整方案，首镜必须精确为 "+str(anchor["id"])+"，不可替换。开场形式："+archetype_names[archetype]+"，必须被口播/画面证据支持。中段按产品信息、画面证据、ASR和时长预算编排：先回应开场，再展示具体卖点/操作证据；不支持的功效不得宣称。结尾必须完整收束或明确CTA，禁止以‘还/所以/然后’等悬空承接句结尾。镜头原始时长合计必须在 "+str(lo_dur)+"–"+str(hi_dur)+" 秒，禁止裁中段凑时长。只能引用候选ID，不得重复。输出纯JSON："+json.dumps(schema,ensure_ascii=False)+"；joins数量=镜头数-1。思路："+str(payload.get("instruction") or "")+"；"+("历史反馈："+learn_hint+"。" if learn_hint else "")+"\n"+struct_hint+"\n候选："+json.dumps(evidence,ensure_ascii=False)
             # 差异化约束：中段卖点与结尾按剪辑思路分别替换，避免多条成片内容雷同。
             diff_hint=""
             if accepted:
@@ -1762,24 +1948,57 @@ def _run_directory_batch(batch: str,payload: dict) -> None:
                 diff_hint+="\n本批共需 %d 种不同开场形式，本条开场固定为「%s」，与其他条开场类型必须不同。"%(hook_type_count,archetype_names[archetype])
             prompt+=diff_hint
             if payload.get("useTts"): prompt+="\nvoiceovers与clipIds等长，每镜一句，不编造价格/折扣/功效。"
-            plan_attempts+=1
-            ok,raw,_=call_llm("你是短视频分镜导演。理解产品与实际画面后设计叙事；首镜锁定，镜间关联可核对，结尾落地。只返回JSON。",[{"type":"text","text":prompt}],prefer_text_model=True,timeout=90,max_tokens=3600)
-            diag={"hookSource":hook_source,"anchorClipId":str(anchor["id"]),"hookType":archetype,"apiOk":bool(ok),"status":"api_failed"}
-            if ok:
-                try: rows=json.loads(str(raw)[str(raw).find("{"):str(raw).rfind("}")+1]).get("plans") or []
-                except (ValueError,TypeError,AttributeError): rows=[]
-                diag["returnedPlans"]=len(rows) if isinstance(rows,list) else 0
-                for row in rows if isinstance(rows,list) else []:
-                    if not isinstance(row,dict): continue
-                    validated=_validated_anchor_plan(row,str(anchor["id"]),by_id,used_ids,target_duration,bool(payload.get("useTts")))
-                    if not validated: continue
+            diag={"hookSource":hook_source,"anchorClipId":str(anchor["id"]),"hookType":archetype,"apiOk":False,"status":"api_failed","rejectReasons":[]}
+            accepted_this_attempt = False
+            use_top5_gate = top_hook_source_ids if (is_qc_one_click and len(variants) < len(top_hook_source_ids)) else None
+            for retry_idx in range(2):
+                if retry_idx == 1:
+                    if not diag["apiOk"] or not diag["rejectReasons"]:
+                        break
+                    compact = [{"id": c["id"], "dur": c.get("duration"), "slot": c.get("slot"), "transcript": str(c.get("transcript") or "")[:60], "claim": str(c.get("claim") or "")[:60]} for c in available[:28]]
+                    prompt = (
+                        f"上次生成未通过校验，原因：{'；'.join(diag['rejectReasons'][:3])}。"
+                        f"请严格修复：首镜必须是 {anchor['id']}（时长 {anchor.get('duration')}s），"
+                        f"从下面可用片段中选至少 3 个互不重复的 clipIds，使总时长严格落在 {lo_dur:.0f}–{hi_dur:.0f} 秒，"
+                        f"joins 严格为 len(clipIds)-1 条且相邻 from/to 与 clipIds 一致，endingReason 非空。"
+                        f"输出纯JSON {json.dumps(schema,ensure_ascii=False)}。\n可用片段：{json.dumps(compact,ensure_ascii=False)}"
+                    )
+                plan_attempts+=1
+                ok,raw,_=call_llm("你是短视频分镜导演。理解产品与实际画面后设计叙事；首镜锁定，镜间关联可核对，结尾落地。只返回JSON。",[{"type":"text","text":prompt}],prefer_text_model=True,timeout=90,max_tokens=3600)
+                diag["apiOk"] = diag["apiOk"] or bool(ok)
+                if not ok:
+                    diag["rejectReasons"].append("api_failed")
+                    continue
+                rows = _try_parse_plans(raw)
+                diag["returnedPlans"]=len(rows)
+                if not rows:
+                    diag["rejectReasons"].append("no_plans_returned")
+                    continue
+                for row in rows:
+                    validated, reason = _diagnose_anchor_plan(row,str(anchor["id"]),by_id,used_ids,target_duration,bool(payload.get("useTts")))
+                    if not validated:
+                        diag["rejectReasons"].append(reason)
+                        continue
                     ids,joins,ending,voices,combo=validated
-                    distinct=_select_distinct_variant_plans(accepted+[row],by_id,len(variants)+1,top_hook_source_ids if is_qc_one_click else None,target_duration)
-                    if len(distinct)<=len(variants): continue
+                    distinct=_select_distinct_variant_plans(accepted+[row],by_id,len(variants)+1,use_top5_gate,target_duration)
+                    if len(distinct)<=len(variants):
+                        diag["rejectReasons"].append("similarity_or_overlap_rejected")
+                        continue
+                    semantic_review=_review_semantic_plan(combo,str(payload.get("instruction") or ""))
+                    if not semantic_review.get("pass"):
+                        diag["rejectReasons"].append("semantic_review_failed:"+str(semantic_review.get("reason") or ""))
+                        continue
                     accepted.append(row); variants=distinct; signatures.add(tuple(ids)); variant_voices[tuple(ids)]=chr(10).join(str(v).strip() for v in voices)
+                    semantic_reviews[tuple(ids)] = semantic_review
                     for j,c in enumerate(combo): c["transitionEvidence"]=joins[j-1] if j else {"relation":"开场","evidence":"Top5独立开场锁定："+archetype_names[archetype]}
-                    combo[-1]["endingReason"]=ending; diag.update({"status":"accepted","clipIds":ids,"duration":round(sum(max(.5,float(c.get("duration") or 3)) for c in combo),2)}); break
-            if diag["status"]!="accepted": diag["status"]="candidate_rejected"
+                    combo[-1]["endingReason"]=ending; diag.update({"status":"accepted","clipIds":ids,"duration":round(sum(max(.5,float(c.get("duration") or 3)) for c in combo),2)})
+                    accepted_this_attempt = True
+                    break
+                if accepted_this_attempt:
+                    break
+            if not accepted_this_attempt:
+                diag["status"]="candidate_rejected"
+                failed_anchor_ids.add(str(anchor["id"]))
             planning_diagnostics.append(diag)
         state["planningDiagnostics"]=planning_diagnostics
         state['planAttempts']=plan_attempts
@@ -1817,7 +2036,8 @@ def _run_directory_batch(batch: str,payload: dict) -> None:
                 break
             output_index = candidate_index + 1
             try:
-                semantic_review=_review_semantic_plan(picks,str(payload.get("instruction") or ""))
+                sig = tuple(c['id'] for c in picks)
+                semantic_review = semantic_reviews.get(sig) or _review_semantic_plan(picks, str(payload.get("instruction") or ""))
                 (out/("candidate_%03d_semantic_review.json"%(candidate_index+1))).write_text(json.dumps({"clips":picks,"review":semantic_review},ensure_ascii=False,indent=2),encoding="utf-8")
                 if not semantic_review.get("pass"):
                     raise ValueError("语义衔接/结尾质检未通过："+str(semantic_review.get("reason") or "见semantic_review.json"))
@@ -1904,12 +2124,94 @@ def _run_directory_batch(batch: str,payload: dict) -> None:
         if input_dir and input_dir.exists():
             shutil.rmtree(input_dir, ignore_errors=True)
     state["updatedAt"]=now_iso(); _upsert_state(batch, state)
-    if state["status"] in ("stopped","failed"):
+    if state["status"] in ("stopped", "failed"):
         purge_batch(batch)
 
 
+def _protected_remix_paths() -> tuple[set[str], set[tuple[str, str]]]:
+    """收集已被云库/本地素材库引用的混剪文件路径与 (batchId, filename)，防止清理误删已保存素材。"""
+    protected_files: set[str] = set()
+    protected_pairs: set[tuple[str, str]] = set()
+    out_root = OUT_DIR.resolve()
+    for asset in store.list_items("cloud_assets"):
+        for field in ("mediaPath", "localPath"):
+            raw = str(asset.get(field) or "").strip()
+            if not raw:
+                continue
+            try:
+                p = Path(raw).expanduser().resolve()
+                if out_root in p.parents:
+                    protected_files.add(str(p))
+            except Exception:
+                pass
+        for field in ("previewUrl", "downloadUrl", "cloudUrl", "videoUrl"):
+            raw = str(asset.get(field) or "").split("?", 1)[0]
+            if raw.startswith("/api/remix/file/"):
+                parts = raw[len("/api/remix/file/"):].split("/", 1)
+                if len(parts) == 2 and parts[0] and parts[1]:
+                    protected_pairs.add((parts[0], parts[1]))
+                    try:
+                        protected_files.add(str((OUT_DIR / parts[0] / parts[1]).resolve()))
+                    except Exception:
+                        pass
+    return protected_files, protected_pairs
+
+
+def _parse_iso_ts(value: str) -> float | None:
+    raw = str(value or "").strip()
+    if not raw:
+        return None
+    try:
+        return datetime.datetime.fromisoformat(raw.replace("Z", "+00:00")).timestamp()
+    except Exception:
+        pass
+    try:
+        return time.mktime(time.strptime(raw[:19], "%Y-%m-%dT%H:%M:%S"))
+    except (ValueError, TypeError):
+        return None
+
+
+def _safe_rmtree_if_unprotected(directory: Path, protected_files: set[str]) -> int:
+    """删除目录内未被保护的文件；若目录清空则一并删除目录，返回释放字节数。"""
+    if not directory.exists():
+        return 0
+    freed = 0
+    if not protected_files:
+        for p in directory.rglob("*"):
+            if p.is_file():
+                try:
+                    freed += p.stat().st_size
+                except OSError:
+                    pass
+        shutil.rmtree(directory, ignore_errors=True)
+        return freed
+    has_protected = False
+    for p in sorted(directory.rglob("*"), reverse=True):
+        if p.is_file() or p.is_symlink():
+            try:
+                resolved = str(p.resolve())
+            except Exception:
+                resolved = str(p)
+            if resolved in protected_files:
+                has_protected = True
+                continue
+            try:
+                freed += p.stat().st_size if p.is_file() else 0
+                p.unlink(missing_ok=True)
+            except OSError:
+                pass
+        elif p.is_dir():
+            try:
+                p.rmdir()
+            except OSError:
+                pass
+    if not has_protected:
+        shutil.rmtree(directory, ignore_errors=True)
+    return freed
+
+
 def purge_batch(batch: str) -> dict:
-    """删除停止/失败混剪批次的全部素材：自动切镜片段、输出目录、批次记录。"""
+    """删除停止/失败混剪批次的全部未保存素材：自动切镜片段、输出目录、批次记录。"""
     bid = str(batch or "").strip()
     if not bid:
         return {"ok": False, "removedClips": 0}
@@ -1917,24 +2219,29 @@ def purge_batch(batch: str) -> dict:
     with _LOCK:
         _PURGED_BATCHES.add(bid)
         _batch_control(bid)["stop"].set()
+    protected_files, _ = _protected_remix_paths()
     removed = 0
     auto_root = (OUT_DIR / "auto_clips" / bid).resolve()
     with _LOCK:
-        for clip in list(store.list_items("remix_clips")):
-            if str(clip.get("sourceRef") or "") != "auto:" + bid:
-                continue
-            try:
-                p = Path(str(clip.get("mediaPath") or "")).resolve()
-                if auto_root in p.parents and p.is_file():
-                    p.unlink()
-            except Exception:
-                pass
-            if store.delete_item("remix_clips", str(clip.get("id") or "")):
-                removed += 1
+        for col in ("remix_clips", "storyboard_pool"):
+            for clip in list(store.list_items(col)):
+                if str(clip.get("sourceRef") or "") != "auto:" + bid:
+                    continue
+                if clip.get("saved") or clip.get("savedToLibrary"):
+                    continue
+                try:
+                    p = Path(str(clip.get("mediaPath") or "")).resolve()
+                    if auto_root in p.parents and p.is_file() and str(p) not in protected_files:
+                        p.unlink(missing_ok=True)
+                except Exception:
+                    pass
+                if store.delete_item(col, str(clip.get("id") or "")) and col == "remix_clips":
+                    removed += 1
         store.delete_item("remix_batches", bid)
+    freed = 0
     for d in (OUT_DIR / bid, OUT_DIR / "auto_clips" / bid):
-        shutil.rmtree(d, ignore_errors=True)
-    return {"ok": True, "batchId": bid, "removedClips": removed}
+        freed += _safe_rmtree_if_unprotected(d, protected_files)
+    return {"ok": True, "batchId": bid, "removedClips": removed, "freedMB": round(freed / 1048576, 2)}
 
 
 def _safe_batch_file(batch_id: str, filename: str) -> Path:
@@ -2096,52 +2403,198 @@ def add_outputs_to_local_library(targets: list[dict]) -> dict:
     return {"ok": True, "added": added, "already": already, "learning": get_learning_profile()}
 
 
-# 失败/停止的批次保留天数，超期自动归档，避免长期污染 remix_batches.json。
-STALE_BATCH_DAYS = 7
+# 未保存到素材库的混剪成片与临时切片自动保留时长（24 小时）与后台巡检间隔（1 小时）。
+UNSAVED_REMIX_TTL_HOURS = 24.0
+AUTO_CLEANUP_INTERVAL_SECONDS = 3600
+_CLEANUP_DAEMON_STARTED = False
+_CLEANUP_LOCK = threading.Lock()
 
 
-def _archive_stale_failed_batches() -> None:
-    """归档超过 STALE_BATCH_DAYS 天的失败/停止批次及其产物，仅保留较新的记录。"""
-    cutoff = time.time() - STALE_BATCH_DAYS * 86400
-    stale_ids = []
-    for rec in store.list_items("remix_batches"):
-        if str(rec.get("status") or "") not in ("failed", "stopped", "partial"):
-            continue
-        created = str(rec.get("createdAt") or "")
-        try:
-            ts = time.mktime(time.strptime(created, "%Y-%m-%dT%H:%M:%S"))
-        except (ValueError, TypeError):
-            continue
-        if ts < cutoff:
-            stale_ids.append(str(rec.get("id") or ""))
-    for bid in stale_ids:
+def cleanup_unsaved_remix_assets(max_age_hours: float = UNSAVED_REMIX_TTL_HOURS) -> dict:
+    """自动清理：
+    1) 立即删除所有失败/停止/进程中断且无成片的混剪项目；
+    2) 自动清理超过 24 小时且未保存到素材库的混剪成片、自动切镜临时素材与孤立输出目录。
+    已保存到本地素材库（addedToLocal / cloudAssetId / cloud_assets 引用）与用户手动保存的混剪素材一律保留。
+    """
+    now_ts = time.time()
+    cutoff = now_ts - max(0.0, float(max_age_hours)) * 3600.0
+    protected_files, protected_pairs = _protected_remix_paths()
+    removed_failed_batches = 0
+    removed_unsaved_outputs = 0
+    removed_unsaved_clips = 0
+    removed_orphan_dirs = 0
+    freed_bytes = 0
+
+    with _LOCK:
+        active_ids = set(_ACTIVE_BATCHES)
+
+    # 1) 失败/停止/进程中断无成片批次：立即自动删除
+    # 2) 已完成/部分完成批次中超过 24h 且未保存到素材库的成片：自动删除
+    existing_batch_ids: set[str] = set()
+    for rec in list(store.list_items("remix_batches")):
+        bid = str(rec.get("id") or "").strip()
         if not bid:
             continue
-        try:
-            purge_batch(bid)
-        except Exception:
-            store.delete_item("remix_batches", bid)
+        status = str(rec.get("status") or "")
+        items = list(rec.get("items") or [])
+        if status in ("failed", "stopped"):
+            res = purge_batch(bid)
+            removed_failed_batches += 1
+            freed_bytes += int(float(res.get("freedMB") or 0) * 1048576)
+            continue
+        if status in ("running", "paused") and bid not in active_ids:
+            if not items:
+                res = purge_batch(bid)
+                removed_failed_batches += 1
+                freed_bytes += int(float(res.get("freedMB") or 0) * 1048576)
+                continue
+            # 中断前已产出部分成片：保留已有成片，转为 partial（后续仍受 24h 未保存清理约束）
+            rec["status"] = "partial"
+            rec["stage"] = "部分完成（进程重启中断）"
+            rec.setdefault("errors", []).append({
+                "error": "服务进程已退出，未完成部分已停止；已产出成片保留 24 小时，请及时保存到素材库。",
+                "kind": "interrupted",
+            })
+            rec["updatedAt"] = now_iso()
+            store.upsert_item("remix_batches", rec, prefix="remix")
+            status = "partial"
+
+        if bid in active_ids:
+            existing_batch_ids.add(bid)
+            continue
+
+        batch_ts = _parse_iso_ts(str(rec.get("updatedAt") or rec.get("createdAt") or ""))
+        kept_items = []
+        changed = False
+        for it in items:
+            mp4 = str(it.get("mp4") or "").strip()
+            is_saved = bool(it.get("addedToLocal") or it.get("cloudAssetId") or it.get("savedToLibrary") or (bid, mp4) in protected_pairs)
+            item_ts = _parse_iso_ts(str(it.get("createdAt") or "")) or batch_ts
+            if not is_saved and item_ts is not None and item_ts < cutoff:
+                for key in ("mp4", "srt", "draft", "timeline"):
+                    fname = str(it.get(key) or "").strip()
+                    if not fname:
+                        continue
+                    try:
+                        fpath = _safe_batch_file(bid, fname)
+                        if fpath.is_file() and str(fpath.resolve()) not in protected_files:
+                            freed_bytes += fpath.stat().st_size
+                            fpath.unlink(missing_ok=True)
+                    except Exception:
+                        pass
+                removed_unsaved_outputs += 1
+                changed = True
+            else:
+                kept_items.append(it)
+
+        if changed:
+            with _LOCK:
+                if not kept_items:
+                    store.delete_item("remix_batches", bid)
+                    freed_bytes += _safe_rmtree_if_unprotected(OUT_DIR / bid, protected_files)
+                    freed_bytes += _safe_rmtree_if_unprotected(OUT_DIR / "auto_clips" / bid, protected_files)
+                else:
+                    rec["items"] = kept_items
+                    rec["done"] = len(kept_items)
+                    rec["updatedAt"] = now_iso()
+                    store.upsert_item("remix_batches", rec, prefix="remix")
+                    existing_batch_ids.add(bid)
+        else:
+            existing_batch_ids.add(bid)
+
+    # 3) 清理未保存到混剪素材库的临时自动切片（sourceRef 以 auto: 开头，非手动保存，且超过 24h 或所属批次已删除）
+    auto_clips_root = (OUT_DIR / "auto_clips").resolve()
+    with _LOCK:
+        for col in ("remix_clips", "storyboard_pool"):
+            for clip in list(store.list_items(col)):
+                sref = str(clip.get("sourceRef") or "")
+                if not sref.startswith("auto:"):
+                    continue
+                if clip.get("saved") or clip.get("savedToLibrary"):
+                    continue
+                ref_bid = sref[5:].strip()
+                if ref_bid in active_ids:
+                    continue
+                clip_ts = _parse_iso_ts(str(clip.get("updatedAt") or clip.get("createdAt") or ""))
+                batch_gone = ref_bid not in existing_batch_ids
+                expired = clip_ts is not None and clip_ts < cutoff
+                if not (batch_gone or expired):
+                    continue
+                try:
+                    p = Path(str(clip.get("mediaPath") or "")).resolve()
+                    if auto_clips_root in p.parents and p.is_file() and str(p) not in protected_files:
+                        freed_bytes += p.stat().st_size
+                        p.unlink(missing_ok=True)
+                except Exception:
+                    pass
+                if store.delete_item(col, str(clip.get("id") or "")) and col == "remix_clips":
+                    removed_unsaved_clips += 1
+
+    # 4) 清理磁盘上残留的 auto_clips 子目录及已过期且不再关联批次的 remix_* 临时输出目录
+    if auto_clips_root.is_dir():
+        for sub in list(auto_clips_root.iterdir()):
+            if not sub.is_dir() or sub.name in active_ids:
+                continue
+            try:
+                mtime = sub.stat().st_mtime
+            except OSError:
+                continue
+            if sub.name not in existing_batch_ids or mtime < cutoff:
+                freed_bytes += _safe_rmtree_if_unprotected(sub, protected_files)
+                removed_orphan_dirs += 1
+
+    if OUT_DIR.is_dir():
+        for sub in list(OUT_DIR.iterdir()):
+            if not sub.is_dir() or sub.name in ("clips", "auto_clips"):
+                continue
+            if not sub.name.startswith("remix_"):
+                continue
+            if sub.name in active_ids or sub.name in existing_batch_ids:
+                continue
+            try:
+                mtime = sub.stat().st_mtime
+            except OSError:
+                continue
+            if mtime < cutoff:
+                freed_bytes += _safe_rmtree_if_unprotected(sub, protected_files)
+                removed_orphan_dirs += 1
+
+    return {
+        "ok": True,
+        "ttlHours": max_age_hours,
+        "removedFailedBatches": removed_failed_batches,
+        "removedUnsavedOutputs": removed_unsaved_outputs,
+        "removedUnsavedClips": removed_unsaved_clips,
+        "removedOrphanDirs": removed_orphan_dirs,
+        "freedMB": round(freed_bytes / 1048576, 2),
+    }
+
+
+def start_auto_cleanup_daemon(interval_seconds: int = AUTO_CLEANUP_INTERVAL_SECONDS) -> None:
+    """启动后台守护线程：服务启动时立即清理一次，此后每小时巡检，自动删除失败项目及超过 24 小时未保存混剪素材。"""
+    global _CLEANUP_DAEMON_STARTED
+    with _CLEANUP_LOCK:
+        if _CLEANUP_DAEMON_STARTED:
+            return
+        _CLEANUP_DAEMON_STARTED = True
+
+    def _loop() -> None:
+        while True:
+            try:
+                cleanup_unsaved_remix_assets(UNSAVED_REMIX_TTL_HOURS)
+            except Exception:
+                pass
+            try:
+                from .hot_radar import purge_expired_unsaved_radar
+                purge_expired_unsaved_radar(UNSAVED_REMIX_TTL_HOURS)
+            except Exception:
+                pass
+            time.sleep(max(60, int(interval_seconds)))
+
+    t = threading.Thread(target=_loop, name="remix-auto-cleanup-24h", daemon=True)
+    t.start()
 
 
 def batches() -> list[dict]:
-    _archive_stale_failed_batches()
-    items = store.list_items("remix_batches")
-    for item in items:
-        batch_id = str(item.get("id") or "")
-        if item.get("status") != "running" or not batch_id:
-            continue
-        with _LOCK:
-            active = batch_id in _ACTIVE_BATCHES
-        if active:
-            continue
-        item["status"] = "failed"
-        item["stage"] = "任务已中断"
-        item.setdefault("errors", []).append({
-            "error": "服务进程已退出，后台混剪任务无法继续；请重新发起。",
-            "kind": "interrupted",
-        })
-        saved = store.upsert_item("remix_batches", item, prefix="remix")
-        item.update(saved)
-        purge_batch(batch_id)
-        item["_purged"] = True
-    return [x for x in items if not x.get("_purged")]
+    cleanup_unsaved_remix_assets(UNSAVED_REMIX_TTL_HOURS)
+    return store.list_items("remix_batches")

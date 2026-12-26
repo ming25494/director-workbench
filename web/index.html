@@ -40,31 +40,34 @@
       </div>
 
       <nav class="nav" id="mainNav">
-        <div class="nav-group">阶段一 · 找爆款</div>
-        <button class="nav-item" data-view="radar"><span>🔥</span><span>1. 热点素材榜</span></button>
-        <button class="nav-item" data-view="analytics"><span>📊</span><span>2. 爆款模板统计</span></button>
-        <button class="nav-item" data-view="hub"><span>✨</span><span>3. 爆点库与导出</span><em class="nav-count" id="cntTopics">0</em></button>
-        <div class="nav-group">阶段二 · 拆与写</div>
-        <button class="nav-item active" data-view="jobs"><span>🎬</span><span>4. 拆片任务池</span><em class="nav-count" id="cntJobs">0</em></button>
-        <button class="nav-item" data-view="reverse"><span>🎞️</span><span>5. 拆解与反推</span></button>
-        <button class="nav-item" data-view="creative"><span>🚀</span><span>6. 单视频爆款升级</span><em class="nav-count" id="cntCreatives">0</em></button>
-        <button class="nav-item" data-view="batch"><span>⚡</span><span>7. 多视频批量升级</span><em class="nav-count" id="cntBatches">0</em></button>
-        <div class="nav-group">阶段三 · 生与剪</div>
-        <button class="nav-item" data-view="studio"><span>🎨</span><span>8. AI 创作画布</span><em class="nav-count" id="cntGens">0</em></button>
-        <button class="nav-item" data-view="post" hidden style="display:none"><span>✂️</span><span>单条精剪微调</span></button>
-        <button class="nav-item" data-view="remix"><span>✂️</span><span>9. 千川一键混剪</span></button>
-        <div class="nav-group">阶段四 · 管与审</div>
-        <button class="nav-item" data-view="cloud"><span>☁️</span><span>11. 云端视频库</span><em class="nav-count" id="cntCloud">0</em></button>
-        <button class="nav-item" data-view="compliance"><span>🛡️</span><span>12. 合规与查重</span></button>
+        <button class="nav-item" data-view="home" id="navHomeItem"><span>✨</span><span>场景首页</span></button>
+        <div class="nav-group" data-pro-only="1">阶段一 · 找爆款</div>
+        <button class="nav-item" data-view="radar" data-pro-only="1"><span>🔥</span><span>1. 热点素材榜</span></button>
+        <button class="nav-item" data-view="analytics" data-pro-only="1"><span>📊</span><span>2. 爆款模板统计</span></button>
+        <button class="nav-item" data-view="hub" data-pro-only="1"><span>✨</span><span>3. 爆点库与导出</span><em class="nav-count" id="cntTopics">0</em></button>
+        <div class="nav-group" data-simple-only="1">6 大创作场景</div>
+        <div class="nav-group" data-pro-only="1">阶段二 · 拆与写</div>
+        <button class="nav-item active" data-view="jobs"><span>🎬</span><span class="nav-pro">4. 拆片任务池</span><span class="nav-simple">1. 拆解爆款视频</span><em class="nav-count" id="cntJobs">0</em></button>
+        <button class="nav-item" data-view="reverse" data-pro-only="1"><span>🎞️</span><span>5. 拆解与反推</span></button>
+        <button class="nav-item" data-view="creative"><span>🚀</span><span class="nav-pro">6. 单视频爆款升级</span><span class="nav-simple">2. 爆款升级</span><em class="nav-count" id="cntCreatives">0</em></button>
+        <div class="nav-group" data-pro-only="1">阶段三 · 生与剪</div>
+        <button class="nav-item" data-view="studio" data-pro-only="1"><span>🎨</span><span>7. AI 创作画布</span><em class="nav-count" id="cntGens">0</em></button>
+        <button class="nav-item" data-view="post" data-pro-only="1" hidden style="display:none"><span>✂️</span><span>单条精剪微调</span></button>
+        <button class="nav-item" data-view="remix"><span>✂️</span><span class="nav-pro">8. 千川一键混剪</span><span class="nav-simple">3. 一键混剪</span></button>
+        <button class="nav-item" data-view="dedup"><span>🪄</span><span class="nav-pro">9. 去重与去水印</span><span class="nav-simple">4. 去重去水印</span></button>
+        <button class="nav-item" data-view="ecom"><span>🖼️</span><span class="nav-pro">10. 电商主图与详情页</span><span class="nav-simple">5. 电商主图</span></button>
+        <div class="nav-group" data-pro-only="1">阶段四 · 管与审</div>
+        <button class="nav-item" data-view="cloud"><span>☁️</span><span class="nav-pro">11. 云端视频库</span><span class="nav-simple">6. 云端素材库</span><em class="nav-count" id="cntCloud">0</em></button>
+        <button class="nav-item" data-view="compliance" data-pro-only="1"><span>🛡️</span><span>12. 合规与查重</span></button>
 
-        <div class="nav-group">配置</div>
-        <button class="nav-item" data-view="products">
+        <div class="nav-group" data-pro-only="1">配置</div>
+        <button class="nav-item" data-view="products" data-pro-only="1">
           <span>📦</span><span>产品 Brief</span><em class="nav-count" id="cntProducts">0</em>
         </button>
-        <button class="nav-item" data-view="api">
+        <button class="nav-item" data-view="api" data-pro-only="1">
           <span>🔑</span><span>API 配置</span><em class="nav-pill warn" id="pillApi">未配</em>
         </button>
-        <button class="nav-item" data-view="settings">
+        <button class="nav-item" data-view="settings" data-pro-only="1">
           <span>⚙️</span><span>引擎设置</span>
         </button>
       </nav>
@@ -82,14 +85,85 @@
           <h1 id="pageTitle">1. 拆片任务池</h1>
           <span class="topbar-sub" id="pageSub">上传视频拆解，或点开已有视频进入「拆解与反推」</span>
         </div>
-        <div class="topbar-actions">
-          <button class="btn ghost small" id="btnRefresh">↻ 刷新</button>
+        <div class="topbar-actions" style="display:flex;align-items:center;gap:6px;flex-wrap:nowrap">
+          <button class="btn small" id="btnUiModeToggle" type="button" style="flex:0 0 auto" title="在极简模式（C端场景化）与专业模式（完整12板块）间切换">✨ 极简模式</button>
+          <select class="select" id="globalThemeSelect" title="切换界面视觉风格" style="height:30px;width:auto;min-width:96px;max-width:118px;flex:0 0 auto;padding:0 8px;font-size:12px">
+            <option value="light">☀️ 清爽白</option>
+            <option value="warm">🌅 温暖风</option>
+            <option value="dark">🌙 暗色风</option>
+          </select>
+          <span class="badge" id="globalQcStatusPill" data-pro-only="1" style="flex:0 0 auto;font-size:11px">未检测</span>
+          <select class="select" id="globalQcAccount" data-pro-only="1" title="全局默认千川账户（自动应用到云端素材库 / 爆款模板统计 / 一键混剪 / 成品归档）" style="height:30px;width:auto;min-width:160px;max-width:230px;flex:0 1 230px;font-size:12px"></select>
+          <details class="more-menu" data-pro-only="1" style="flex:0 0 auto">
+            <summary style="height:30px;line-height:28px;font-size:12px">⚙️ 千川账号</summary>
+            <div class="more-menu-panel" style="min-width:200px;padding:10px;gap:8px;right:0">
+              <label style="font-size:11.5px"><span>登录账号类型</span>
+                <select class="select" id="globalQcRole" style="width:100%;margin-top:4px;font-size:12px">
+                  <option value="shop">🏪 店铺账号</option>
+                  <option value="talent">🎬 达人账号</option>
+                </select>
+              </label>
+              <button class="btn small" id="btnGlobalQcLogin" type="button">🔑 打开千川登录</button>
+              <button class="btn small" id="btnGlobalQcStatus" type="button">🩺 检测登录态</button>
+              <button class="btn small primary" id="btnGlobalQcDiscover" type="button">🔍 筛选/识别千川户</button>
+            </div>
+          </details>
+          <button class="btn ghost small" id="btnRefresh" style="flex:0 0 auto">↻ 刷新</button>
         </div>
       </header>
 
       <div id="toast" class="toast" hidden></div>
 
       <main class="content">
+        <!-- 0. 极简模式场景首页 -->
+        <section class="view" id="view-home">
+          <div class="simple-home-hero">
+            <h2>今天想做什么？选一个场景直接开始</h2>
+            <p>每个功能独立可用，不强制串联；素材库按「千川多账号 / 本地上传 / 混剪库 / 升级方案」清晰分区，随时可在右上角切换极简/专业模式与三套主题。</p>
+          </div>
+          <div class="simple-wizard" data-simple-only="1">
+            <b>3 步完成创作</b><span>① 上传 / 选择素材</span><span>② 选平台与参数胶囊</span><span>③ 一键产出并人工确认</span>
+          </div>
+          <div class="simple-scene-grid">
+            <article class="simple-scene-card" data-go-view="jobs">
+              <div class="simple-scene-head"><span class="simple-scene-ico">🎬</span><span class="badge blue">独立分析</span></div>
+              <h3>拆解爆款视频</h3>
+              <p>上传任意视频，只看前 3 秒钩子、逐镜脚本与口播文案，支持一键导出分析报告，不强制生成。</p>
+              <div class="simple-scene-foot"><span class="muted" style="font-size:11.5px">拆片任务池 + 反推</span><button type="button" class="btn small primary">去拆解 →</button></div>
+            </article>
+            <article class="simple-scene-card" data-go-view="creative">
+              <div class="simple-scene-head"><span class="simple-scene-ico">🚀</span><span class="badge ok">前置过审</span></div>
+              <h3>单视频爆款升级</h3>
+              <p>保持创意新颖度，按抖音/小红书/视频号/快手/淘宝规则前置防违规，一键产出新脚本。</p>
+              <div class="simple-scene-foot"><span class="muted" style="font-size:11.5px">5 大平台规则护栏</span><button type="button" class="btn small primary">去升级 →</button></div>
+            </article>
+            <article class="simple-scene-card" data-go-view="remix">
+              <div class="simple-scene-head"><span class="simple-scene-ico">✂️</span><span class="badge blue">选号混剪</span></div>
+              <h3>千川选号一键混剪</h3>
+              <p>选定目标千川账号高消耗素材智能切镜，成片人工预览挑选入库，失败立即删、未存 24h 自动清。</p>
+              <div class="simple-scene-foot"><span class="muted" style="font-size:11.5px">按千川账号独立混剪</span><button type="button" class="btn small primary">去混剪 →</button></div>
+            </article>
+            <article class="simple-scene-card" data-go-view="dedup">
+              <div class="simple-scene-head"><span class="simple-scene-ico">🪄</span><span class="badge blue">框选去水印</span></div>
+              <h3>视频去重与去水印</h3>
+              <p>首帧鼠标拖拽框选水印，多维重构视觉/音频/新指纹，支持本地上传与云库多视频批量打包 ZIP。</p>
+              <div class="simple-scene-foot"><span class="muted" style="font-size:11.5px">本地 / 素材库通用</span><button type="button" class="btn small primary">去处理 →</button></div>
+            </article>
+            <article class="simple-scene-card" data-go-view="ecom">
+              <div class="simple-scene-head"><span class="simple-scene-ico">🖼️</span><span class="badge ok">先确认再生图</span></div>
+              <h3>电商主图与详情页</h3>
+              <p>AI 先优化产品卖点，人工确认后再按平台风格生成 5 主图 + 6 屏详情页，支持一键拼移动端长图。</p>
+              <div class="simple-scene-foot"><span class="muted" style="font-size:11.5px">5 大平台视觉风格</span><button type="button" class="btn small primary">去做图 →</button></div>
+            </article>
+            <article class="simple-scene-card" data-go-view="cloud">
+              <div class="simple-scene-head"><span class="simple-scene-ico">☁️</span><span class="badge warn">分渠道管理</span></div>
+              <h3>云端素材库与合规</h3>
+              <p>千川多账号严格隔离、本地批量上传、混剪库多选管理、合规预筛与保转化替代表达。</p>
+              <div class="simple-scene-foot"><span class="muted" style="font-size:11.5px">4 大渠道清晰分区</span><button type="button" class="btn small">进素材库 →</button></div>
+            </article>
+          </div>
+        </section>
+
         <!-- 1. 拆片任务池 -->
         <section class="view active" id="view-jobs">
           <div class="grid-2">
@@ -185,48 +259,14 @@
         </section>
 
         <section class="view" id="view-remix">
-          <div class="split-layout">
-            <div class="card side-list">
-              <div class="card-head"><h2>🥢 千川素材一键智能混剪</h2></div>
-              <p class="muted" style="margin:0 0 12px">只需选择千川账户、成片时长和视频条数，系统自动取该账户跑量前 10 条视频作为参考素材，智能切镜并批量合成。</p>
-              <label><span>千川素材账户</span><select id="remixSourceAccount" class="select" style="width:100%"><option value="">正在加载账户…</option></select></label>
-              <label style="display:block;margin-top:10px"><span>目标成片时长（允许 ±10 秒）</span><select id="remixAutoDuration" class="select" style="width:100%"><option value="15">15 秒</option><option value="25" selected>25 秒</option><option value="35">35 秒</option><option value="60">60 秒</option><option value="custom">自定义时长…</option></select><input id="remixAutoDurationCustom" class="input" type="number" min="5" max="180" step="1" placeholder="输入 5–180 秒" style="width:100%;margin-top:6px" hidden></label>
-              <label style="display:block;margin-top:10px"><span>视频条数</span><input id="remixOneClickCount" class="input" type="number" min="1" max="20" step="1" value="1" placeholder="1–20" style="width:100%"></label>
-              <label style="display:block;margin-top:10px"><span>开头类型数量（不同开场形式，≤视频条数）</span><select id="remixHookTypeCount" class="select" style="width:100%"><option value="1">1 种</option><option value="2">2 种</option><option value="3" selected>3 种</option><option value="4">4 种</option><option value="5">5 种</option><option value="6">6 种（全部）</option></select><span class="muted" style="font-size:11px;display:block;margin-top:4px" id="remixHookTypeHint">开头类型 ≤ 视频条数，每条各用一种开头</span></label>
-              <label style="display:block;margin-top:10px"><span>剪辑思路（留空 = AI 从爆款模板统计 + 自优化学习档案自动生成；填写则覆盖）</span><textarea id="remixOneClickInstruction" class="textarea" rows="3" placeholder="留空即可：AI 自动参考爆款脚本框架/爆款指数/高频内容类型 + 历史保留淘汰偏好生成思路；如需指定可在此填写"></textarea></label>
-              <label style="display:block;margin-top:10px"><span>视频间重合度上限（素材不重复率）</span><select id="remixMaxOverlap" class="select" style="width:100%"><option value="0.5">≤50%（强差异化）</option><option value="0.7">≤70%</option><option value="0.8" selected>≤80%（默认）</option></select></label>
-              <label class="chk" style="display:flex;flex-direction:row;gap:6px;margin-top:10px"><input type="checkbox" id="remixUseHighlight" checked>口播高光识别（API 看画面+逐字稿，只截高光片段剪切）</label>
-              <button class="btn primary" id="btnRemixAuto" style="width:100%;margin-top:14px">🥢 一键智能混剪</button>
-              <div class="legacy-remix">
-              <label><span>本地素材文件夹路径</span><input id="remixDirectory" class="input" style="width:100%" placeholder="/Users/a11/Desktop/保鲜袋素材"></label>
-              <label style="display:block;margin-top:8px"><span>云库素材（可多选，与文件夹任选其一）</span><select id="remixAutoCloudAssets" class="select" multiple size="4" style="width:100%"></select></label>
-              <label style="display:block;margin-top:10px"><span>剪辑思路</span><textarea id="remixInstruction" class="textarea" rows="3" placeholder="前3秒用视觉痛点开场，中段快切展示实测，结尾强促单"></textarea></label>
-              <label style="display:block;margin-top:10px"><span>旧版目标时长</span><select id="remixLegacyDuration" class="select"><option value="15">15 秒</option><option value="25">25 秒</option><option value="35">35 秒</option></select></label><label style="display:block;margin-top:8px"><span>旧版生成条数</span><select id="remixAutoCount" class="select"><option>5</option><option>10</option><option>20</option></select></label>
-              <label style="display:block;margin-top:8px"><span>差异化强度</span><select id="remixAutoDedup" class="select"><option value="standard">标准微裁 / 变速 / 调色</option><option value="light">轻度微裁 / 变速</option><option value="off">关闭</option></select></label>
-              <label class="chk" style="display:flex;flex-direction:row;gap:6px;margin-top:8px"><input type="checkbox" id="remixAutoTts">自动中文配音（macOS say）</label>
-              <label style="display:block;margin-top:8px"><span>口播文案轮换（可选，每行一条）</span><textarea id="remixAutoVoice" class="textarea" rows="2" placeholder="填写口播后开启自动配音"></textarea></label>
-              <label style="display:block;margin-top:8px"><span>成品存放去向</span><select id="remixStorageTarget" class="select" style="width:100%"><option value="local">本地成品库</option><option value="account">指定千川账户目录</option></select></label>
-              <select id="remixStorageAccount" class="select" style="width:100%;margin-top:6px" hidden></select>
-              <label><span>爆款素材产出思路</span><select id="remixFormula" class="select" style="width:100%"><option value="standard">标准转化：钩子 → 痛点 → 卖点 → 场景 → 背书 → 结尾</option><option value="fast">强钩子快转化：钩子 → 卖点 → 场景 → 结尾</option><option value="proof">实测背书：钩子 → 痛点 → 卖点 → 对比背书 → 结尾</option></select></label>
-              <label style="display:block;margin-top:10px"><span>从拆片任务导入镜头</span><select id="remixJob" class="select" style="width:100%"></select></label>
-              <label style="display:block;margin-top:8px"><span>分镜自动归类</span><select id="remixJobSlot" class="select" style="width:100%"><option value="auto">按拆片标签 / 标题自动归类</option><option value="hook">统一归入钩子</option><option value="pain">统一归入痛点</option><option value="demo">统一归入卖点</option><option value="scene">统一归入使用场景</option><option value="contrast">统一归入对比背书</option><option value="cta">统一归入结尾</option></select></label>
-              <button class="btn small" id="btnRemixImportJob" style="margin-top:8px">✂️ 一键分镜切片入池</button>
-              <label style="display:block;margin-top:12px"><span>素材库来源</span><select id="remixVaultFilter" class="select" style="width:100%"><option value="all">全部素材库</option><option value="local_uploads">本地上传库</option><option value="qianchuan">千川素材库</option><option value="canvas">创作画布产物</option></select></label>
-              <label style="display:block;margin-top:8px"><span>从素材库导入视频镜头</span><select id="remixCloudAssets" class="select" multiple size="4" style="width:100%"></select></label>
-              <div class="row-gap" style="margin-top:6px"><select id="remixImportSlot" class="select"><option value="">自动 AI 分类</option><option value="hook">钩子</option><option value="pain">痛点</option><option value="demo" selected>核心卖点</option><option value="scene">使用场景</option><option value="contrast">对比背书</option><option value="cta">结尾</option></select><button class="btn small" id="btnRemixImportCloud">✂️ 切镜入池</button></div>
-              <div id="remixSlots"></div>
-              <div class="muted" id="remixComboCount" style="margin:12px 0">当前可组合上限：0 条</div>
-              <div class="form-grid"><label><span>目标条数</span><select id="remixCount" class="select"><option>3</option><option>5</option><option>10</option><option>20</option></select></label><label><span>去重强度</span><select id="remixDedup" class="select"><option value="light">轻度</option><option value="standard" selected>标准</option><option value="off">关闭</option></select></label></div>
-              <label style="display:block;margin-top:8px"><span>口播/字幕轮换（每行一条，可留空）</span><textarea id="remixVoice" class="textarea" rows="3" placeholder="可选：每行一条"></textarea></label>
-              <label class="chk" style="display:flex;flex-direction:row;gap:6px;margin-top:8px"><input type="checkbox" id="remixSourceAudio" checked>使用原素材自带音频与字幕（推荐，原声直接用）</label>
-              <label class="chk" style="display:flex;flex-direction:row;gap:6px;margin-top:6px"><input type="checkbox" id="remixTts" disabled>自动中文配音（macOS say，与原素材音频互斥）</label>
-              <label class="chk" style="display:flex;flex-direction:row;gap:6px;margin-top:6px"><input type="checkbox" id="remixMuteOutput">静音输出（成片不带任何声音）</label>
-              <button class="btn" id="btnRemixGenerate" style="width:100%;margin-top:10px">🥢 按爆款思路批量拼剪</button>
-              </div>
-            </div>
-            <div class="card editor-pane">
+          <div class="cr-jimeng-layout">
+            <!-- 上方全宽混剪批次与成片画布 -->
+            <div class="card editor-pane remix-stage-card">
               <div class="card-head" style="flex-wrap:wrap;gap:8px">
-                <h2>混剪批次与成品</h2>
+                <div>
+                  <h2 style="margin:0">🥢 混剪批次与成品</h2>
+                  <p class="muted" style="margin:2px 0 0;font-size:11px">失败项目自动删除 · 未保存到素材库的混剪成片与临时切片每 24 小时自动清理</p>
+                </div>
                 <div class="row-gap" style="flex-wrap:wrap;gap:8px;margin-left:auto">
                   <label class="chk" style="display:flex;flex-direction:row;align-items:center;gap:4px;font-size:12px"><input type="checkbox" id="remixSelectAll">全选</label>
                   <button class="btn small primary" id="btnRemixAddLocal">添加到本地素材库</button>
@@ -234,13 +274,63 @@
                   <button class="btn small" id="btnRemixRefresh">刷新进度</button>
                 </div>
               </div>
-              <div class="row-gap" style="flex-wrap:wrap;gap:8px;margin:0 0 10px;padding:8px 10px;border-radius:8px;background:#f8fafc;border:1px solid var(--line)">
+              <div class="row-gap remix-toolbar" style="flex-wrap:wrap;gap:8px">
                 <label style="font-size:12px"><span>按素材筛选删除：</span><select id="remixSourceFilter" class="select" style="min-width:200px"><option value="">选择素材来源…</option></select></label>
                 <button class="btn small danger ghost" id="btnRemixDeleteBySource">删除该素材相关成片</button>
                 <span class="muted" id="remixSourceHint" style="font-size:11px"></span>
               </div>
-              <div id="remixLearningBanner" class="muted" style="font-size:12px;margin:0 0 12px;padding:8px 10px;border-radius:8px;background:#f8fafc;border:1px solid var(--line)">剪辑逻辑自优化：正在加载学习档案…</div>
+              <div id="remixLearningBanner" class="muted" style="font-size:12px;margin:0 0 12px;padding:8px 10px;border-radius:8px;background:var(--panel-2);border:1px solid var(--line)">剪辑逻辑自优化：正在加载学习档案…</div>
               <div id="remixBatches" class="tpl-grid"></div>
+            </div>
+
+            <!-- 底部即梦风悬浮创作栏 -->
+            <div id="remixSingleForm" class="cr-composer">
+              <div class="cr-comp-top">
+                <textarea id="remixOneClickInstruction" class="cr-comp-input" rows="2" placeholder="补充剪辑思路（留空 = AI 自动参考爆款模板统计 + 自优化学习档案生成；填写则覆盖）…"></textarea>
+                <label class="cr-cap on" title="口播高光识别（API 看画面+逐字稿，只截高光片段剪切）" style="flex:0 0 auto"><input type="checkbox" id="remixUseHighlight" checked>✨ 口播高光识别</label>
+              </div>
+              <div class="cr-comp-bar">
+                <div class="cr-caps">
+                  <label class="cr-cap" title="千川素材账户"><span>🎯 账户</span><select id="remixSourceAccount" class="cr-cap-sel"><option value="">正在加载账户…</option></select></label>
+                  <label class="cr-cap" title="目标成片时长（允许 ±10 秒）"><span>⏱️ 时长</span><select id="remixAutoDuration" class="cr-cap-sel"><option value="15">15 秒</option><option value="25" selected>25 秒</option><option value="35">35 秒</option><option value="60">60 秒</option><option value="custom">自定义…</option></select><input id="remixAutoDurationCustom" class="input small" type="number" min="5" max="180" step="1" placeholder="5–180 秒" style="width:92px" hidden></label>
+                  <label class="cr-cap" title="视频条数"><span>🎬 条数</span><input id="remixOneClickCount" class="cr-cap-num" type="number" min="1" max="20" step="1" value="1" placeholder="1–20"></label>
+                  <label class="cr-cap" title="开头类型数量（不同开场形式，≤视频条数）"><span>🧬 开头</span><select id="remixHookTypeCount" class="cr-cap-sel"><option value="1">1 种</option><option value="2">2 种</option><option value="3" selected>3 种</option><option value="4">4 种</option><option value="5">5 种</option><option value="6">6 种</option></select></label>
+                  <label class="cr-cap" title="视频间重合度上限（素材不重复率）"><span>🔀 重合度</span><select id="remixMaxOverlap" class="cr-cap-sel"><option value="0.5">≤50%</option><option value="0.7">≤70%</option><option value="0.8" selected>≤80%</option></select></label>
+                  <details class="more-menu cr-more-up remix-more">
+                    <summary class="cr-cap cr-cap-btn">⚙️ 更多</summary>
+                    <div class="more-menu-panel" style="width:320px;max-height:62vh;overflow:auto;padding:10px">
+                      <div class="legacy-remix">
+                        <label><span>本地素材文件夹路径</span><input id="remixDirectory" class="input" style="width:100%" placeholder="/Users/a11/Desktop/保鲜袋素材"></label>
+                        <label style="display:block;margin-top:8px"><span>云库素材（可多选，与文件夹任选其一）</span><select id="remixAutoCloudAssets" class="select" multiple size="4" style="width:100%"></select></label>
+                        <label style="display:block;margin-top:10px"><span>剪辑思路</span><textarea id="remixInstruction" class="textarea" rows="3" placeholder="前3秒用视觉痛点开场，中段快切展示实测，结尾强促单"></textarea></label>
+                        <label style="display:block;margin-top:10px"><span>旧版目标时长</span><select id="remixLegacyDuration" class="select"><option value="15">15 秒</option><option value="25">25 秒</option><option value="35">35 秒</option></select></label><label style="display:block;margin-top:8px"><span>旧版生成条数</span><select id="remixAutoCount" class="select"><option>5</option><option>10</option><option>20</option></select></label>
+                        <label style="display:block;margin-top:8px"><span>差异化强度</span><select id="remixAutoDedup" class="select"><option value="standard">标准微裁 / 变速 / 调色</option><option value="light">轻度微裁 / 变速</option><option value="off">关闭</option></select></label>
+                        <label class="chk" style="display:flex;flex-direction:row;gap:6px;margin-top:8px"><input type="checkbox" id="remixAutoTts">自动中文配音（macOS say）</label>
+                        <label style="display:block;margin-top:8px"><span>口播文案轮换（可选，每行一条）</span><textarea id="remixAutoVoice" class="textarea" rows="2" placeholder="填写口播后开启自动配音"></textarea></label>
+                        <label style="display:block;margin-top:8px"><span>成品存放去向</span><select id="remixStorageTarget" class="select" style="width:100%"><option value="local">本地成品库</option><option value="account">指定千川账户目录</option></select></label>
+                        <select id="remixStorageAccount" class="select" style="width:100%;margin-top:6px" hidden></select>
+                        <label><span>爆款素材产出思路</span><select id="remixFormula" class="select" style="width:100%"><option value="standard">标准转化：钩子 → 痛点 → 卖点 → 场景 → 背书 → 结尾</option><option value="fast">强钩子快转化：钩子 → 卖点 → 场景 → 结尾</option><option value="proof">实测背书：钩子 → 痛点 → 卖点 → 对比背书 → 结尾</option></select></label>
+                        <label style="display:block;margin-top:10px"><span>从拆片任务导入镜头</span><select id="remixJob" class="select" style="width:100%"></select></label>
+                        <label style="display:block;margin-top:8px"><span>分镜自动归类</span><select id="remixJobSlot" class="select" style="width:100%"><option value="auto">按拆片标签 / 标题自动归类</option><option value="hook">统一归入钩子</option><option value="pain">统一归入痛点</option><option value="demo">统一归入卖点</option><option value="scene">统一归入使用场景</option><option value="contrast">统一归入对比背书</option><option value="cta">统一归入结尾</option></select></label>
+                        <button class="btn small" id="btnRemixImportJob" style="margin-top:8px">✂️ 一键分镜切片入池</button>
+                        <label style="display:block;margin-top:12px"><span>素材库来源</span><select id="remixVaultFilter" class="select" style="width:100%"><option value="all">全部素材库</option><option value="local_uploads">本地上传库</option><option value="qianchuan">千川素材库</option><option value="canvas">创作画布产物</option></select></label>
+                        <label style="display:block;margin-top:8px"><span>从素材库导入视频镜头</span><select id="remixCloudAssets" class="select" multiple size="4" style="width:100%"></select></label>
+                        <div class="row-gap" style="margin-top:6px"><select id="remixImportSlot" class="select"><option value="">自动 AI 分类</option><option value="hook">钩子</option><option value="pain">痛点</option><option value="demo" selected>核心卖点</option><option value="scene">使用场景</option><option value="contrast">对比背书</option><option value="cta">结尾</option></select><button class="btn small" id="btnRemixImportCloud">✂️ 切镜入池</button></div>
+                        <div id="remixSlots"></div>
+                        <div class="muted" id="remixComboCount" style="margin:12px 0">当前可组合上限：0 条</div>
+                        <div class="form-grid"><label><span>目标条数</span><select id="remixCount" class="select"><option>3</option><option>5</option><option>10</option><option>20</option></select></label><label><span>去重强度</span><select id="remixDedup" class="select"><option value="light">轻度</option><option value="standard" selected>标准</option><option value="off">关闭</option></select></label></div>
+                        <label style="display:block;margin-top:8px"><span>口播/字幕轮换（每行一条，可留空）</span><textarea id="remixVoice" class="textarea" rows="3" placeholder="可选：每行一条"></textarea></label>
+                        <label class="chk" style="display:flex;flex-direction:row;gap:6px;margin-top:8px"><input type="checkbox" id="remixSourceAudio" checked>使用原素材自带音频与字幕（推荐，原声直接用）</label>
+                        <label class="chk" style="display:flex;flex-direction:row;gap:6px;margin-top:6px"><input type="checkbox" id="remixTts" disabled>自动中文配音（macOS say，与原素材音频互斥）</label>
+                        <label class="chk" style="display:flex;flex-direction:row;gap:6px;margin-top:6px"><input type="checkbox" id="remixMuteOutput">静音输出（成片不带任何声音）</label>
+                        <button class="btn" id="btnRemixGenerate" style="width:100%;margin-top:10px">🥢 按爆款思路批量拼剪</button>
+                      </div>
+                    </div>
+                  </details>
+                </div>
+                <button class="btn primary cr-send-btn" id="btnRemixAuto">🥢 一键智能混剪</button>
+              </div>
+              <div class="muted remix-hint" id="remixHookTypeHint">开头类型 ≤ 视频条数，每条各用一种开头</div>
             </div>
           </div>
         </section>
@@ -308,90 +398,22 @@
 
         <!-- 3. AI 爆款升级 -->
         <section class="view" id="view-creative">
-          <div class="split-layout">
-            <div class="card side-list">
-              <div class="card-head" style="margin-bottom:10px">
-                <h2>AI 爆款升级</h2>
-                <div class="row-gap" style="margin:0">
+          <div class="cr-jimeng-layout">
+            <div class="card editor-pane cr-stage-card">
+              <div class="card-head" style="margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--line)">
+                <div class="row-gap" style="gap:8px;align-items:center">
+                  <h2 style="margin:0">🚀 单视频爆款升级</h2>
                   <span class="badge blue">🎯 单视频精创</span>
-                  <button type="button" class="btn small" id="btnGoBatchUpgrade">⚡ 多视频批量 →</button>
                 </div>
-              </div>
-              <!-- 单视频精创表单（方案 A：分组对齐版） -->
-              <div id="crSingleForm" class="form-grid" style="grid-template-columns:minmax(0,1fr); gap:10px; margin-bottom:12px; padding-bottom:12px; border-bottom:1px solid var(--line)">
-                <div style="background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px">
-                  <span style="font-size:12px;font-weight:600;color:var(--text)">1. 拆片源视频</span>
-                  <select id="crSourceJob" class="select" style="width:100%"></select>
-                </div>
-                <div style="background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px">
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-                    <span style="font-size:12px;font-weight:600;color:var(--text)">2. 绑定产品（可选）</span>
-                    <button type="button" class="btn small" id="btnSyncMinggeCr">🔄 抓鸣哥产品</button>
-                  </div>
-                  <input id="crProductSearch" class="input" placeholder="🔍 搜索产品名称 / 品类 / 卖点">
-                  <select id="crProduct" class="select" style="width:100%"></select>
-                </div>
-                <div style="background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px">
-                  <span style="font-size:12px;font-weight:600;color:var(--text)">3. 爆款选题 *</span>
-                  <input id="crTheme" class="input" placeholder="手填选题，或点下方「✨ AI 推荐选题」">
-                  <div class="row-gap" style="gap:6px;align-items:center">
-                    <select id="crThemeCount" class="select small" style="width:76px"><option value="5">5 条</option><option value="10">10 条</option></select>
-                    <button type="button" class="btn small grow" id="btnAiSuggestThemes">✨ AI 推荐选题</button>
-                  </div>
-                  <div id="crThemeChips" class="row-gap" style="flex-wrap:wrap;gap:6px" hidden></div>
-                  <button type="button" class="btn small" id="btnThemeToBatch" style="margin-top:2px" hidden>➕ 一键追加到批量升级队列</button>
-                </div>
-                <label><span>目标时长</span>
-                  <select id="crDuration" class="select" style="width:100%">
-                    <option value="">沿用原片时长</option>
-                    <option value="15秒">15 秒（短平快爆点）</option>
-                    <option value="30秒">30 秒（标准短视频）</option>
-                    <option value="45秒">45 秒（紧凑剧情）</option>
-                    <option value="60秒">60 秒（完整反转故事）</option>
-                    <option value="90秒">90 秒（深度叙事）</option>
-                    <option value="custom">自定义时长…</option>
-                  </select>
-                </label>
-                <input id="crDurationCustom" class="input" placeholder="填写目标时长，如：25秒 / 2分钟" hidden>
-                <label><span>升级方向（预设选项）</span>
-                  <select id="crDirectionPreset" class="select" style="width:100%">
-                    <option value="">不限 / 自由发挥</option>
-                    <option value="强化前3秒钩子 + 结尾强反转">强化前3秒钩子 + 结尾强反转</option>
-                    <option value="冲突升级 + 情绪爽点拉满">冲突升级 + 情绪爽点拉满</option>
-                    <option value="荒诞反差 / 喜剧梗放大">荒诞反差 / 喜剧梗放大</option>
-                    <option value="适配 AI 视频二创（画面更具想象力与电影感）">适配 AI 视频二创（画面更具想象力与电影感）</option>
-                    <option value="职场/生活共鸣 + 评论区互动引战">职场/生活共鸣 + 评论区互动引战</option>
-                    <option value="强带货转化（自然植入痛点与卖点）">强带货转化（自然植入痛点与卖点）</option>
-                  </select>
-                </label>
-                <label><span>人工补充需求（可选）</span><textarea id="crDirection" class="textarea" rows="2" placeholder="可手动填写具体要求：如主角人设、剧情走向、台词风格、禁忌点等"></textarea></label>
-
-                <details class="more-opt">
-                  <summary>更多选项（引擎 / 镜数 / 产品）</summary>
-                  <div class="form-grid" style="grid-template-columns:minmax(0,1fr); gap:7px; margin-top:8px">
-                    <label><span>目标 AI 引擎</span>
-                      <select id="crEngine" class="select" style="width:100%">
-                        <option value="seedance-2.0">Seedance 2.0（即梦）</option>
-                        <option value="minimax-h3">MiniMax H3（海螺）</option>
-                        <option value="kling-3.0">Kling 3.0（可灵）</option>
-                        <option value="veo-3.1">Veo 3.1</option>
-                        <option value="universal">通用图生视频</option>
-                      </select>
-                    </label>
-                    <label><span>目标镜数（留空沿用原片）</span><input id="crTargetShots" class="input" type="number" min="4" max="30" placeholder="如 12"></label>
+                <details class="more-menu" id="crHistoryMenu">
+                  <summary>📚 历史方案</summary>
+                  <div class="more-menu-panel" style="width:320px;max-height:360px;overflow:auto;padding:8px">
+                    <div id="creativeList" class="item-list"></div>
                   </div>
                 </details>
-
-                <button class="btn primary" id="btnGenCreativeAi" style="width:100%; margin-top:4px">✨ AI 生成爆款升级方案</button>
               </div>
-
-              <label style="display:block;margin:8px 0"><span>升级方案产品筛选</span><select id="creativeProductFilter" class="select" style="width:100%"><option value="">全部产品</option></select></label>
-              <div id="creativeList" class="item-list"></div>
-            </div>
-
-            <div class="card editor-pane">
               <div id="creativeEmpty" class="empty-box">
-                在左侧选源视频、填爆款选题，点击 <b>✨ AI 生成爆款升级方案</b> 即可产出全套二创方案。多视频请进入「7. 多视频批量升级」。
+                在下方输入爆款选题、点胶囊选好源视频与平台，点击 <b>🚀 AI 生成升级</b> 即可产出全套二创方案。
               </div>
               <div id="creativeDetail" hidden>
                 <div class="bd-meta" style="margin-bottom:10px">
@@ -415,6 +437,75 @@
                 <div class="cr-subview" id="crsub-characters"></div>
                 <div class="cr-subview" id="crsub-scenes"></div>
                 <div class="cr-subview" id="crsub-shots"></div>
+              </div>
+            </div>
+
+            <!-- 即梦风底部悬浮创作栏 -->
+            <div id="crSingleForm" class="cr-composer">
+              <div class="cr-comp-top">
+                <input id="crTheme" class="cr-comp-input" placeholder="输入爆款选题（或点右侧「✨ AI 推荐选题」一键生成）…">
+                <div class="row-gap" style="gap:6px;flex:0 0 auto">
+                  <select id="crThemeCount" class="select small" style="width:112px;min-width:112px;flex:0 0 112px;padding-right:30px;text-overflow:clip" title="AI 推荐选题条数"><option value="5">推荐 5 条</option><option value="10">推荐 10 条</option></select>
+                  <button type="button" class="btn small" id="btnAiSuggestThemes" style="white-space:nowrap">✨ AI 推荐选题</button>
+                </div>
+              </div>
+              <div id="crThemeChips" class="row-gap" style="flex-wrap:wrap;gap:6px" hidden></div>
+              <div class="cr-comp-bar">
+                <div class="cr-caps">
+                  <label class="cr-cap" title="1. 拆片源视频"><span>🎬</span><select id="crSourceJob" class="cr-cap-sel"></select></label>
+                  <label class="cr-cap" title="2. 绑定产品（可选）"><span>🛍️</span><select id="crProduct" class="cr-cap-sel"></select></label>
+                  <button type="button" class="cr-cap cr-cap-btn" id="btnSyncMinggeCr" title="抓鸣哥产品">🔄 抓产品</button>
+                  <label class="cr-cap" title="目标投放平台（前置防违规）"><span>📱</span>
+                    <select id="crPlatform" class="cr-cap-sel">
+                      <option value="douyin" selected>抖音 / 千川</option>
+                      <option value="channels">微信视频号</option>
+                      <option value="xiaohongshu">小红书</option>
+                      <option value="kuaishou">快手</option>
+                      <option value="taobao">淘宝</option>
+                    </select>
+                  </label>
+                  <label class="cr-cap" title="目标时长"><span>⏱️</span>
+                    <select id="crDuration" class="cr-cap-sel">
+                      <option value="">沿用原片</option>
+                      <option value="15秒">15 秒</option>
+                      <option value="30秒">30 秒</option>
+                      <option value="45秒">45 秒</option>
+                      <option value="60秒">60 秒</option>
+                      <option value="90秒">90 秒</option>
+                      <option value="custom">自定义…</option>
+                    </select>
+                  </label>
+                  <input id="crDurationCustom" class="input small" style="width:110px" placeholder="如 25秒" hidden>
+                  <label class="cr-cap" title="升级方向"><span>🎯</span>
+                    <select id="crDirectionPreset" class="cr-cap-sel">
+                      <option value="">自由发挥</option>
+                      <option value="强化前3秒钩子 + 结尾强反转">前3秒钩子+反转</option>
+                      <option value="冲突升级 + 情绪爽点拉满">冲突升级+爽点</option>
+                      <option value="荒诞反差 / 喜剧梗放大">荒诞反差/喜剧</option>
+                      <option value="适配 AI 视频二创（画面更具想象力与电影感）">AI电影感二创</option>
+                      <option value="职场/生活共鸣 + 评论区互动引战">共鸣+评论引战</option>
+                      <option value="强带货转化（自然植入痛点与卖点）">强带货转化</option>
+                    </select>
+                  </label>
+                  <details class="more-menu cr-more-up">
+                    <summary class="cr-cap cr-cap-btn">⚙️ 更多</summary>
+                    <div class="more-menu-panel" style="width:280px;padding:10px;display:flex;flex-direction:column;gap:8px">
+                      <input id="crProductSearch" class="input small" placeholder="🔍 搜索产品名称 / 品类 / 卖点">
+                      <textarea id="crDirection" class="textarea" rows="2" placeholder="人工补充需求：人设/剧情/禁忌点等"></textarea>
+                      <label style="font-size:11.5px">目标 AI 引擎
+                        <select id="crEngine" class="select small" style="margin-top:4px">
+                          <option value="seedance-2.0">Seedance 2.0（即梦）</option>
+                          <option value="minimax-h3">MiniMax H3（海螺）</option>
+                          <option value="kling-3.0">Kling 3.0（可灵）</option>
+                          <option value="veo-3.1">Veo 3.1</option>
+                          <option value="universal">通用图生视频</option>
+                        </select>
+                      </label>
+                      <label style="font-size:11.5px">目标镜数（留空沿用原片）<input id="crTargetShots" class="input small" type="number" min="4" max="30" placeholder="如 12" style="margin-top:4px"></label>
+                    </div>
+                  </details>
+                </div>
+                <button class="btn primary cr-send-btn" id="btnGenCreativeAi">🚀 AI 生成升级</button>
               </div>
             </div>
           </div>
@@ -457,7 +548,7 @@
         </section>
 
         <!-- 5. 批量工作流（队列 + 灰度试产 + 断点重试骨架） -->
-        <section class="view" id="view-batch">
+        <section class="view" id="view-batch" hidden style="display:none">
           <div class="split-layout">
             <div class="card side-list">
               <div class="card-head"><h2>⚡ 新建批量工作流</h2></div>
@@ -532,10 +623,10 @@
                 </div>
 
                 <div class="row-gap" style="gap:6px">
-                  <button class="btn small" id="btnToggleCloudFilters" hidden style="display:none">🎚️ 筛选与周期</button>
+                  <button class="btn small" id="btnToggleCloudFilters" type="button">🎚️ 筛选与周期</button>
                   <button class="btn small" id="btnQianchuanLogin" type="button">🔑 千川登录 / 切号</button>
                   <button class="btn primary small" id="btnCloudPrimaryAction">🔄 同步千川</button>
-                  <input type="file" id="cloudFileInput" accept="video/*,image/*,audio/*" hidden>
+                  <input type="file" id="cloudFileInput" accept="video/*,image/*,audio/*" multiple hidden>
                   <details class="more-menu" id="cloudMoreMenu">
                     <summary>⚙️ 库管理与配置</summary>
                     <div class="more-menu-panel">
@@ -544,7 +635,7 @@
                       <button class="btn small" id="btnCloudAutoTagAll">✨ AI 批量识别标题打标</button>
                       <button class="btn small" id="btnCloudReclassifyFirstShot">🎬 按首镜类型重算</button>
                       <button class="btn small" id="btnAddQcAccount">＋ 添加千川账户 ID</button>
-                      <button class="btn small" id="btnGoCloudCfg">⚙️ 配置 S3 / OSS 云端</button>
+                      <button class="btn small" id="btnGoCloudCfg" data-pro-only="1">⚙️ 配置 S3 / OSS 云端</button>
                     </div>
                   </details>
                 </div>
@@ -605,6 +696,7 @@
                       <option value="全部">全部</option>
                       <option value="待审核">待审核</option>
                       <option value="已过审">已过审</option>
+                      <option value="有风险">有风险</option>
                       <option value="需返工">需返工</option>
                     </select>
                   </label>
@@ -689,60 +781,312 @@
         </section>
 
         <section class="view" id="view-radar">
-          <div class="card"><div class="card-head"><div><h2>🔥 热点素材榜</h2><div class="muted">新手可直接点「立即抓取」；登录和手动采集在高级操作里</div></div><button class="btn primary small" id="btnRadarRefresh">🚀 立即抓取</button></div><details class="more-opt"><summary>⚙️ 浏览器登录与手动采集（高级）</summary><div class="form-grid" style="margin:8px 0"><label><span>榜单平台</span><select id="radarBrowserProvider" class="select"><option value="giant">巨量创意（视频灵感榜）</option><option value="kaogujia">考古加创意版（带货爆款榜）</option><option value="tiktok">TikTok Creative Center</option><option value="xiaohongshu">小红书聚光 / 蒲公英</option><option value="kuaishou">快手磁力金牛</option><option value="channels">微信视频号（电商罗盘）</option></select></label><div class="row-gap" style="align-items:end"><button class="btn small" id="btnRadarBrowserEnsure">启动抓取浏览器</button><button class="btn small" id="btnRadarBrowserStatus">检测登录状态</button><button class="btn small" id="btnRadarBrowserOpen">打开榜单 / 去登录</button><button class="btn primary small" id="btnRadarBrowserCapture">采集当前榜单</button></div><div id="radarBrowserStatus" class="muted" aria-live="polite" style="margin-top:6px"></div></div>
-            <div class="card" style="margin-top:10px;padding:10px;background:var(--panel-2,rgba(0,0,0,.02))">
-              <div class="card-head"><div><h2 style="font-size:15px">🔐 登录中心 · 扫码一次长期保留</h2><div class="muted">登录态保存在本机独立浏览器配置目录（Cookie 已落盘），重启服务/浏览器都无需重复登录</div></div><button class="btn small primary" id="btnRadarLoginAll">一键打开全部平台登录</button></div>
-              <div id="radarLoginState" class="row-gap" style="flex-wrap:wrap;gap:8px;margin-top:8px"></div>
-              <div class="muted" id="radarLoginMeta" style="margin-top:6px;font-size:12px"></div>
-            </div></details>
-            <div class="form-grid"><label><span>来源平台</span><input id="radarPlatform" type="hidden" value="all"><div id="radarPlatforms" class="platform-pills"></div></label><label><span>一级类目</span><select id="radarCategory" class="select"><option value="">全部类目</option><option>家居日用</option><option>滋补保健</option><option>美妆个护</option><option>食品饮料</option><option>3C数码</option><option>服饰鞋包</option><option>母婴宠物</option><option>运动户外</option><option>汽车用品</option><option>图书文教</option><option>珠宝配饰</option><option>鲜花园艺</option></select></label><label><span>二级类目</span><select id="radarSubcategory" class="select"><option value="">全部细类</option></select></label><label><span>周期</span><select id="radarPeriod" class="select"><option value="7d">近 7 天</option><option value="30d">近 30 天</option></select></label><label><span>数量</span><select id="radarLimit" class="select"><option>10</option><option selected>20</option><option>50</option><option>100</option><option>200</option><option>500</option><option value="custom">自定义</option></select><input class="input" id="radarLimitCustom" type="number" min="1" max="500" placeholder="自定义条数" hidden></label><label><span>三级品类词（人工填，系统按词找）</span><div class="row-gap" style="gap:5px"><input class="input" id="radarKeyword" placeholder="如：保鲜袋, 筋膜枪, 车载吸尘器（多个用逗号分隔）" style="flex:1"><button class="btn small primary" id="btnRadarKeywordFind" title="按三级品类词在榜单与采集结果中查找">🔍 按词查找</button></div></label></div><label class="chk" style="margin-top:8px"><input id="radarOnlyNew" type="checkbox" checked>仅看库内未有的新素材</label>
-            <div id="radarSourceStatus" class="muted"></div><div id="radarStatus" class="truth-banner blue" style="margin-top:12px"></div><div id="radarRows" class="tpl-grid"></div>
-            <details class="more-opt"><summary>外部数据源设置</summary><p class="muted">填写已开通的 JSON / CSV 榜单地址。支持 {category}、{subcategory}、{period}、{limit}、{keyword} 参数。需要登录的数据源可导出后导入。</p><div class="form-grid"><label>来源名称<input id="radarSourceName" class="input" placeholder="数据源名称"></label><label>平台<select id="radarSourcePlatform" class="select"></select></label><label class="full">数据源地址<input id="radarSourceUrl" class="input" type="url" placeholder="https://…"></label></div><button class="btn small" id="btnSaveRadarSource">保存数据源</button><div id="radarSources"></div></details><details class="more-opt"><summary>导入榜单 CSV / JSON</summary><textarea id="radarImportData" class="textarea" rows="5" placeholder="title,themeCategory,qcCost,qcRoi,qcPlay3s,qcPlay5s,period"></textarea><button class="btn small" id="btnRadarImport">导入真实榜单数据</button></details>
+            <div class="card">
+              <div class="radar-top-row1">
+                <select id="radarBrowserProvider" class="select">
+                  <option value="douyin">1. 抖音（品类词视频抓取）</option>
+                  <option value="qianchuan">2. 千川创意素材</option>
+                  <option value="kaogujia">3. 考古加创意</option>
+                  <option value="chanmama">4. 蝉妈妈创意</option>
+                  <option value="custom">5. 自定义单网址</option>
+                </select>
+                <div class="row-gap" style="gap:5px;flex:1;min-width:200px">
+                  <input class="input" id="radarKeyword" placeholder="🔍 三级品类词：保鲜袋, 筋膜枪（逗号分隔）" style="flex:1">
+                  <button class="btn small" id="btnRadarKeywordFind" title="按三级品类词在榜单中查找">查词</button>
+                </div>
+                <button class="btn small" id="btnRadarOpenQuick" type="button">🔑 登录</button>
+                <button class="btn primary small" id="btnRadarRefresh">🚀 抓取当前板块</button>
+              </div>
+              <div id="radarCustomUrlWrap" style="margin-top:8px" hidden>
+                <input class="input" id="radarCustomUrl" placeholder="https://... 粘贴要登录或抓取的完整页面地址">
+              </div>
+
+              <!-- 隐藏原重复纯文字复选框，保留 DOM 兼容 -->
+              <div hidden>
+                <input id="radarOnlyNew" type="checkbox" checked>
+                <input id="radarViralOnly" type="checkbox" checked>
+                <input id="radarHasVideo" type="checkbox">
+                <input id="radarPlatform" type="hidden" value="douyin">
+                <div id="radarPlatforms" class="platform-pills"></div>
+              </div>
+
+              <div class="radar-top-row2" id="radarQuickChips">
+                <div class="row-gap" style="flex-wrap:wrap;gap:6px">
+                  <button type="button" class="btn small" data-radar-chip="all">全部素材</button>
+                  <button type="button" class="btn small primary" data-radar-chip="viral">🔥 仅看爆款</button>
+                  <button type="button" class="btn small" data-radar-chip="new">🆕 库外新素材</button>
+                  <button type="button" class="btn small" data-radar-chip="video">🎬 仅看带视频</button>
+                  <details class="more-menu">
+                    <summary class="btn small">⚙️ 类目 / 周期 / 数量</summary>
+                    <div class="more-menu-panel" style="width:280px;padding:10px;display:grid;gap:8px">
+                      <label style="font-size:11.5px">一级类目<select id="radarCategory" class="select small" style="margin-top:4px"><option value="">全部类目</option><option>家居日用</option><option>滋补保健</option><option>美妆个护</option><option>食品饮料</option><option>3C数码</option><option>服饰鞋包</option><option>母婴宠物</option><option>运动户外</option><option>汽车用品</option><option>图书文教</option><option>珠宝配饰</option><option>鲜花园艺</option></select></label>
+                      <label style="font-size:11.5px">二级类目<select id="radarSubcategory" class="select small" style="margin-top:4px"><option value="">全部细类</option></select></label>
+                      <label style="font-size:11.5px">周期<select id="radarPeriod" class="select small" style="margin-top:4px"><option value="7d">近 7 天</option><option value="30d">近 30 天</option></select></label>
+                      <label style="font-size:11.5px">数量<select id="radarLimit" class="select small" style="margin-top:4px"><option>10</option><option selected>20</option><option>50</option><option>100</option><option>200</option><option>500</option><option value="custom">自定义</option></select></label>
+                      <input class="input small" id="radarLimitCustom" type="number" min="1" max="500" placeholder="自定义条数" hidden>
+                    </div>
+                  </details>
+                  <details class="more-menu">
+                    <summary class="btn small">🔐 登录态</summary>
+                    <div class="more-menu-panel" style="width:300px;padding:10px">
+                      <div class="row-gap" style="margin-bottom:6px"><button class="btn small" id="btnRadarBrowserStatus">↻ 检测当前状态</button><div id="radarBrowserStatus" class="muted" aria-live="polite"></div></div>
+                      <div id="radarLoginState" class="row-gap" style="flex-wrap:wrap;gap:6px"></div>
+                      <div class="muted" id="radarLoginMeta" style="margin-top:6px;font-size:11.5px"></div>
+                    </div>
+                  </details>
+                </div>
+                <span class="row-gap" style="gap:8px">
+                  <label class="chk" style="display:flex;align-items:center;gap:4px;font-size:12px"><input type="checkbox" id="radarSelectAll">全选</label>
+                  <button type="button" class="btn small" id="btnRadarBatchSave">📥 批量保存本地</button>
+                </span>
+              </div>
+
+              <div id="radarStatus" class="truth-banner blue" style="margin-top:10px"></div>
+              <div id="radarRows" class="radar-grid-b"></div>
+            </div>
+        </section>
+        <section class="view" id="view-ecom">
+          <div class="cr-jimeng-layout">
+            <!-- 上方全宽主图与详情方案画布 -->
+            <div class="card editor-pane ecom-stage-card">
+              <div class="card-head" style="flex-wrap:wrap;gap:8px">
+                <div>
+                  <div class="row-gap" style="gap:8px;align-items:center">
+                    <h2 style="margin:0">🖼️ <span id="ecomTitle">电商主图与详情页</span></h2>
+                    <details class="more-menu" id="ecomHistoryMenu"><summary>📚 历史方案 ▾</summary><div class="more-menu-panel" style="width:280px;max-height:300px;overflow:auto;padding:8px"><div id="ecomProjectList" class="item-list"></div></div></details>
+                  </div>
+                  <div class="muted" id="ecomMeta" style="font-size:11px;margin-top:2px">先上传商品白底图（必传）→ 选平台、填产品信息、定张数与尺寸 → 生成方案</div>
+                </div>
+                <div class="row-gap" style="gap:8px;flex-wrap:wrap;margin-left:auto">
+                  <button type="button" class="btn small" id="btnEcomConfirmSave">✅ 保存人工修改</button>
+                  <button type="button" class="btn small primary" id="btnEcomGenAll">🚀 一键批量生图</button>
+                  <button type="button" class="btn small" id="btnEcomStitchDetail">📱 拼接详情长图</button>
+                </div>
+              </div>
+              <div id="ecomEmpty" class="empty-box">上传商品白底图（必传），细节图可选；再选择平台、填写产品详细信息、生成类型、主图与详情图张数和尺寸，点击底部「✨ AI 优化卖点并生成方案」。人工确认后可批量生图。</div>
+              <div id="ecomWorkspace" hidden>
+                <div id="ecomOptimizedBox" style="padding:10px;border-radius:8px;background:var(--panel-2);border:1px solid var(--line);margin-bottom:12px"></div>
+                <h3 id="ecomMainHeading" style="margin:10px 0 8px">1. 平台风格主图（可单张编辑提示词并生图）</h3>
+                <div id="ecomMainGrid" class="tpl-grid"></div>
+                <h3 id="ecomDetailHeading" style="margin:16px 0 8px">2. 详情页策划与生图（手机竖屏长页顺序）</h3>
+                <div id="ecomDetailGrid" class="tpl-grid"></div>
+              </div>
+            </div>
+
+            <!-- 底部即梦风悬浮创作栏 -->
+            <div id="ecomSingleForm" class="cr-composer">
+              <div class="cr-comp-top">
+                <textarea id="ecomProductName" class="cr-comp-input" rows="1" placeholder="产品名称 *（如：太力铝箔抗菌锁鲜袋）…"></textarea>
+                <label class="cr-cap on" title="商品白底图（必传，将作为所有主图与详情图的商品主体参考）"><span>📷 白底图（必传）</span><input type="file" id="ecomWhiteInput" accept="image/png,image/jpeg,image/webp" hidden></label>
+                <label class="cr-cap" title="商品细节图（可选，可多选，作为材质/工艺参考）"><span>🖼️ 细节图（可选）</span><input type="file" id="ecomDetailInput" accept="image/png,image/jpeg,image/webp" multiple hidden></label>
+              </div>
+              <div class="row-gap ecom-uploads" style="gap:8px;flex-wrap:wrap">
+                <span class="muted" id="ecomWhiteHint" style="font-size:11px">尚未上传白底图（必传）</span>
+                <span class="muted" id="ecomDetailHint" style="font-size:11px">细节图可省略（上传后作为生图参考）</span>
+              </div>
+              <div class="cr-comp-bar">
+                <div class="cr-caps">
+                  <label class="cr-cap" title="目标平台风格"><span>📱 平台</span><select id="ecomPlatform" class="cr-cap-sel">
+                    <option value="douyin" selected>抖音 / 千川</option>
+                    <option value="channels">微信视频号</option>
+                    <option value="xiaohongshu">小红书</option>
+                    <option value="taobao">淘宝 / 天猫</option>
+                    <option value="kuaishou">快手</option>
+                  </select></label>
+                  <label class="cr-cap" title="生成类型：主图 / 详情图 / 主图+详情图"><span>🎯 生成</span><select id="ecomGenType" class="cr-cap-sel">
+                    <option value="both" selected>主图+详情图</option>
+                    <option value="main">仅主图</option>
+                    <option value="detail">仅详情图</option>
+                  </select></label>
+                  <label class="cr-cap" title="主图张数（1–10）"><span>🔢 主图</span><input id="ecomMainCount" class="cr-cap-num" type="number" min="1" max="10" value="5"></label>
+                  <label class="cr-cap" title="详情图张数（1–12，用于制定详情页）"><span>📑 详情图</span><input id="ecomDetailCount" class="cr-cap-num" type="number" min="1" max="12" value="6"></label>
+                  <label class="cr-cap" title="出图尺寸"><span>📐 尺寸</span><select id="ecomSize" class="cr-cap-sel">
+                    <option value="auto" selected>平台默认</option>
+                    <option value="3:4">3:4 竖图</option>
+                    <option value="1:1">1:1 方图</option>
+                    <option value="9:16">9:16 竖屏</option>
+                    <option value="4:3">4:3 横图</option>
+                    <option value="16:9">16:9 宽屏</option>
+                  </select></label>
+                  <details class="more-menu cr-more-up ecom-more">
+                    <summary class="cr-cap cr-cap-btn">📝 产品详细信息</summary>
+                    <div class="more-menu-panel" style="width:300px;padding:10px;display:flex;flex-direction:column;gap:8px">
+                      <label><span>核心卖点</span><textarea id="ecomSellingPoints" class="textarea" rows="2" placeholder="如：双层密封不串味、加厚耐冻可循环、食品接触级材质"></textarea></label>
+                      <label><span>规格材质</span><input id="ecomSpecs" class="input" placeholder="如：大中小号共60只"></label>
+                      <label><span>价格 / 活动</span><input id="ecomPricePromo" class="input" placeholder="如：到手29.9元/拍1发3"></label>
+                      <label><span>目标人群</span><input id="ecomAudience" class="input" placeholder="如：宝妈、家庭主妇、囤货党"></label>
+                      <label><span>视觉补充要求（可选）</span><input id="ecomExtraNote" class="input" placeholder="如：暖光厨房实拍、高级莫兰迪配色"></label>
+                      <button type="button" class="btn small" id="btnEcomApiCfg" data-pro-only="1">🔑 配置生图 API</button>
+                    </div>
+                  </details>
+                </div>
+                <button class="btn primary cr-send-btn" id="btnEcomPlan" type="button">✨ AI 优化卖点并生成方案</button>
+              </div>
+            </div>
           </div>
         </section>
+
+        <section class="view" id="view-dedup">
+          <div class="cr-jimeng-layout">
+            <!-- 上方全宽处理结果与指纹对比 -->
+            <div class="card editor-pane dedup-stage-card">
+              <div class="card-head" style="flex-wrap:wrap;gap:8px">
+                <div>
+                  <h2 style="margin:0">🪄 处理结果与指纹对比</h2>
+                  <p class="muted" style="margin:2px 0 0;font-size:11px">本地 FFmpeg 实质重构视觉、音频与容器指纹 · 支持一键去水印与批量生成多份独立指纹版本</p>
+                </div>
+                <div class="row-gap" style="flex-wrap:wrap;gap:8px;margin-left:auto">
+                  <span id="dedupStatus" class="muted" style="font-size:12px">上传视频后点击底部按钮开始处理</span>
+                  <button type="button" class="btn small primary" id="btnDedupZip" hidden>📦 打包下载 ZIP</button>
+                </div>
+              </div>
+              <div id="dedupResults" class="tpl-grid"></div>
+            </div>
+
+            <!-- 底部即梦风悬浮创作栏 -->
+            <div id="dedupSingleForm" class="cr-composer">
+              <div class="cr-comp-top">
+                <label class="dedup-drop" title="批量上传本地视频（多选，单条 ≤500MB）">
+                  <span>📂 拖入或点击选择本地视频（多选，≤500MB/条）· 或从右侧「📚 素材库」选</span>
+                  <input id="dedupFileInput" class="input" type="file" accept="video/*,.mp4,.mov,.m4v,.mkv,.webm" multiple hidden>
+                </label>
+                <span class="cr-cap on" title="选择视频后自动显示首帧，在画面上拖拽画红框">🎯 首帧框选水印</span>
+              </div>
+              <div id="dedupUploadHint" class="muted dedup-hint">支持一次选多条 MP4 / MOV（每条最大 500MB），框选支持多区域</div>
+              <div id="dedupFrameWrap" style="display:none;margin-bottom:10px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel-2)">
+                <div class="row-gap" style="justify-content:space-between;margin-bottom:6px">
+                  <span style="font-size:12px;font-weight:600">🎯 鼠标在画面上拖拽框选水印区域</span>
+                  <button type="button" class="btn small ghost" id="btnDedupClearBoxes">清空框选</button>
+                </div>
+                <div style="position:relative;display:inline-block;max-width:100%;user-select:none">
+                  <img id="dedupFrameImg" alt="首帧预览" style="display:block;max-width:100%;max-height:240px;border-radius:6px;pointer-events:none">
+                  <canvas id="dedupFrameCanvas" style="position:absolute;inset:0;width:100%;height:100%;cursor:crosshair"></canvas>
+                </div>
+                <div id="dedupBoxList" class="muted" style="font-size:11px;margin-top:4px">暂未框选区域（可直接拖拽画红框，支持多框）</div>
+              </div>
+              <div class="cr-comp-bar">
+                <div class="cr-caps">
+                  <label class="cr-cap" title="去重强度（视觉 + 音频 + MD5）"><span>🪄 强度</span><select id="dedupLevel" class="cr-cap-sel">
+                    <option value="light" title="1.5–2.5% 微裁 + 轻微色彩/变速 + 新 MD5">轻度</option>
+                    <option value="standard" selected title="2.5–4.5% 微裁 + 色彩/微变速/片头微裁 + 新 MD5">标准</option>
+                    <option value="strong" title="4.5–7.5% 微裁 + 明显参数差异 + 新 MD5">强力</option>
+                    <option value="off" title="仅去水印，不做去重">仅去水印</option>
+                  </select></label>
+                  <label class="cr-cap" title="生成份数（1–10 份）"><span>🔁 份数</span><input id="dedupCopies" class="cr-cap-num" type="number" min="1" max="10" value="3"></label>
+                  <label class="cr-cap" title="水平镜像（无文字适用）"><span>🪞 镜像</span><input type="checkbox" id="dedupMirror"></label>
+                  <label class="cr-cap" title="去水印预设区域"><span>🧹 去水印</span><select id="dedupWmPreset" class="cr-cap-sel">
+                    <option value="none">不去水印</option>
+                    <option value="douyin">抖音</option>
+                    <option value="xiaohongshu">小红书</option>
+                    <option value="kuaishou">快手</option>
+                    <option value="top_right">右上角台标</option>
+                    <option value="bottom_bar">底部字幕条</option>
+                  </select></label>
+                  <label class="cr-cap" title="去水印方式"><span>✂️ 方式</span><select id="dedupWmMode" class="cr-cap-sel">
+                    <option value="delogo" selected>像素修复</option>
+                    <option value="crop">裁边缩放</option>
+                  </select></label>
+                  <details class="more-menu cr-more-up dedup-more">
+                    <summary class="cr-cap cr-cap-btn">📚 素材库 ▾</summary>
+                    <div class="more-menu-panel" style="width:280px;padding:10px">
+                      <b style="font-size:12px">从素材库多选视频（Cmd/Ctrl 多选）</b>
+                      <select id="dedupAssetSelect" class="select" multiple size="5" style="width:100%;margin-top:8px"></select>
+                    </div>
+                  </details>
+                  <details class="more-menu cr-more-up dedup-more">
+                    <summary class="cr-cap cr-cap-btn">⚙️ 更多</summary>
+                    <div class="more-menu-panel" style="width:280px;padding:10px">
+                      <b style="font-size:12px">🎯 自定义水印坐标（百分比 0–100）</b>
+                      <div class="form-grid" style="grid-template-columns:repeat(2,1fr);gap:6px;margin-top:8px">
+                        <label><span>左 X%</span><input id="dedupWmX" class="input" type="number" min="0" max="95" placeholder="68"></label>
+                        <label><span>上 Y%</span><input id="dedupWmY" class="input" type="number" min="0" max="95" placeholder="88"></label>
+                        <label><span>宽 W%</span><input id="dedupWmW" class="input" type="number" min="0" max="100" placeholder="30"></label>
+                        <label><span>高 H%</span><input id="dedupWmH" class="input" type="number" min="0" max="100" placeholder="9"></label>
+                      </div>
+                    </div>
+                  </details>
+                </div>
+                <button class="btn primary cr-send-btn" id="btnRunDedup" type="button">🪄 开始去重 / 去水印</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section class="view" id="view-compliance">
-          <div class="card batch-audit-panel">
-            <div class="card-head"><div><h2>🛡️ 添加素材，一键审核</h2><p class="muted">同时预筛画面/文本规则，并与本批视频、千川全部账户、本地库、历史成片查重。</p></div></div>
-            <div class="form-grid">
-              <label><span>批量添加待检视频</span><input id="complianceTempUpload" class="input" type="file" accept="video/*,.mp4,.mov,.m4v,.mkv,.webm,.avi" multiple></label>
-              <div id="complianceUploadState" class="muted" aria-live="polite"></div>
-              <label class="full"><span>从素材库选择已有视频（可多选）</span><select id="complianceAssets" class="select" multiple size="8"></select></label>
+          <div class="cr-jimeng-layout">
+            <!-- 上方全宽合规与查重结果画布 -->
+            <div class="card editor-pane compliance-stage-card">
+              <div class="card-head" style="flex-wrap:wrap;gap:8px">
+                <div>
+                  <h2 style="margin:0">🛡️ 本地上传 · 平台合规与查重</h2>
+                  <p class="muted" style="margin:2px 0 0;font-size:11px">严格按所选平台规则核实 · 涉及功效/养生或引流给出保转化过审替代表达 · 与全库三维查重</p>
+                </div>
+                <div class="row-gap" style="gap:8px;margin-left:auto;flex-wrap:wrap">
+                  <span class="badge ok">✅ 证据齐全且未命中</span>
+                  <span class="badge warn">⚠️ 有风险</span>
+                </div>
+              </div>
+              <div id="batchAuditKpis" class="handoff-kpis" style="margin-top:4px"></div>
+              <div id="batchAuditProgress" class="muted compliance-progress" aria-live="polite"></div>
+              <div id="batchAuditResults" class="audit-results"></div>
             </div>
-            <div id="batchAuditProgress" class="muted" aria-live="polite" style="margin:10px 0"></div>
-            <button class="btn primary" id="btnBatchAudit">🛡️ 一键审核</button>
+
+            <!-- 底部即梦风悬浮创作栏 -->
+            <div id="complianceSingleForm" class="cr-composer">
+              <div class="cr-comp-top">
+                <label class="dedup-drop compliance-drop" title="批量上传本地待检视频（多选，单条 ≤500MB）">
+                  <span>📂 拖入或点击选择本地待检视频（多选，≤500MB/条）</span>
+                  <input id="complianceTempUpload" type="file" accept="video/*,.mp4,.mov,.m4v,.mkv,.webm,.avi" multiple hidden>
+                </label>
+              </div>
+              <div id="complianceUploadState" class="muted compliance-upload-state" aria-live="polite"></div>
+              <div class="cr-comp-bar">
+                <div class="cr-caps">
+                  <label class="cr-cap" title="目标投放平台（严格按该平台规则核实）"><span>📱 投放平台</span><select id="compliancePlatform" class="cr-cap-sel">
+                    <option value="douyin" selected>抖音 / 巨量千川</option>
+                    <option value="channels">微信视频号</option>
+                    <option value="xiaohongshu">小红书</option>
+                    <option value="kuaishou">快手</option>
+                    <option value="taobao">淘宝（逛逛 / 点淘）</option>
+                  </select></label>
+                  <details class="more-menu cr-more-up compliance-more" data-pro-only="1">
+                    <summary class="cr-cap cr-cap-btn">📚 规则库与白名单 ▾</summary>
+                    <div class="more-menu-panel">
+                      <div class="row-gap" style="flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0">
+                        <label class="chk" style="flex-direction:row;align-items:center;gap:4px"><span>类目筛选</span><select id="complianceRuleFilter" class="select small" style="width:auto"><option value="">全部类目</option></select></label>
+                        <button class="btn small" id="btnComplianceRuleRefresh">↻ 刷新规则</button>
+                      </div>
+                      <div id="complianceRuleList" style="max-height:280px;overflow:auto"></div>
+                      <div style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px">
+                        <b style="font-size:13px">＋ 新增自定义规则</b>
+                        <div class="form-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px">
+                          <label><span>规则名称</span><input id="complianceRuleTitle" class="input" placeholder="如：虚假检测报告"></label>
+                          <label><span>适用类目</span><select id="complianceRuleCategory" class="select"></select></label>
+                          <label><span>风险等级</span><select id="complianceRuleSeverity" class="select"><option value="high">high（拦截）</option><option value="medium" selected>medium（复核）</option><option value="low">low（提示）</option></select></label>
+                          <label><span>法规依据</span><input id="complianceRuleLegal" class="input" placeholder="如：广告法第九条"></label>
+                          <label class="full"><span>命中词条（逗号分隔）</span><input id="complianceRuleTerms" class="input" placeholder="如：国家级,全网最低,永久"></label>
+                          <label><span>语境豁免正则（逗号分隔）</span><input id="complianceRuleExempt" class="input" placeholder="如：不承诺100%,100%纯棉"></label>
+                          <label><span>安全替换表达（逗号分隔）</span><input id="complianceRuleSafe" class="input" placeholder="如：表现优秀,以实测为准"></label>
+                        </div>
+                        <button class="btn small" id="btnComplianceAddRule" style="margin-top:8px">保存自定义规则</button>
+                      </div>
+                      <div style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px">
+                        <b style="font-size:13px">语境豁免白名单</b>
+                        <div class="row-gap" style="gap:6px;align-items:center;margin-top:6px">
+                          <input id="complianceWhitelistPhrase" class="input" style="flex:1" placeholder="输入要豁免的短语，如：100%纯棉">
+                          <button class="btn small" id="btnComplianceWhitelistAdd">加入白名单</button>
+                        </div>
+                        <div id="complianceWhitelistList" class="row-gap" style="flex-wrap:wrap;gap:6px;margin-top:8px"></div>
+                      </div>
+                    </div>
+                  </details>
+                </div>
+                <button class="btn primary cr-send-btn" id="btnBatchAudit">🛡️ 一键审核</button>
+              </div>
+            </div>
           </div>
-          <div id="batchAuditKpis" class="handoff-kpis"></div>
-          <div id="batchAuditResults" class="audit-results"></div>
-          <details class="more-opt"><summary>规则库与白名单（全 12 类目 · 增删改 / 启用禁用 / 误报豁免）</summary>
-            <div class="row-gap" style="flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0">
-              <label class="chk" style="flex-direction:row;align-items:center;gap:4px"><span>类目筛选</span><select id="complianceRuleFilter" class="select small" style="width:auto"><option value="">全部类目</option></select></label>
-              <button class="btn small" id="btnComplianceRuleRefresh">↻ 刷新规则</button>
-            </div>
-            <div id="complianceRuleList" style="max-height:280px;overflow:auto"></div>
-            <div style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px">
-              <b style="font-size:13px">＋ 新增自定义规则</b>
-              <div class="form-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px">
-                <label><span>规则名称</span><input id="complianceRuleTitle" class="input" placeholder="如：虚假检测报告"></label>
-                <label><span>适用类目</span><select id="complianceRuleCategory" class="select"></select></label>
-                <label><span>风险等级</span><select id="complianceRuleSeverity" class="select"><option value="high">high（拦截）</option><option value="medium" selected>medium（复核）</option><option value="low">low（提示）</option></select></label>
-                <label><span>法规依据</span><input id="complianceRuleLegal" class="input" placeholder="如：广告法第九条"></label>
-                <label class="full"><span>命中词条（逗号分隔）</span><input id="complianceRuleTerms" class="input" placeholder="如：国家级,全网最低,永久"></label>
-                <label><span>语境豁免正则（逗号分隔）</span><input id="complianceRuleExempt" class="input" placeholder="如：不承诺100%,100%纯棉"></label>
-                <label><span>安全替换表达（逗号分隔）</span><input id="complianceRuleSafe" class="input" placeholder="如：表现优秀,以实测为准"></label>
-              </div>
-              <button class="btn small" id="btnComplianceAddRule" style="margin-top:8px">保存自定义规则</button>
-            </div>
-            <div style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px">
-              <b style="font-size:13px">语境豁免白名单</b>
-              <div class="row-gap" style="gap:6px;align-items:center;margin-top:6px">
-                <input id="complianceWhitelistPhrase" class="input" style="flex:1" placeholder="输入要豁免的短语，如：100%纯棉">
-                <button class="btn small" id="btnComplianceWhitelistAdd">加入白名单</button>
-              </div>
-              <div id="complianceWhitelistList" class="row-gap" style="flex-wrap:wrap;gap:6px;margin-top:8px"></div>
-            </div>
-          </details>
         </section>
-        <section class="view" id="view-analytics"><div class="card"><div class="card-head"><div><h2>📊 爆款模板统计</h2><p class="muted">真实归档样本 · 缺失指标显示为 —</p></div><div class="row-gap"><select class="select" id="analyticsCategory"><option value="">全部类目</option></select><select class="select" id="analyticsPeriod"><option value="7d">近 7 天</option><option value="30d" selected>近 30 天</option><option value="all">全部</option></select><select class="select" id="analyticsAccount"><option value="">全部账户</option></select><select class="select" id="analyticsAiTag"><option value="">全部 AI 属性</option><option>纯AI视频</option><option>实拍+AI穿插</option><option>纯实拍</option></select><button class="btn primary small" id="btnAnalyticsRefresh">刷新</button></div></div><div id="analyticsKpis" class="kpi-row"></div><div class="analytics-chart-grid"><div class="card analytics-chart-card"><div class="card-head"><b>二级类目 · 爆款指数与 ROI</b><span class="muted">有记录才绘制</span></div><div id="analyticsTrend" class="analytics-trend"></div></div><div class="card analytics-chart-card"><div class="card-head"><b>Top 脚本框架 · 样本占比</b><span class="muted">0–100</span></div><div id="analyticsTop" class="analytics-top"></div></div></div><div class="card analytics-distribution"><div class="card-head"><b>类目分布</b><span id="analyticsDistribution" class="muted"></span></div><div id="analyticsDistributionBars"></div></div><div id="analyticsTemplates" class="fold-list"></div><div class="muted" id="analyticsFormula"></div><button class="btn small" id="btnCleanCache">清理过期媒体缓存</button></div></section>
+        <section class="view" id="view-analytics"><div class="card"><div class="card-head"><div><h2>📊 爆款模板统计</h2><p class="muted" id="analyticsSubtitle">我的素材库（千川同步）· 平均消耗 Top 3 认定爆款模板 · 缺失指标显示为 —</p></div><div class="row-gap"><select class="select" id="analyticsCategory"><option value="">全部类目</option></select><select class="select" id="analyticsPeriod"><option value="7d">近 7 天</option><option value="30d" selected>近 30 天</option><option value="all">全部</option></select><select class="select" id="analyticsAccount"><option value="">全部账户</option></select><select class="select" id="analyticsAiTag"><option value="">全部 AI 属性</option><option>纯AI视频</option><option>实拍+AI穿插</option><option>纯实拍</option></select><button class="btn small" id="btnAnalyticsSyncQc">🔄 同步千川数据</button><button class="btn small" id="btnAnalyticsExportReport">📄 导出复盘周报</button><button class="btn primary small" id="btnAnalyticsRefresh">刷新</button></div></div><div id="analyticsKpis" class="kpi-row"></div><div class="analytics-chart-grid"><div class="card analytics-chart-card"><div class="card-head"><b>爆款模板 · 爆款指数与 ROI</b><span class="muted">仅统计我的素材库均耗 Top 3</span></div><div id="analyticsTrend" class="analytics-trend"></div></div><div class="card analytics-chart-card"><div class="card-head"><b>Top 3 高消耗爆款模板</b><span class="muted">按我的素材库平均消耗排序</span></div><div id="analyticsTop" class="analytics-top"></div></div></div><div class="card analytics-distribution"><div class="card-head"><b>我的素材库类目分布</b><span id="analyticsDistribution" class="muted"></span></div><div id="analyticsDistributionBars"></div></div><div id="analyticsTemplates" class="fold-list"></div><div class="muted" id="analyticsFormula"></div><button class="btn small" id="btnCleanCache">清理过期媒体缓存</button></div></section>
 
         <!-- 5. 爆点库与导出（爆点收集库 + 导出中心合二为一） -->
         <section class="view" id="view-hub">
@@ -759,7 +1103,7 @@
                   <button type="button" class="btn small" id="btnExportTopicCompare">📊 导出当前列表</button>
                 </div>
               </div>
-              <div id="topicArchiveGrid" class="fold-list"></div>
+              <div id="topicArchiveGrid" class="tpl-grid"></div>
             </div>
 
             <!-- 执行单是二创产物，默认收起以突出参考视频分析。 -->

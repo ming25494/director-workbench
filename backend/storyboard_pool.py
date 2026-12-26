@@ -35,6 +35,7 @@ def _normalize(item: dict, source_collection: str = "") -> dict:
 
 def ensure_pool() -> int:
     existing = {str(x.get("id")): x for x in store.list_items("storyboard_pool") if x.get("id")}
+    deleted_ids = {str(x.get("id")) for x in store.list_items("storyboard_deleted") if x.get("id")}
     sources = [("remix_clips", store.list_items("remix_clips")), ("post_sources", store.list_items("post_sources"))]
     sources.append(("generations", [x for x in store.list_items("generations") if x.get("kind") == "video" and x.get("canvasId")]))
     sources.append(("cloud_assets", [x for x in store.list_items("cloud_assets") if x.get("mediaKind") == "video" and (x.get("assetType") == "画布资产" or x.get("sourceCollection") == "storyboard_pool")]))
@@ -44,6 +45,11 @@ def ensure_pool() -> int:
             if not item.get("id") or (item.get("mediaKind") or item.get("kind") or "video") != "video":
                 continue
             item_id = str(item["id"])
+            if item_id in deleted_ids:
+                continue
+            # 临时自动切镜（auto:*）未手动保存时不再自动灌入混剪素材库，防止 24h 自动清理后反复回灌。
+            if collection == "remix_clips" and str(item.get("sourceRef") or "").startswith("auto:") and not (item.get("saved") or item.get("savedToLibrary")):
+                continue
             normalized = _normalize(item, collection)
             if item_id in existing:
                 current = existing[item_id]
@@ -75,10 +81,26 @@ def list_pool(slot: str = "", account_id: str = "", source_file: str = "") -> li
 def save_pool_item(item: dict) -> dict:
     if not item.get("id"):
         raise ValueError("分镜缺少 ID")
-    return store.upsert_item("storyboard_pool", _normalize(item, str(item.get("sourceCollection") or "storyboard_pool")), "shot")
+    store.delete_item("storyboard_deleted", str(item["id"]))
+    saved = store.upsert_item("storyboard_pool", _normalize(item, str(item.get("sourceCollection") or "storyboard_pool")), "shot")
+    try:
+        from .compliance_batch import auto_audit_item
+        audited = auto_audit_item("storyboard_pool", saved["id"], platform="all")
+        if audited:
+            return audited
+    except Exception:
+        pass
+    return saved
 
 
 def delete_pool_item(item_id: str) -> bool:
-    deleted = store.delete_item("storyboard_pool", item_id)
-    store.delete_item("remix_clips", item_id)
-    return deleted
+    sid = str(item_id or "").strip()
+    if not sid:
+        return False
+    d1 = store.delete_item("storyboard_pool", sid)
+    d2 = store.delete_item("remix_clips", sid)
+    d3 = store.delete_item("post_sources", sid)
+    if d1 or d2 or d3:
+        store.upsert_item("storyboard_deleted", {"id": sid}, "del")
+        return True
+    return False

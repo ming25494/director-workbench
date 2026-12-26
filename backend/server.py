@@ -83,6 +83,13 @@ from .remix_studio import (
 from .post_studio import OUT_DIR as POST_OUT_DIR, analyze as analyze_post, diagnose as diagnose_post, render as render_post
 from .edit_media import import_post_directory
 from .canvas_studio import handle_canvas
+from .libtv_sync import (
+    LibTvError,
+    build_brief as libtv_build_brief,
+    build_replication_manifest as libtv_manifest,
+    query_session as libtv_query_session,
+    sync_canvas as libtv_sync_canvas,
+)
 from .store import store, now_iso
 from .compliance_audit import audit as audit_compliance, rewrite as rewrite_compliance
 from .compliance_rules import list_rules as list_compliance_rules
@@ -198,7 +205,7 @@ class DirectorHandler(BaseHTTPRequestHandler):
         if u:
             admin_only = (
                 (path == "/api/settings" and self.command in ("PUT", "POST", "DELETE"))
-                or path in ("/api/ai/sync-cc", "/api/cloud/qianchuan-login")
+                or path == "/api/ai/sync-cc"
                 or (path.startswith("/api/compliance/rules") and self.command in ("POST", "PUT", "DELETE"))
             )
             if admin_only:
@@ -283,7 +290,7 @@ class DirectorHandler(BaseHTTPRequestHandler):
             from .analytics import analytics
             q=urllib.parse.parse_qs(parsed.query); val=lambda k,d='':(q.get(k) or [d])[0]
             try:
-                return self.send_json(list_radar(val('category'),val('period','7d'),val('limit','20'),val('keyword'),val('platform'),val('subcategory'),val('onlyNew')=='1') if path=='/api/hot-radar' else analytics(val('category'),val('period','30d'),val('accountId'),val('aiTag')))
+                return self.send_json(list_radar(val('category'),val('period','7d'),val('limit','20'),val('keyword'),val('platform','douyin'),val('subcategory'),val('onlyNew')=='1',val('viralOnly')=='1',val('captureDate'),val('hasVideo')=='1') if path=='/api/hot-radar' else analytics(val('category'),val('period','30d'),val('accountId'),val('aiTag')))
             except (ValueError,TypeError) as exc: return self.send_json({'ok':False,'error':str(exc)},400)
 
         source_match = re.fullmatch(r"/api/media-source/([\w.-]+)", path)
@@ -434,6 +441,16 @@ class DirectorHandler(BaseHTTPRequestHandler):
         if path == "/api/post/edit-templates":
             return self.send_json({"ok": True, "items": store.list_items("edit_templates")})
 
+        if path == "/api/ecom-visual/projects":
+            return self.send_json({"ok": True, "items": store.list_items("ecom_visual_projects")})
+
+        if path == "/api/cloud/qianchuan-status":
+            from .cloud_vault import check_qianchuan_login_status
+            qs = urllib.parse.parse_qs(parsed.query)
+            role = (qs.get("role") or ["shop"])[0]
+            aid = (qs.get("accountId") or [""])[0]
+            return self.send_json(check_qianchuan_login_status(role=role, account_id=aid))
+
         if path == "/api/cloud/assets":
             qs = urllib.parse.parse_qs(parsed.query)
             items = list_cloud_assets(
@@ -462,6 +479,15 @@ class DirectorHandler(BaseHTTPRequestHandler):
                 return
             return self.send_file(target, cache=True)
 
+        m = re.fullmatch(r"/api/media-tools/file/([\w.-]+)", path)
+        if m:
+            from .media_dedup import MEDIA_TOOLS_DIR
+            target = (MEDIA_TOOLS_DIR / m.group(1)).resolve()
+            if not target.exists() or MEDIA_TOOLS_DIR.resolve() not in target.parents:
+                self.send_error(HTTPStatus.NOT_FOUND)
+                return
+            return self.send_file(target, cache=False)
+
         m = re.fullmatch(r"/api/cloud/file/([\w.-]+)", path)
         if m:
             target = (CLOUD_VAULT_DIR / m.group(1)).resolve()
@@ -476,6 +502,22 @@ class DirectorHandler(BaseHTTPRequestHandler):
         if path == "/api/canvas":
             item = store.get_item("canvas_graphs", "default") or {"id": "default", "sourceRef": "", "nodes": [], "edges": []}
             return self.send_json({"ok": True, "canvas": item})
+
+        brief_match = re.fullmatch(r"/api/canvases/([\w-]+)/libtv-brief", path)
+        if brief_match:
+            canvas = store.get_item("canvas_graphs", brief_match.group(1))
+            if not canvas:
+                return self.send_json({"ok": False, "error": "画布不存在"}, HTTPStatus.NOT_FOUND)
+            return self.send_json({"ok": True, "brief": libtv_build_brief(canvas), "manifest": libtv_manifest(canvas)})
+
+        sess_match = re.fullmatch(r"/api/libtv/session/([\w-]+)", path)
+        if sess_match:
+            qs = urllib.parse.parse_qs(parsed.query)
+            key = str(store.get_settings().get("libtvAccessKey") or "")
+            try:
+                return self.send_json({"ok": True, "data": libtv_query_session(key, sess_match.group(1), int((qs.get("afterSeq") or ["0"])[0] or 0))})
+            except (LibTvError, ValueError) as exc:
+                return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
 
         if path == "/api/studio/generations":
             return self.send_json({"ok": True, "items": store.list_items("generations")})
@@ -576,6 +618,10 @@ class DirectorHandler(BaseHTTPRequestHandler):
             s["hasCloudSecretKey"] = bool(cskey)
             s["cloudSecretKeyMasked"] = (cskey[:4] + "…" + cskey[-4:]) if len(cskey) > 10 else ("***" if cskey else "")
             s.pop("cloudSecretKey", None)
+            ltkey = str(s.get("libtvAccessKey") or "")
+            s["hasLibtvAccessKey"] = bool(ltkey)
+            s["libtvAccessKeyMasked"] = (ltkey[:4] + "…" + ltkey[-4:]) if len(ltkey) > 10 else ("***" if ltkey else "")
+            s.pop("libtvAccessKey", None)
             return self.send_json({"ok": True, "settings": s, "presets": API_PRESETS, "imgPresets": IMAGE_API_PRESETS, "vidPresets": VIDEO_API_PRESETS, "cloudPresets": CLOUD_STORAGE_PRESETS})
 
         self.send_error(HTTPStatus.NOT_FOUND)
@@ -648,6 +694,24 @@ class DirectorHandler(BaseHTTPRequestHandler):
             self.wfile.write(payload)
             return
 
+        sync_match = re.fullmatch(r"/api/canvases/([\w-]+)/sync-libtv", path)
+        if sync_match:
+            canvas = store.get_item("canvas_graphs", sync_match.group(1))
+            if not canvas:
+                return self.send_json({"ok": False, "error": "画布不存在"}, HTTPStatus.NOT_FOUND)
+            body = self.read_json()
+            key = str(body.get("accessKey") or "").strip()
+            if key:
+                saved = dict(store.get_settings())
+                saved["libtvAccessKey"] = key
+                store.save_settings(saved)
+            else:
+                key = str(store.get_settings().get("libtvAccessKey") or "").strip()
+            try:
+                return self.send_json(libtv_sync_canvas(key, canvas, str(body.get("sessionId") or ""), str(body.get("message") or "")))
+            except (LibTvError, ValueError) as exc:
+                return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+
         if handle_canvas(self, "POST", path): return
 
         if path == "/api/compliance/batch-audit":
@@ -708,10 +772,51 @@ class DirectorHandler(BaseHTTPRequestHandler):
             except (ValueError, TypeError) as exc:
                 return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
 
+        if path == "/api/hot-radar/douyin-public":
+            try:
+                from .douyin_public import capture_public_douyin
+                from .hot_radar import import_rows, evaluate_viral
+                body = self.read_json()
+                keyword = str(body.get("keyword") or "").strip()
+                limit = int(body.get("limit") or 20)
+                res = capture_public_douyin(keyword=keyword, limit=limit, include_hot_search=bool(body.get("includeHotSearch", True)))
+                rows = res.get("rows") or []
+                for row in rows:
+                    if body.get("category"):
+                        row["categoryL1"] = str(body["category"])
+                    if body.get("subcategory"):
+                        row["categoryL2"] = str(body["subcategory"])
+                    if body.get("period"):
+                        row["period"] = str(body["period"])
+                saved = import_rows({"rows": rows, "platform": "douyin", "sourceName": "抖音公开直抓（免Docker）"}) if rows else []
+                viral_count = sum(1 for x in saved if evaluate_viral(x)[0])
+                msg = (
+                    f"免Docker纯Python抓取完成：入库 {len(saved)} 条（视频 {res.get('videoCount', 0)} 条，热榜 {res.get('topicCount', 0)} 条，其中 {viral_count} 条达爆款界限）。"
+                    if saved
+                    else ("未匹配到「" + keyword + "」，建议清空关键词抓公开爆款流，或点「立即抓取」用浏览器按词搜索。" if keyword else "暂未抓到公开数据，请稍后重试。")
+                )
+                return self.send_json({"ok": True, "captured": len(saved), "viralCount": viral_count, "videoCount": res.get("videoCount", 0), "topicCount": res.get("topicCount", 0), "errors": res.get("errors", []), "message": msg})
+            except Exception as exc:
+                return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+
+        if path == "/api/hot-radar/supplement-link":
+            from .hot_radar import supplement_video_link
+            try:
+                body = self.read_json()
+                updated = supplement_video_link(str(body.get("id") or ""), str(body.get("videoUrl") or ""))
+                return self.send_json({"ok": True, "item": updated})
+            except Exception as exc:
+                return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+
         if path == "/api/hot-radar/browser-ensure":
             try:
                 from .browser_sources import ensure
-                return self.send_json(ensure(), HTTPStatus.CREATED)
+                try:
+                    body = self.read_json()
+                except Exception:
+                    body = {}
+                # 默认有头启动：抖音无头模式会触发验证码中间页，且有头登录态可长期复用
+                return self.send_json(ensure(headless=bool(body.get("headless", False))), HTTPStatus.CREATED)
             except Exception as exc:
                 return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
 
@@ -725,16 +830,17 @@ class DirectorHandler(BaseHTTPRequestHandler):
         if path == "/api/hot-radar/browser-open":
             try:
                 from .browser_sources import open_provider
-                return self.send_json(open_provider(str(self.read_json().get("provider") or "")), HTTPStatus.CREATED)
+                body = self.read_json()
+                return self.send_json(open_provider(str(body.get("provider") or ""), headless=bool(body.get("headless", False)), keyword=str(body.get("keyword") or ""), url=str(body.get("url") or "")), HTTPStatus.CREATED)
             except Exception as exc:
                 return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
 
         if path == "/api/hot-radar/browser-capture":
             try:
                 from .browser_sources import capture, PROVIDERS
-                from .hot_radar import import_rows
+                from .hot_radar import import_rows, evaluate_viral
                 body = self.read_json()
-                provider = str(body.get("provider") or "")
+                provider = str(body.get("provider") or "giant")
                 result = capture(provider, filters=body)
                 rows = []
                 platform = PROVIDERS.get(provider, {}).get("platform", "douyin")
@@ -749,10 +855,11 @@ class DirectorHandler(BaseHTTPRequestHandler):
                     item["sourceKey"] = row.get("sourceKey") and "browser:%s:%s" % (provider, row["sourceKey"]) or "browser:%s:%s" % (provider, item.get("videoUrl") or item.get("title") or "")
                     rows.append(item)
                 saved = import_rows({"rows": rows, "platform": platform, "sourceName": result.get("providerName")}) if rows else []
+                viral_count = sum(1 for x in saved if evaluate_viral(x)[0])
                 ks = (result.get("keywordSearch") or {}).get("keywords") or []
                 kw_note = ("三级品类词「%s」" % " / ".join(ks)) if ks else ""
-                message = result.get("reason") or ("%s从%s通过%s读取到 %d 条真实榜单记录。" % (kw_note + "，" if kw_note else "", result.get("providerName"), "网络响应拦截" if result.get("method") == "network" else "页面提取", len(saved)))
-                return self.send_json({"ok": True, "provider": provider, "method": result.get("method"), "captured": len(saved), "items": saved, "keywordSearch": result.get("keywordSearch"), "message": message})
+                message = result.get("reason") or ("%s从%s通过%s读取到 %d 条真实榜单记录（其中 %d 条达爆款界限）。" % (kw_note + "，" if kw_note else "", result.get("providerName"), "网络响应拦截" if result.get("method") == "network" else "页面提取", len(saved), viral_count))
+                return self.send_json({"ok": True, "provider": provider, "method": result.get("method"), "captured": len(saved), "viralCount": viral_count, "items": saved, "keywordSearch": result.get("keywordSearch"), "message": message})
             except Exception as exc:
                 return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
 
@@ -854,6 +961,15 @@ class DirectorHandler(BaseHTTPRequestHandler):
         if path == "/api/remix/outputs/delete":
             try:
                 return self.send_json(delete_remix_outputs((self.read_json() or {}).get("items") or []))
+            except Exception as exc:
+                return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+
+        if path == "/api/remix/cleanup":
+            try:
+                from .remix_studio import UNSAVED_REMIX_TTL_HOURS, cleanup_unsaved_remix_assets
+                body = self.read_json() or {}
+                ttl = float(body.get("maxAgeHours", UNSAVED_REMIX_TTL_HOURS))
+                return self.send_json(cleanup_unsaved_remix_assets(ttl))
             except Exception as exc:
                 return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
 
@@ -1134,18 +1250,21 @@ class DirectorHandler(BaseHTTPRequestHandler):
                 draft["complianceAudit"] = audit_compliance({"targetType": "script", "category": product.get("category", "") if product else "", "productId": product_id, "shots": draft.get("shots") or []})
                 saved = store.upsert_item("creative_projects", draft, prefix="cr")
                 return self.send_json({"ok": True, "item": saved})
+            target_platform = str(body.get("targetPlatform") or "douyin").strip().lower()
             ok, result = generate_ai_creative(
                 source_job_id,
                 str(body.get("newTheme") or ""),
                 product=product,
                 target_engine=str(body.get("targetEngine") or "seedance-2.0"),
+                target_platform=target_platform,
                 creative_direction=str(body.get("creativeDirection") or ""),
                 target_shots=int(body.get("targetShots") or 0),
                 target_duration=str(body.get("targetDuration") or ""),
             )
             if not ok:
                 return self.send_json({"ok": False, "error": result}, HTTPStatus.BAD_REQUEST)
-            result["complianceAudit"] = audit_compliance({"targetType": "script", "category": product.get("category", "") if product else "", "productId": product_id, "shots": result.get("shots") or []})
+            result["targetPlatform"] = target_platform
+            result["complianceAudit"] = audit_compliance({"targetType": "script", "platform": target_platform, "category": product.get("category", "") if product else "", "productId": product_id, "shots": result.get("shots") or []})
             result = store.upsert_item("creative_projects", result, prefix="cr")
             return self.send_json({"ok": True, "item": result})
 
@@ -1314,23 +1433,23 @@ class DirectorHandler(BaseHTTPRequestHandler):
             aid = str(body.get("id") or "").strip()
             if not aid:
                 return self.send_json({"ok": False, "error": "千川账户 ID 不能为空"}, HTTPStatus.BAD_REQUEST)
-            acc = add_qianchuan_account(aid, str(body.get("name") or ""))
+            acc = add_qianchuan_account(aid, str(body.get("name") or ""), str(body.get("role") or "shop"))
             return self.send_json({"ok": True, "account": acc, "accounts": list_qianchuan_accounts()})
 
         if path == "/api/cloud/qianchuan-login":
-            import socket
-            import subprocess
-            sock = socket.socket()
-            in_use = sock.connect_ex(("127.0.0.1", 9333)) == 0
-            sock.close()
-            if not in_use:
-                prof = ROOT_DIR / "data" / "chrome_qianchuan_profile"
-                prof.mkdir(parents=True, exist_ok=True)
-                subprocess.Popen(
-                    ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "--remote-debugging-port=9333", f"--user-data-dir={prof}", "https://qianchuan.jinritemai.com"],
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                )
-            return self.send_json({"ok": True, "alreadyRunning": in_use})
+            is_local = self.client_address[0] in ("127.0.0.1", "::1") and not self.headers.get("CF-Connecting-IP")
+            if not is_local:
+                return self.send_json({"ok": False, "error": "仅本机访问可打开千川登录浏览器"}, HTTPStatus.FORBIDDEN)
+            from .cloud_vault import ensure_qianchuan_login_browser
+            body = self.read_json() or {}
+            res = ensure_qianchuan_login_browser(headless=False, role=str(body.get("role") or "shop"), account_id=str(body.get("accountId") or ""))
+            return self.send_json(res, status=HTTPStatus.OK if res.get("ok") else HTTPStatus.BAD_REQUEST)
+
+        if path == "/api/cloud/discover-accounts":
+            from .cloud_vault import discover_qianchuan_accounts
+            body = self.read_json() or {}
+            res = discover_qianchuan_accounts(role=str(body.get("role") or "shop"), account_id=str(body.get("accountId") or ""))
+            return self.send_json(res, status=HTTPStatus.OK if res.get("ok") else HTTPStatus.BAD_REQUEST)
 
         if path == "/api/cloud/sync-qianchuan":
             body = self.read_json()
@@ -1342,6 +1461,184 @@ class DirectorHandler(BaseHTTPRequestHandler):
                 max_count=int(body.get("maxCount") or 100),
             )
             return self.send_json(res, status=HTTPStatus.OK if res.get("ok") else HTTPStatus.BAD_REQUEST)
+
+        if path == "/api/ecom-visual/upload":
+            from .ecom_visual import upload_ecom_image
+            length = int(self.headers.get("Content-Length") or "0")
+            if length <= 0 or length > 20 * 1024 * 1024:
+                return self.send_json({"ok": False, "error": "图片大小需在 1B–20MB 之间"}, HTTPStatus.BAD_REQUEST)
+            raw = self.rfile.read(length)
+            name = urllib.parse.unquote(self.headers.get("X-Filename") or "product.png")
+            role = self.headers.get("X-Role") or "white"
+            try:
+                return self.send_json({"ok": True, "image": upload_ecom_image(raw, name, role)})
+            except ValueError as exc:
+                return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+
+        if path == "/api/ecom-visual/plan":
+            from .ecom_visual import plan_ecom_visual
+            ok, result = plan_ecom_visual(self.read_json() or {})
+            if not ok:
+                return self.send_json({"ok": False, "error": str(result)}, HTTPStatus.BAD_REQUEST)
+            return self.send_json({"ok": True, "item": result})
+
+        if path == "/api/ecom-visual/generate-image":
+            from .ecom_visual import generate_ecom_slot_image
+            body = self.read_json() or {}
+            ok, result = generate_ecom_slot_image(
+                str(body.get("projectId") or ""),
+                str(body.get("kind") or "main"),
+                int(body.get("index") or 1),
+                str(body.get("prompt") or ""),
+            )
+            if not ok:
+                return self.send_json({"ok": False, "error": str(result)}, HTTPStatus.BAD_REQUEST)
+            return self.send_json({"ok": True, **result})
+
+        if path == "/api/ecom-visual/stitch-detail":
+            from .ecom_visual import stitch_detail_long_image
+            body = self.read_json() or {}
+            ok, result = stitch_detail_long_image(str(body.get("projectId") or ""))
+            if not ok:
+                return self.send_json({"ok": False, "error": str(result)}, HTTPStatus.BAD_REQUEST)
+            return self.send_json({"ok": True, **result})
+
+        if path == "/api/media-tools/zip":
+            import io
+            import zipfile
+            from .media_dedup import MEDIA_TOOLS_DIR
+            body = self.read_json() or {}
+            names = [Path(str(x)).name for x in (body.get("filenames") or []) if str(x).strip()]
+            files = []
+            root = MEDIA_TOOLS_DIR.resolve()
+            for n in names:
+                p = (MEDIA_TOOLS_DIR / n).resolve()
+                if root in p.parents and p.is_file():
+                    files.append(p)
+            if not files:
+                return self.send_json({"ok": False, "error": "没有可打包的成片文件"}, HTTPStatus.BAD_REQUEST)
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as zf:
+                for p in files:
+                    zf.write(p, arcname=p.name)
+            data = buf.getvalue()
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "application/zip")
+            self.send_header("Content-Disposition", 'attachment; filename="dedup_outputs.zip"')
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+
+        if path == "/api/media-tools/upload":
+            import uuid
+            from .media_dedup import MEDIA_TOOLS_DIR
+            length = int(self.headers.get("Content-Length") or "0")
+            if length <= 0 or length > 500 * 1024 * 1024:
+                return self.send_json({"ok": False, "error": "文件大小需在 1B–500MB 之间"}, HTTPStatus.BAD_REQUEST)
+            raw_name = urllib.parse.unquote(self.headers.get("X-Filename") or "video.mp4")
+            ext = Path(raw_name).suffix.lower() or ".mp4"
+            up_dir = MEDIA_TOOLS_DIR / "uploads"
+            up_dir.mkdir(parents=True, exist_ok=True)
+            fname = f"src_{uuid.uuid4().hex[:10]}{ext}"
+            dest = up_dir / fname
+            remaining = length
+            with dest.open("wb") as f:
+                while remaining > 0:
+                    chunk = self.rfile.read(min(1024 * 1024, remaining))
+                    if not chunk:
+                        break
+                    f.write(chunk)
+                    remaining -= len(chunk)
+            return self.send_json({"ok": True, "filename": fname, "originalName": raw_name, "path": str(dest)})
+
+        if path == "/api/media-tools/preview-frame":
+            from .edit_media import media_path
+            from .media_dedup import MEDIA_TOOLS_DIR, extract_preview_frame
+            body = self.read_json() or {}
+            try:
+                src_path = None
+                if body.get("uploadFilename"):
+                    up_name = Path(str(body["uploadFilename"])).name
+                    candidate = (MEDIA_TOOLS_DIR / "uploads" / up_name).resolve()
+                    if (MEDIA_TOOLS_DIR / "uploads").resolve() in candidate.parents and candidate.is_file():
+                        src_path = candidate
+                elif body.get("assetId"):
+                    aid = str(body["assetId"]).strip()
+                    item = store.get_item("cloud_assets", aid) or store.get_item("storyboard_pool", aid)
+                    if item:
+                        src_path = media_path(item)
+                if not src_path:
+                    raise ValueError("找不到预览视频")
+                return self.send_json({"ok": True, "image": extract_preview_frame(src_path)})
+            except Exception as exc:
+                return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+
+        if path == "/api/media-tools/process":
+            from .edit_media import media_path
+            from .media_dedup import MEDIA_TOOLS_DIR, process_video
+            body = self.read_json() or {}
+            try:
+                sources: list[tuple[Path, str]] = []
+                # 支持单条或批量本地上传 + 单条或批量素材库视频
+                up_list = list(body.get("uploadFilenames") or [])
+                if body.get("uploadFilename") and body["uploadFilename"] not in up_list:
+                    up_list.insert(0, body["uploadFilename"])
+                orig_map = body.get("originalNames") or {}
+                for raw_up in up_list:
+                    up_name = Path(str(raw_up)).name
+                    candidate = (MEDIA_TOOLS_DIR / "uploads" / up_name).resolve()
+                    if (MEDIA_TOOLS_DIR / "uploads").resolve() in candidate.parents and candidate.is_file():
+                        prefix = str(orig_map.get(up_name) or body.get("originalName") or up_name)
+                        sources.append((candidate, Path(prefix).stem))
+                aid_list = list(body.get("assetIds") or [])
+                if body.get("assetId") and body["assetId"] not in aid_list:
+                    aid_list.insert(0, body["assetId"])
+                for raw_aid in aid_list:
+                    aid = str(raw_aid).strip()
+                    item = store.get_item("cloud_assets", aid) or store.get_item("storyboard_pool", aid)
+                    if item:
+                        p = media_path(item)
+                        sources.append((p, str(item.get("title") or p.stem)))
+                if not sources:
+                    raise ValueError("请先上传视频或从素材库选择至少一条视频")
+                all_items = []
+                first_md5 = ""
+                for src_path, title_prefix in sources:
+                    res = process_video(
+                        src_path,
+                        dedup_level=str(body.get("dedupLevel") or "standard"),
+                        copies=int(body.get("copies") or 1),
+                        mirror=bool(body.get("mirror", False)),
+                        watermark_preset=str(body.get("watermarkPreset") or "none"),
+                        watermark_mode=str(body.get("watermarkMode") or "delogo"),
+                        custom_regions=body.get("customRegions") or [],
+                        title_prefix=str(body.get("title") or "").strip() or title_prefix,
+                    )
+                    if not first_md5:
+                        first_md5 = res.get("sourceMd5") or ""
+                    all_items.extend(res.get("items") or [])
+                return self.send_json({"ok": True, "sourceMd5": first_md5, "sourceCount": len(sources), "count": len(all_items), "items": all_items})
+            except Exception as exc:
+                return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+
+        if path == "/api/media-tools/save-local":
+            from .media_dedup import save_output_to_local_library
+            body = self.read_json() or {}
+            try:
+                saved = save_output_to_local_library(str(body.get("filename") or ""), str(body.get("title") or ""))
+                return self.send_json({"ok": True, "item": saved})
+            except Exception as exc:
+                return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+
+        if path == "/api/cloud/auto-audit-all":
+            from .compliance_batch import auto_audit_cloud_and_storyboard
+            body = self.read_json() or {}
+            res = auto_audit_cloud_and_storyboard(
+                platform=str(body.get("platform") or "auto"),
+                missing_only=bool(body.get("missingOnly", False)),
+            )
+            return self.send_json(res)
 
         if path == "/api/cloud/auto-tag-all":
             body = self.read_json()
@@ -1543,6 +1840,14 @@ class DirectorHandler(BaseHTTPRequestHandler):
                 if key in body: item[key] = body[key]
             return self.send_json({"ok": True, "item": store.upsert_item("compliance_rules", item, prefix="rule")})
         if handle_canvas(self, "PUT", path): return
+        m = re.fullmatch(r"/api/ecom-visual/projects/([\w.-]+)", path)
+        if m:
+            from .ecom_visual import update_ecom_project
+            saved = update_ecom_project(m.group(1), self.read_json() or {})
+            if not saved:
+                return self.send_json({"ok": False, "error": "电商视觉方案不存在"}, HTTPStatus.NOT_FOUND)
+            return self.send_json({"ok": True, "item": saved})
+
         m = re.fullmatch(r"/api/remix/clips/([\w.-]+)", path)
         if m:
             item = store.get_item("storyboard_pool", m.group(1)) or store.get_item("remix_clips", m.group(1))
@@ -1553,6 +1858,7 @@ class DirectorHandler(BaseHTTPRequestHandler):
                 if key in body: item[key] = body[key]
             if item.get("slot") not in ("hook", "pain", "demo", "scene", "contrast", "cta"):
                 return self.send_json({"ok": False, "error": "槽位无效"}, HTTPStatus.BAD_REQUEST)
+            item["saved"] = True
             from .storyboard_pool import save_pool_item
             saved = save_pool_item(item)
             if store.get_item("remix_clips", m.group(1)):
@@ -1615,6 +1921,10 @@ class DirectorHandler(BaseHTTPRequestHandler):
                 for protected_key in ("cloudAccessKey", "cloudSecretKey"):
                     if protected_key in body and not str(body.get(protected_key) or "").strip():
                         body.pop(protected_key, None)
+            if body.get("clearLibtvAccessKey"):
+                body["libtvAccessKey"] = ""
+            elif "libtvAccessKey" in body and not str(body.get("libtvAccessKey") or "").strip():
+                body.pop("libtvAccessKey", None)
             saved = store.save_settings(body)
             bridge = sync_vlm_bridge(saved)
             saved_pub = dict(saved)
@@ -1624,7 +1934,7 @@ class DirectorHandler(BaseHTTPRequestHandler):
             ikey = str(saved_pub.pop("imgApiKey", "") or "")
             saved_pub["hasImgApiKey"] = bool(ikey)
             saved_pub["imgApiKeyMasked"] = (ikey[:4] + "…" + ikey[-4:]) if len(ikey) > 10 else ("***" if ikey else "")
-            for secret,flag in (("vidApiKey","hasVidApiKey"),("cloudSecretKey","hasCloudSecretKey"),("cloudAccessKey","hasCloudAccessKey")):
+            for secret,flag in (("vidApiKey","hasVidApiKey"),("cloudSecretKey","hasCloudSecretKey"),("cloudAccessKey","hasCloudAccessKey"),("libtvAccessKey","hasLibtvAccessKey")):
                 saved_pub[flag]=bool(saved_pub.pop(secret,''))
             return self.send_json({"ok": True, "settings": saved_pub, "vlmBridge": bridge})
 
@@ -1725,6 +2035,14 @@ class DirectorHandler(BaseHTTPRequestHandler):
             store.delete_item("compliance_whitelist", wl.group(1))
             return self.send_json({"ok": True, "deleted": wl.group(1)})
         if handle_canvas(self, "DELETE", path): return
+        m = re.fullmatch(r"/api/ecom-visual/projects/([\w.-]+)", path)
+        if m:
+            from .ecom_visual import update_ecom_project
+            saved = update_ecom_project(m.group(1), self.read_json() or {})
+            if not saved:
+                return self.send_json({"ok": False, "error": "电商视觉方案不存在"}, HTTPStatus.NOT_FOUND)
+            return self.send_json({"ok": True, "item": saved})
+
         m = re.fullmatch(r"/api/remix/clips/([\w.-]+)", path)
         if m:
             from .storyboard_pool import delete_pool_item
@@ -1796,6 +2114,21 @@ class DirectorHandler(BaseHTTPRequestHandler):
 def main() -> int:
     # 启动时自动同步已持久化的全局 API 到 8766 VLM 桥接文件，确保重启后一直沿用原 API
     sync_vlm_bridge()
+    # 启动混剪自动清理守护线程：立即删除失败批次，并每 24 小时自动清理未保存到素材库的混剪素材
+    from .remix_studio import start_auto_cleanup_daemon
+    start_auto_cleanup_daemon()
+    # 启动千川每日定时静默同步守护线程（每 24 小时自动同步各账户近 7 天消耗/ROI 数据）
+    from .cloud_vault import start_daily_qianchuan_sync_daemon
+    start_daily_qianchuan_sync_daemon(24.0)
+    # 启动时后台对尚未合规检验的云端视频与混剪分镜自动补检打标
+    import threading as _th
+    def _startup_auto_audit() -> None:
+        try:
+            from .compliance_batch import auto_audit_cloud_and_storyboard
+            auto_audit_cloud_and_storyboard(platform="auto", missing_only=True)
+        except Exception:
+            pass
+    _th.Thread(target=_startup_auto_audit, name="cloud-auto-compliance", daemon=True).start()
     server = ThreadingHTTPServer((HOST, PORT), DirectorHandler)
     print(f"独立编导工作台已启动: http://{HOST}:{PORT}/")
     print(f"关联拆片引擎: {store.get_settings().get('reaBaseUrl')}")

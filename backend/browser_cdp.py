@@ -90,14 +90,49 @@ def _chrome_candidates() -> list[str]:
     return ["google-chrome", "chromium", "chromium-browser", "google-chrome-stable"]
 
 
-def ensure_browser(url: str | None = None) -> dict:
+def is_headless() -> bool:
+    """Return True if the currently running debugging browser is headless."""
+    if not port_open():
+        return False
+    try:
+        ver = _http_json("/json/version")
+        return "headless" in str(ver.get("User-Agent") or "").lower()
+    except Exception:
+        return False
+
+
+def close_browser() -> None:
+    """Gracefully close the debugging browser via CDP if running."""
+    if not port_open():
+        return
+    try:
+        ver = _http_json("/json/version")
+        ws_url = str(ver.get("webSocketDebuggerUrl") or "")
+        if ws_url:
+            ws = _WebSocket(ws_url, timeout=3.0)
+            try:
+                ws.send({"id": 1, "method": "Browser.close"})
+            finally:
+                ws.close()
+    except Exception:
+        pass
+    for _ in range(20):
+        if not port_open():
+            break
+        time.sleep(0.15)
+
+
+def ensure_browser(url: str | None = None, headless: bool = True) -> dict:
     """Start a persistent debugging Chrome if the port is not listening yet.
 
-    Login state is kept in data/chrome_radar_profile so a one-time QR scan survives
-    restarts. Does nothing when a debugging browser is already running.
+    Defaults to headless (--headless=new) for background capture; pass headless=False
+    when user interaction / QR login is needed (switching from headless if needed).
     """
     if port_open():
-        return {"ok": True, "started": False, "port": _port(), "profile": str(_PROFILE_DIR), "message": "调试浏览器已在运行"}
+        if not headless and is_headless():
+            close_browser()
+        else:
+            return {"ok": True, "started": False, "headless": is_headless(), "port": _port(), "profile": str(_PROFILE_DIR), "message": "调试浏览器已在运行"}
     exe = None
     for candidate in _chrome_candidates():
         if Path(candidate).exists() or shutil.which(candidate):
@@ -114,6 +149,8 @@ def ensure_browser(url: str | None = None) -> dict:
         "--no-default-browser-check",
         "--disable-blink-features=AutomationControlled",
     ]
+    if headless:
+        args.append("--headless=new")
     if url:
         args.append(url)
     try:
@@ -122,7 +159,7 @@ def ensure_browser(url: str | None = None) -> dict:
         raise RuntimeError("启动浏览器失败：%s" % exc)
     for _ in range(60):
         if port_open():
-            return {"ok": True, "started": True, "port": _port(), "profile": str(_PROFILE_DIR), "message": "调试浏览器已启动，首次使用请扫码登录"}
+            return {"ok": True, "started": True, "headless": headless, "port": _port(), "profile": str(_PROFILE_DIR), "message": ("无头抓取浏览器已启动" if headless else "有头浏览器已启动，请在窗口扫码登录")}
         time.sleep(0.25)
     raise RuntimeError("浏览器已启动但调试端口 %d 在 15 秒内未就绪" % _port())
 
@@ -162,20 +199,43 @@ def list_targets() -> list[dict]:
 # Every official/third-party ranking entry the workbench can open. Kept here (and
 # mirrored in browser_sources.PROVIDERS) so open_tab() no longer hardcodes two hosts.
 _ALLOWED_URLS = (
-    "https://cc.oceanengine.com/",
+    "https://www.douyin.com/",
+    "https://qianchuan.jinritemai.com/",
     "https://www.kaogujia.com/",
-    "https://ads.tiktok.com/",
-    "https://ad.xiaohongshu.com/",
-    "https://pgy.xiaohongshu.com/",
-    "https://niu.e.kuaishou.com/",
-    "https://channels.weixin.qq.com/",
+    "https://www.chanmama.com/",
 )
 
 
 def open_tab(url: str) -> dict:
-    if not any(url.startswith(prefix) for prefix in _ALLOWED_URLS):
-        raise ValueError("只允许打开已配置的平台榜单页")
-    return _http_json("/json/new?" + urllib.parse.quote(url, safe=":/?=&%#"), "PUT")
+    url = str(url or "").strip()
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError("只允许打开 http(s):// 开头的有效网址")
+    target = _http_json("/json/new?" + urllib.parse.quote(url, safe=":/?=&%#"), "PUT")
+    wait_ready(target, timeout=5.0)
+    return target
+
+
+def wait_ready(target: dict, timeout: float = 6.0) -> bool:
+    """Wait briefly until a newly opened tab leaves about:blank and finishes initial load."""
+    ws_url = str(target.get("webSocketDebuggerUrl") or "")
+    if not ws_url:
+        return False
+    deadline = time.time() + max(0.5, float(timeout))
+    while time.time() < deadline:
+        try:
+            state = evaluate(
+                target,
+                "({href: location.href, ready: document.readyState})",
+                timeout=2.0,
+            )
+            if isinstance(state, dict) and state.get("href") and state.get("href") != "about:blank":
+                if state.get("ready") in ("interactive", "complete"):
+                    return True
+        except Exception:
+            pass
+        time.sleep(0.25)
+    return False
 
 
 class _WebSocket:
@@ -363,56 +423,70 @@ def capture_network_responses(
     trigger: str = "reload",
     wait_seconds: float = 12.0,
     scroll_steps: int = 0,
+    action_js: str | None = None,
 ) -> list[Any]:
-    """Enable Network, fire a trigger, collect response bodies matched by on_event.
+    """Enable Network, fire a trigger/action, collect response bodies matched by on_event.
 
-    on_event(event) -> requestId(s) to capture, or None. Captured bodies are returned
-    as a list of parsed JSON values (dict/list) in arrival order.
+    on_event(event) -> requestId(s) to capture, or None. Fetches body as soon as
+    Network.loadingFinished arrives (and sweeps any remaining matched IDs at the end).
     """
     session = CDPSession(target, timeout=max(4.0, wait_seconds / 2))
     bodies: list[Any] = []
     try:
         session.request("Network.enable", {"maxTotalBufferSize": 16 * 1024 * 1024, "maxResourceBufferSize": 8 * 1024 * 1024})
         session.request("Page.enable")
-        if trigger == "reload":
+        if action_js:
+            session.send("Runtime.evaluate", {"expression": action_js, "awaitPromise": True, "userGesture": True})
+        elif trigger == "reload":
             session.send("Page.reload", {"ignoreCache": True})
-        elif trigger == "scroll":
-            pass
         deadline = time.time() + wait_seconds
         matched: set[str] = set()
+        fetched: set[str] = set()
         last_scroll = 0.0
-        while time.time() < deadline:
-            message = session.pump(max(0.2, min(1.0, deadline - time.time())))
-            if not message:
-                pass
-            elif message.get("method") == "Network.responseReceived":
-                event = message.get("params") or {}
-                try:
-                    wanted = on_event(event)
-                except Exception:
-                    wanted = None
-                if wanted:
-                    for rid in (wanted if isinstance(wanted, (list, tuple, set)) else [wanted]):
-                        if rid not in matched:
-                            matched.add(str(rid))
-            if scroll_steps and time.time() - last_scroll >= 1.2:
-                try:
-                    session.send("Runtime.evaluate", {"expression": "window.scrollBy(0, document.body.scrollHeight)"})
-                except Exception:
-                    pass
-                last_scroll = time.time()
-        for rid in matched:
+        scrolled = 0
+
+        def _try_fetch(rid: str) -> None:
+            if rid in fetched:
+                return
+            fetched.add(rid)
             try:
                 result = session.request("Network.getResponseBody", {"requestId": rid}, timeout=4.0)
                 raw = result.get("body") or ""
                 if result.get("base64Encoded"):
                     raw = base64.b64decode(raw).decode("utf-8", "replace")
                 if not raw:
-                    continue
+                    return
                 data = json.loads(raw)
                 bodies.append(data)
             except Exception:
-                continue
+                pass
+
+        while time.time() < deadline:
+            message = session.pump(max(0.2, min(0.8, deadline - time.time())))
+            if message:
+                method = message.get("method")
+                if method == "Network.responseReceived":
+                    event = message.get("params") or {}
+                    try:
+                        wanted = on_event(event)
+                    except Exception:
+                        wanted = None
+                    if wanted:
+                        for rid in (wanted if isinstance(wanted, (list, tuple, set)) else [wanted]):
+                            matched.add(str(rid))
+                elif method == "Network.loadingFinished":
+                    rid = str((message.get("params") or {}).get("requestId") or "")
+                    if rid and rid in matched:
+                        _try_fetch(rid)
+            if scroll_steps and scrolled < scroll_steps and time.time() - last_scroll >= 1.5:
+                try:
+                    session.send("Runtime.evaluate", {"expression": "window.scrollBy(0, Math.max(600, window.innerHeight || 800))"})
+                except Exception:
+                    pass
+                scrolled += 1
+                last_scroll = time.time()
+        for rid in list(matched - fetched):
+            _try_fetch(rid)
     finally:
         session.close()
     return bodies

@@ -274,6 +274,7 @@ def generate_ai_creative(
     *,
     product: dict | None = None,
     target_engine: str = "seedance-2.0",
+    target_platform: str = "douyin",
     creative_direction: str = "",
     target_shots: int = 0,
     target_duration: str = "",
@@ -338,10 +339,23 @@ def generate_ai_creative(
         ],
     }
 
+    from .compliance_rules import PLATFORM_NAMES, PLATFORM_SAFE_CTA
+    plat = str(target_platform or "douyin").strip().lower()
+    if plat not in PLATFORM_NAMES:
+        plat = "douyin"
+    plat_name = PLATFORM_NAMES[plat]
+    safe_cta = " / ".join(PLATFORM_SAFE_CTA.get(plat, PLATFORM_SAFE_CTA["douyin"]))
+    platform_guardrail = (
+        f"【目标投放平台前置过审护栏：{plat_name}（保持创意新颖自由发挥，仅守住过审底线）】\n"
+        f"- 严禁出现绝对化极限词（全网第一/最低/绝对/100%保证）与站外导流词（加微信/二维码/私信领/去某宝某音）。\n"
+        f"- 若内容涉及功效或养生场景，请用生活化、保转化的合规表达替代（例：用『日常轻滋养/换季养护好物/睡前放松仪式感』代替『养生/调理身体/治失眠/提高免疫力』）。\n"
+        f"- 结尾行动引导请使用「{plat_name}」合规表达：{safe_cta}。"
+    )
+
     product_constraint = (
-        f"【绑定产品 Brief（严禁编造 Brief 外未给出的检测数字、专利或功效，严禁出现违禁词）】\n{json.dumps(product, ensure_ascii=False)}"
+        f"【绑定产品 Brief（严禁编造 Brief 外未给出的检测数字、专利或功效，严禁出现违禁词）】\n{json.dumps(product, ensure_ascii=False)}\n\n{platform_guardrail}"
         if product
-        else "【无绑定商品】按纯内容/赛道爆款方向创作，不要虚构具体品牌检测报告。"
+        else f"【无绑定商品】按纯内容/赛道爆款方向创作，鼓励新颖创意，不要虚构具体品牌检测报告。\n\n{platform_guardrail}"
     )
 
     prompt = (

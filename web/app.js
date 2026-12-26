@@ -47,12 +47,15 @@ queueMicrotask(()=>{[['postSourceAssets','素材'],['remixAutoCloudAssets','云�
 const VIEW_META = {
   radar: ['1. 热点素材榜', '外部真实榜单同步、类目搜筛与增量发现'],
   compliance: ['12. 合规与查重', '批量预筛 · 画面、口播与分镜节奏三维查重'],
+  home: ['✨ 场景首页', '选择下方场景直接开始，右上角可随时切换极简/专业模式与三套主题'],
   analytics: ['2. 爆款模板统计', '真实归档聚合 · 类目指数与 ROI · 框架占比'],
   jobs: ['4. 拆片任务池', '上传视频拆解，查看任务与逐镜产物'],
   reverse: ['5. 拆解与反推', '逐镜画面、爆点分析、人物与场景资产'],
   creative: ['6. 单视频爆款升级', '单条源素材与产品的深度改写'],
-  studio: ['8. AI 创作画布', '节点资产生成与连线流转'],
-  remix: ['9. 千川一键混剪', '选择千川账户、成片时长和视频条数，无需手选分镜，一键智能混剪成片'],
+  studio: ['7. AI 创作画布', '节点资产生成与连线流转'],
+  remix: ['8. 千川一键混剪', '选择千川账户、成片时长和视频条数，无需手选分镜，一键智能混剪成片'],
+  dedup: ['9. 去重与去水印', '本地 FFmpeg 多维视觉/音频/MD5 去重 · 预设与自定义去水印'],
+  ecom: ['10. 电商主图与详情页', 'AI 优化产品卖点 → 人工确认 → 按平台风格批量生图'],
   post: ['9. 千川一键混剪', '选择千川账户、成片时长和视频条数，无需手选分镜，一键智能混剪成片'],
   batch: ['7. 多视频批量升级', '多素材 × 多产品批量裂变与灰度抽检'],
   cloud: ['11. 云端视频库', '封面直显、真实投放指标与审片归档'],
@@ -154,6 +157,9 @@ async function api(path, opts = {}) {
 }
 
 function switchView(name) {
+  const currentView = document.querySelector('.view.active')?.id?.replace(/^view-/, '');
+  if (name === 'studio' && currentView && currentView !== 'studio') state.canvasReturnView = currentView;
+  document.body.classList.toggle('canvas-fullscreen', name === 'studio');
   const navTarget=name==='post'?'remix':name;
   document.querySelectorAll('.nav-item').forEach((b) => b.classList.toggle('active', b.dataset.view === navTarget || (name==='settings' && b.dataset.view==='api')));
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
@@ -163,7 +169,7 @@ function switchView(name) {
   if(name==='compliance'&&typeof renderComplianceAssetOptions==='function')renderComplianceAssetOptions();
   document.dispatchEvent(new CustomEvent('workbench:view',{detail:name}));
 }
-document.addEventListener('click',e=>{const tab=e.target.closest('[data-editing-mode]');if(tab)switchView(tab.dataset.editingMode);});
+document.addEventListener('click',e=>{const back=e.target.closest('[data-canvas-back]');if(back){switchView(state.canvasReturnView||'jobs');return;}const tab=e.target.closest('[data-editing-mode]');if(tab)switchView(tab.dataset.editingMode);});
 
 function switchBdTab(tabName) {
   state.currentBdTab = tabName;
@@ -207,7 +213,7 @@ async function refreshAll() {
       api('/api/canvases').catch(() => ({ items: [], _error: true })),
       api('/api/post/sources').catch(() => ({ items: [], _error: true })),
       api('/api/hot-radar?period=7d&limit=20').catch(() => ({ items: [], total: 0, _error: true })),
-      api('/api/analytics/templates?period=30d').catch(() => ({ categoryTemplates: [], templates: [], _error: true })),
+      api('/api/analytics/templates?'+new URLSearchParams({category:$('analyticsCategory')?.value||'',period:$('analyticsPeriod')?.value||'30d',accountId:$('analyticsAccount')?.value||'',aiTag:$('analyticsAiTag')?.value||''})).catch(() => ({ categoryTemplates: [], templates: [], _error: true })),
       api('/api/compliance/temp-assets').catch(() => ({ items: [], _error: true })),
       api('/api/post/edit-templates').catch(() => ({ items: [], _error: true })),
       api('/api/remix/source-usage').catch(() => ({ sources: [], unmapped: 0, _error: true })),
@@ -239,7 +245,7 @@ async function refreshAll() {
     }
 
     if (health) renderHealth(health);
-    renderRadar(); renderAnalytics();
+    renderRadar(); renderAnalytics(); if (typeof renderDedupAssetOptions === 'function') renderDedupAssetOptions(); if (typeof loadEcomProjects === 'function') loadEcomProjects();
     renderJobs();
     renderJobSelects();
     renderProductSelects();
@@ -1134,7 +1140,7 @@ function renderTopicArchive() {
       '<p><b>评论诱因：</b>' + esc(topic.commentBait || '—') + '</p>' +
       '<p><b>节奏概括：</b>' + esc(topic.pacingSummary || '—') + '</p>' + voiceover +
       '<div class="row-gap"><button class="btn small" data-copy-topic-summary="' + id + '">复制分析摘要</button><button class="btn small" data-copy-topic-formula="' + id + '">复制母公式</button></div></div></details>' +
-      '<div class="row-gap topic-card-actions"><button class="btn small" data-exp-topic="' + id + '">📤 导出分析</button><button class="btn primary small" data-cr-topic="' + id + '">🚀 套用做同款</button>' +
+      '<div class="row-gap topic-card-actions"><button class="btn small" data-copy-topic-formula="' + id + '">📋 复制公式</button><button class="btn small" data-exp-topic="' + id + '">📤 导出</button><button class="btn primary small" data-cr-topic="' + id + '">🚀 套用做同款</button>' +
       '<details class="more-menu"><summary>⋯ 更多</summary><div class="more-menu-panel"><button class="btn small" data-open-topic="' + id + '">查看原片拆解</button><button class="btn small" data-handoff="topic-remix" data-job-id="' + id + '">套用混剪</button><button class="btn small" data-edit-topic-title="' + id + '">修改标题</button><button class="btn small danger ghost" data-del-topic="' + id + '">从爆点库移除</button></div></details></div></article>';
   }).join('');
 
@@ -1551,6 +1557,45 @@ function activeRemixOrder() {
   }
   return (REMIX_FORMULAS[key] || REMIX_FORMULAS.standard).filter(slot=>!state.remixDisabledSlots.includes(slot));
 }
+// Patch in place: polling must not detach a live video or reset its seek state.
+function updateRemixBatches(root, html) {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const key = node => node.nodeType === 1 ? node.getAttribute('data-remix-key') : null;
+  const compatible = (a, b) => a && a.nodeType === b.nodeType && a.nodeName === b.nodeName;
+  function patch(parent, desired) {
+    const previous = [...parent.childNodes];
+    const keyed = new Map(previous.filter(key).map(n => [key(n), n]));
+    const retained = new Set();
+    let cursor = parent.firstChild;
+    for (const incoming of [...desired.childNodes]) {
+      const id = key(incoming);
+      let node = id ? keyed.get(id) : (cursor && !key(cursor) ? cursor : null);
+      if (!compatible(node, incoming)) node = incoming.cloneNode(true);
+      retained.add(node);
+      // Remove obsolete status text before a keyed subtree instead of moving
+      // that subtree (moving an ancestor disconnects its live video).
+      if (id && node.parentNode === parent) {
+        while (cursor && cursor !== node && !key(cursor)) {
+          const next = cursor.nextSibling;
+          cursor.remove();
+          cursor = next;
+        }
+      }
+      if (node !== cursor) parent.insertBefore(node, cursor);
+      if (node.nodeType === 1) {
+        for (const attr of [...node.attributes]) if (!incoming.hasAttribute(attr.name)) node.removeAttribute(attr.name);
+        for (const attr of [...incoming.attributes]) if (node.getAttribute(attr.name) !== attr.value) node.setAttribute(attr.name, attr.value);
+        if (node.nodeName !== 'VIDEO') patch(node, incoming);
+        if (node.nodeName === 'INPUT' && node.type === 'checkbox') node.checked = incoming.checked;
+      } else if (node.nodeValue !== incoming.nodeValue) node.nodeValue = incoming.nodeValue;
+      cursor = node.nextSibling;
+    }
+    for (const node of previous) if (!retained.has(node)) node.remove();
+  }
+  patch(root, template.content);
+}
+
 function renderRemix() {
   if (!$('remixSlots')) return;
   const formula = $('remixFormula');
@@ -1604,11 +1649,11 @@ function renderRemix() {
     const hint = $('remixSourceHint');
     if (hint) hint.textContent = srcs.length ? '共 ' + srcs.length + ' 个素材来源' + (state.remixUnmapped ? ' · ' + state.remixUnmapped + ' 条无来源信息（旧批次）' : '') : '尚无带来源信息的成片';
   }
-  $('remixBatches').innerHTML = state.remixBatches.map(b => {
+  updateRemixBatches($('remixBatches'), state.remixBatches.map(b => {
     const errText = (b.errors || []).map(x => x.error || '').filter(Boolean).join('；');
     const ctrl = (b.status === 'running' || b.status === 'paused') ? '<span class="row-gap" style="margin-left:8px">' + (b.status === 'paused' ? '<button class="btn small" data-remix-ctrl="resume" data-batch="'+esc(b.id)+'">▶ 继续</button>' : '<button class="btn small" data-remix-ctrl="pause" data-batch="'+esc(b.id)+'">⏸ 暂停</button>') + '<button class="btn small danger ghost" data-remix-ctrl="stop" data-batch="'+esc(b.id)+'">⏹ 停止</button></span>' : '';
-    return '<div class="card remix-batch-card"><div class="card-head"><b>'+esc(b.name)+'</b><span>'+esc(statusLabel(b.status))+(b.planningWarning?' · '+esc(b.planningWarning):'')+' · '+(b.done||0)+'/'+(b.total||0)+' 条</span>'+ctrl+'</div><div class="remix-progress-wrap"><progress value="'+(b.progress!=null?b.progress:((b.done||0)/(b.total||1)*100))+'" max="100" style="width:100%"></progress><span class="remix-progress-pct">'+(b.progress!=null?Math.round(b.progress):Math.round((b.done||0)/(b.total||1)*100))+'%</span></div>'+(b.stage?'<div class="muted" style="font-size:11px;margin-top:4px">'+esc(b.stage)+'</div>':'')+(b.instructionSource==='auto'?'<div style="font-size:11px;margin-top:6px;padding:6px 8px;background:#eef6ff;border-radius:6px;color:#1e40af"><b>🧠 AI 自动生成剪辑思路</b>（爆款模板统计 + 自优化学习档案，非人工填写）<div style="margin-top:3px;color:#334155">'+esc(b.instruction||'')+'</div></div>':'')+(errText?'<div class="muted" style="color:#dc2626;margin-top:8px;font-size:12px">'+esc(errText)+'</div>':'')+'<div class="tpl-grid remix-output-grid">'+(b.items||[]).map(it=>{const key=b.id+'|'+it.mp4;const checked=state.remixSelected.has(key);const dur=Number(it.actualDuration||it.duration||0).toFixed(1);return '<article class="card remix-output"><div class="row-gap" style="justify-content:space-between;margin-bottom:6px"><label class="chk" style="display:flex;flex-direction:row;align-items:center;gap:6px;font-size:12px;cursor:pointer"><input type="checkbox" data-remix-select="'+esc(key)+'" '+(checked?'checked':'')+'><b>成片 '+String(it.index).padStart(3,'0')+'</b></label>'+(it.addedToLocal?'<span class="badge ok">已入本地库</span>':'<span class="muted" style="font-size:12px">'+dur+'s '+esc(it.warning||'')+'</span>')+'</div><div class="media-frame"><video controls preload="none" src="/api/remix/file/'+encodeURIComponent(b.id)+'/'+encodeURIComponent(it.mp4)+'"></video></div><div class="row-gap" style="flex-wrap:wrap;margin-top:8px"><a class="btn small" download href="/api/remix/file/'+encodeURIComponent(b.id)+'/'+encodeURIComponent(it.mp4)+'">下载 MP4</a><a class="btn small" href="/api/remix/file/'+encodeURIComponent(b.id)+'/'+encodeURIComponent(it.srt)+'">SRT 字幕</a><a class="btn small" href="/api/remix/file/'+encodeURIComponent(b.id)+'/'+encodeURIComponent(it.draft)+'">剪映草稿</a>'+(it.addedToLocal?'':'<button class="btn small primary" data-remix-add-local="'+esc(key)+'">添加到本地库</button>')+'<button class="btn small danger ghost" data-remix-delete-one="'+esc(key)+'">删除</button></div></article>';}).join('')+'</div></div>';
-  }).join('') || '<div class="empty-box">选择左侧千川账户、成片时长和视频条数，点击「一键智能混剪」，进度与成片会显示在这里。</div>';
+    return '<div class="card remix-batch-card" data-remix-key="batch-'+esc(b.id)+'"><div class="card-head"><b>'+esc(b.name)+'</b><span>'+esc(statusLabel(b.status))+(b.planningWarning?' · '+esc(b.planningWarning):'')+' · '+(b.done||0)+'/'+(b.total||0)+' 条</span>'+ctrl+'</div><div class="remix-progress-wrap"><progress value="'+(b.progress!=null?b.progress:((b.done||0)/(b.total||1)*100))+'" max="100" style="width:100%"></progress><span class="remix-progress-pct">'+(b.progress!=null?Math.round(b.progress):Math.round((b.done||0)/(b.total||1)*100))+'%</span></div>'+(b.stage?'<div class="muted" style="font-size:11px;margin-top:4px">'+esc(b.stage)+'</div>':'')+(b.instructionSource==='auto'?'<div style="font-size:11px;margin-top:6px;padding:6px 8px;background:#eef6ff;border-radius:6px;color:#1e40af"><b>🧠 AI 自动生成剪辑思路</b>（爆款模板统计 + 自优化学习档案，非人工填写）<div style="margin-top:3px;color:#334155">'+esc(b.instruction||'')+'</div></div>':'')+(errText?'<div class="muted" style="color:#dc2626;margin-top:8px;font-size:12px">'+esc(errText)+'</div>':'')+'<div class="tpl-grid remix-output-grid" data-remix-key="outputs">'+(b.items||[]).map(it=>{const key=b.id+'|'+it.mp4;const checked=state.remixSelected.has(key);const dur=Number(it.actualDuration||it.duration||0).toFixed(1);return '<article class="card remix-output" data-remix-key="'+esc(key)+'"><div class="row-gap" style="justify-content:space-between;margin-bottom:6px"><label class="chk" style="display:flex;flex-direction:row;align-items:center;gap:6px;font-size:12px;cursor:pointer"><input type="checkbox" data-remix-select="'+esc(key)+'" '+(checked?'checked':'')+'><b>成片 '+String(it.index).padStart(3,'0')+'</b></label>'+(it.addedToLocal?'<span class="badge ok">已入本地库</span>':'<span class="muted" style="font-size:12px">'+dur+'s '+esc(it.warning||'')+'</span>')+'</div><div class="media-frame"><video controls preload="none" src="/api/remix/file/'+encodeURIComponent(b.id)+'/'+encodeURIComponent(it.mp4)+'"></video></div><div class="row-gap" style="flex-wrap:wrap;margin-top:8px"><a class="btn small" download href="/api/remix/file/'+encodeURIComponent(b.id)+'/'+encodeURIComponent(it.mp4)+'">下载 MP4</a><a class="btn small" href="/api/remix/file/'+encodeURIComponent(b.id)+'/'+encodeURIComponent(it.srt)+'">SRT 字幕</a><a class="btn small" href="/api/remix/file/'+encodeURIComponent(b.id)+'/'+encodeURIComponent(it.draft)+'">剪映草稿</a>'+(it.addedToLocal?'':'<button class="btn small primary" data-remix-add-local="'+esc(key)+'">添加到本地库</button>')+'<button class="btn small danger ghost" data-remix-delete-one="'+esc(key)+'">删除</button></div></article>';}).join('')+'</div></div>';
+  }).join('') || '<div class="empty-box">在下方选好千川账户、时长与视频条数，点击「🥢 一键智能混剪」，进度与成片会显示在这里。</div>');
   const hasRunningRemix = (state.remixBatches || []).some(b => b.status === 'running' || b.status === 'paused');
   if (hasRunningRemix && !state._remixPollTimer) {
     state._remixPollTimer = setTimeout(async () => {
@@ -1930,7 +1975,7 @@ async function aiSuggestSingle(avoid) {
       b.classList.add('active');
       toast('已填入选题，可直接微调或点击生成');
     }));
-    $('btnThemeToBatch').hidden = false;
+    if ($('btnThemeToBatch')) $('btnThemeToBatch').hidden = false;
     toast('已生成 ' + items.length + ' 条，点选一条填入，或一键追加到批量队列');
   } catch (err) {
     const msg = `拆解失败：${err.message || '未知错误'}`;
@@ -1955,7 +2000,7 @@ function resetSingleSuggestions() {
 $('crSourceJob')?.addEventListener('change', resetSingleSuggestions);
 $('crProduct')?.addEventListener('change', resetSingleSuggestions);
 $('btnGoBatchUpgrade')?.addEventListener('click', () => switchView('batch'));
-$('btnThemeToBatch').addEventListener('click', async () => {
+$('btnThemeToBatch')?.addEventListener('click', async () => {
   const items = state.suggestedThemes || [];
   if (!items.length) return toast('请先 AI 推荐选题');
   const jid = $('crSourceJob').value;
@@ -1999,6 +2044,7 @@ $('btnGenCreativeAi').addEventListener('click', async () => {
       body: JSON.stringify({
         mode: 'ai', sourceJobId, newTheme, targetDuration,
         productId: $('crProduct').value, targetEngine: $('crEngine').value,
+        targetPlatform: $('crPlatform')?.value || 'douyin',
         targetShots: Number($('crTargetShots').value || 0), creativeDirection,
       }),
     });
@@ -2800,10 +2846,51 @@ $('btnStartBatch')?.addEventListener('click', async () => {
 // ---------------- 6. 云端视频管理平台（双库分离 + 千川多账户隔离 + 主题类型框架 + 是否AI + 周期同步） ----------------
 function renderCloudAccounts() {
   const sel = $('cloudAccountSelect');
-  const opts = ['<option value="all">全部账户（汇总视图）</option>'].concat(
-    (state.cloudAccounts || []).map((a) => `<option value="${esc(a.id)}">${esc(a.name)}（${esc(a.id.slice(-6))}）</option>`)
+  const globalSel = $('globalQcAccount');
+  const roleSel = $('globalQcRole');
+  if (roleSel && !state._qcRoleInit) {
+    state._qcRoleInit = true;
+    const savedRole = localStorage.getItem('director.cloud.accountRole') || 'shop';
+    roleSel.value = (savedRole === 'talent' || savedRole === 'shop') ? savedRole : 'shop';
+  }
+  const qcAssets = (state.cloudAssets || []).filter((x) => {
+    const v = x.vault || (String(x.sourceKey || '').startsWith('upload:') ? 'local_uploads' : 'qianchuan');
+    return v === 'qianchuan';
+  });
+  const countByAid = new Map();
+  for (const x of qcAssets) {
+    const aid = String(x.accountId || (String(x.sourceKey || '').startsWith('qc:') ? '1870961139812364' : ''));
+    if (aid) countByAid.set(aid, (countByAid.get(aid) || 0) + 1);
+  }
+  const activeRole = roleSel?.value || localStorage.getItem('director.cloud.accountRole') || 'shop';
+  const allAccounts = state.cloudAccounts || [];
+  const roleFiltered = allAccounts.filter((a) => (a.role || 'shop') === activeRole);
+  const visibleAccounts = roleFiltered.length ? roleFiltered : allAccounts;
+  const opts = [`<option value="all">全部账户（汇总 · ${qcAssets.length} 条）</option>`].concat(
+    visibleAccounts.map((a) => {
+      const cnt = countByAid.get(String(a.id)) || 0;
+      const roleTag = a.role === 'talent' ? '[达人]' : '[店铺]';
+      return `<option value="${esc(a.id)}">${roleTag} ${esc(a.name)} · ${cnt} 条（${esc(a.id.slice(-6))}）</option>`;
+    })
   );
-  if(sel){sel.innerHTML=opts.join('');sel.value=state.cloudAccountId||'1870961139812364';}
+  const target = state.cloudAccountId || '1870961139812364';
+  [sel, globalSel].forEach((el) => {
+    if (!el) return;
+    el.innerHTML = opts.join('');
+    el.value = [...el.options].some((o) => o.value === target) ? target : ((visibleAccounts?.[0]?.id) || 'all');
+  });
+  if (globalSel) state.cloudAccountId = globalSel.value;
+  else if (sel) state.cloudAccountId = sel.value;
+  const analyticsSel = $('analyticsAccount');
+  if (analyticsSel && state.cloudAccountId && state.cloudAccountId !== 'all' && [...analyticsSel.options].some((o) => o.value === state.cloudAccountId)) {
+    analyticsSel.value = state.cloudAccountId;
+  }
+  ['postStorageAccount','remixStorageAccount','remixSourceAccount'].forEach(id=>{
+    const el=$(id);
+    if(!el)return;
+    el.innerHTML=visibleAccounts.map(a=>`<option value="${esc(a.id)}">${esc(a.name)} · ${esc(a.id)}</option>`).join('')||'<option value="">暂无千川账户</option>';
+    if(state.cloudAccountId&&state.cloudAccountId!=='all'&&[...el.options].some(o=>o.value===state.cloudAccountId))el.value=state.cloudAccountId;
+  });
   ['postStorageAccount','remixStorageAccount'].forEach(id=>{const accountSelect=$(id);if(!accountSelect)return;const prior=accountSelect.value;accountSelect.innerHTML=(state.cloudAccounts||[]).map(a=>`<option value="${esc(a.id)}">${esc(a.name)} · ${esc(a.id)}</option>`).join('')||'<option value="">暂无千川账户</option>';if(prior&&[...accountSelect.options].some(o=>o.value===prior))accountSelect.value=prior;});
   const sourceSelect=$('remixSourceAccount');if(sourceSelect){const prior=sourceSelect.value;sourceSelect.innerHTML=(state.cloudAccounts||[]).map(a=>'<option value="'+esc(a.id)+'">'+esc(a.name)+' · '+esc(a.id)+'</option>').join('')||'<option value="">暂无千川账户</option>';if(prior&&[...sourceSelect.options].some(o=>o.value===prior))sourceSelect.value=prior;else if(state.cloudAccountId&&[...sourceSelect.options].some(o=>o.value===state.cloudAccountId))sourceSelect.value=state.cloudAccountId;}
 }
@@ -2813,7 +2900,8 @@ const STORYBOARD_SLOT_LABELS={hook:'钩子',pain:'痛点',demo:'核心卖点',sc
 function renderStoryboardVault(){
   const grid=$('cloudAssetGrid'),items=(state.remixClips||[]).filter(x=>(x.mediaKind||x.kind||'video')==='video');
   if(!grid)return;
-  $('cloudAccountSelect').hidden=true;$('cloudPeriodBar').hidden=true;$('cloudFilterDrawer').hidden=true;$('btnToggleCloudFilters').hidden=true;$('btnCloudPrimaryAction').hidden=true;$('cloudBatchToolbar').hidden=true;$('storyboardFilters').hidden=false;$('cloudPager').hidden=true;
+  $('cloudAccountSelect').hidden=true;$('cloudPeriodBar').hidden=true;$('cloudFilterDrawer').hidden=true;$('btnToggleCloudFilters').hidden=true;$('btnCloudPrimaryAction').hidden=true;$('cloudBatchToolbar').hidden=false;$('storyboardFilters').hidden=false;$('cloudPager').hidden=true;
+  state.storyboardSelection = state.storyboardSelection || new Set();
   const accountSel=$('storyboardAccountFilter'),sourceSel=$('storyboardSourceFilter');
   const accounts=[...new Set(items.map(x=>x.accountName||'未归属账户'))].sort();const sources=[...new Set(items.map(x=>x.sourceFileName||'来源文件未记录'))].sort();
   const oldAccount=accountSel.value,oldSource=sourceSel.value;
@@ -2823,27 +2911,65 @@ function renderStoryboardVault(){
   const term=($('cloudSearch')?.value||'').trim().toLowerCase(),slot=$('storyboardSlotFilter').value,account=accountSel.value,source=sourceSel.value;
   const filtered=items.filter(x=>(!account||(x.accountName||'未归属账户')===account)&&(!source||(x.sourceFileName||'来源文件未记录')===source)&&(!slot||x.slot===slot)&&(!term||[x.title,x.accountName,x.sourceFileName,x.slot].join(' ').toLowerCase().includes(term)));
   $('cloudKpis').innerHTML=[['混剪素材',items.length],['千川账号',new Set(items.map(x=>x.accountName).filter(Boolean)).size],['来源文件',new Set(items.map(x=>x.sourceFileName).filter(Boolean)).size],['可用槽位',new Set(items.map(x=>x.slot)).size]].map(([l,v])=>'<div class="kpi"><div class="v">'+v+'</div><div class="l">'+l+'</div></div>').join('');
-  if(!filtered.length){grid.innerHTML='<div class="empty-box" style="grid-column:1/-1">暂无符合条件的混剪素材。先在混剪工作台切镜或从素材库导入，素材会自动归档到这里。</div>';return;}
-  const groups=new Map();for(const x of filtered){const a=x.accountName||'未归属账户',s=x.sourceFileName||'来源文件未记录';if(!groups.has(a))groups.set(a,new Map());if(!groups.get(a).has(s))groups.get(a).set(s,[]);groups.get(a).get(s).push(x);}
-  grid.innerHTML=[...groups].map(([a,files])=>'<details class="card storyboard-account-group" open><summary><b>👤 '+esc(a)+'</b><span class="badge">'+[...files.values()].reduce((n,x)=>n+x.length,0)+' 个素材</span></summary>'+[...files].map(([file,rows])=>'<details class="card storyboard-source-group" open><summary>🎞️ '+esc(file)+' <span class="badge blue">'+rows.length+' 个素材</span></summary><div class="tpl-grid">'+rows.map(x=>'<article class="card storyboard-shot-card" data-shot-card="'+esc(x.id)+'"><div class="media-frame"><video controls preload="none" src="/api/media-source/'+encodeURIComponent(x.id)+'" poster="/api/media-thumb/'+encodeURIComponent(x.id)+'"></video></div><b>'+esc(x.title||x.id)+'</b><div class="row-gap" style="flex-wrap:wrap"><span class="badge">账号：'+esc(x.accountName||'未归属账户')+'</span><span class="badge blue">来源：'+esc(x.sourceFileName||'来源文件未记录')+'</span></div><div class="form-grid" style="grid-template-columns:1fr 1fr"><label><span>槽位</span><select class="select" data-shot-slot>'+Object.entries(STORYBOARD_SLOT_LABELS).map(([k,v])=>'<option value="'+k+'" '+(x.slot===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label><span>素材名称</span><input class="input" data-shot-title value="'+esc(x.title||'')+'"></label><label><span>入点（秒）</span><input class="input" type="number" min="0" step="0.1" data-shot-start value="'+Number(x.start??x.inSec??0)+'"></label><label><span>出点（秒）</span><input class="input" type="number" min="0" step="0.1" data-shot-end value="'+Number(x.end??x.outSec??0)+'"></label></div><div class="row-gap"><button class="btn small" data-shot-save="'+esc(x.id)+'">保存素材</button><button class="btn small" data-shot-post="'+esc(x.id)+'">送入精剪</button><button class="btn small" data-shot-remix="'+esc(x.id)+'">在混剪中使用</button><button class="btn small danger" data-shot-delete="'+esc(x.id)+'">删除素材</button></div></article>').join('')+'</div></details>').join('')+'</details>').join('');
+  if(!filtered.length){grid.innerHTML='<div class="empty-box" style="grid-column:1/-1">暂无符合条件的混剪素材。精剪后点「保存到混剪素材库」或在混剪工作台切镜入池后，素材会按卡片网格展示在这里。</div>';return;}
+  grid.innerHTML=filtered.map(x=>{
+    const slotLabel=STORYBOARD_SLOT_LABELS[x.slot]||x.slot||'核心卖点';
+    const accLabel=x.accountName||'未归属账户';
+    const srcLabel=x.sourceFileName||'精剪保存素材';
+    const title=x.title||x.id;
+    const sbAuditBadge=x.complianceStatus==='pass'||x.reviewStatus==='已过审'?'<span class="badge ok">✅ 审核通过</span>':(x.complianceStatus==='risk'||x.reviewStatus==='有风险'?'<span class="badge warn">⚠️ 有风险</span>':'<span class="badge">待检验</span>');
+    const sbRiskBox=(x.complianceIssues||[]).length?'<div class="truth-banner warn" style="font-size:11.5px;margin:4px 0">'+x.complianceIssues.map(is=>'<div><b>⚠️ '+esc(is.quote||is.title)+'</b>：'+esc(is.reason||is.suggestion)+(is.safeReplacements?.length?'<br><span style="color:#0f766e">可替换为：'+esc(is.safeReplacements.join(' / '))+'</span>':'')+'</div>').join('')+'</div>':'';
+    return `<details class="card cloud-asset-fold" data-shot-card="${esc(x.id)}" open>
+      <summary class="cloud-asset-summary">
+        <input type="checkbox" data-shot-select="${esc(x.id)}" ${state.storyboardSelection.has(String(x.id))?'checked':''} onclick="event.stopPropagation()" aria-label="选择素材">
+        <span class="badge blue">${esc(slotLabel)}</span>
+        ${sbAuditBadge}
+        <span class="badge ok">${esc(accLabel)}</span>
+        <span class="badge" title="${esc(srcLabel)}">${esc(srcLabel.slice(0,22))}</span>
+        <b title="${esc(title)}">${esc(title)}</b>
+        <span class="fold-arrow">展开 ▾</span>
+      </summary>
+      <div class="cloud-asset-detail">
+        <div class="media-frame"><video controls preload="none" src="/api/media-source/${encodeURIComponent(x.id)}" poster="/api/media-thumb/${encodeURIComponent(x.id)}"></video></div>
+        ${sbRiskBox}
+        <b style="font-size:13px">${esc(title)}</b>
+        <div class="form-grid" style="grid-template-columns:1fr 1fr">
+          <label><span>槽位</span><select class="select" data-shot-slot>${Object.entries(STORYBOARD_SLOT_LABELS).map(([k,v])=>`<option value="${k}" ${x.slot===k?'selected':''}>${v}</option>`).join('')}</select></label>
+          <label><span>素材名称</span><input class="input" data-shot-title value="${esc(x.title||'')}"></label>
+          <label><span>入点（秒）</span><input class="input" type="number" min="0" step="0.1" data-shot-start value="${Number(x.start??x.inSec??0)}"></label>
+          <label><span>出点（秒）</span><input class="input" type="number" min="0" step="0.1" data-shot-end value="${Number(x.end??x.outSec??0)}"></label>
+        </div>
+        <div class="row-gap" style="flex-wrap:wrap">
+          <button class="btn small primary" data-shot-save="${esc(x.id)}">保存素材</button>
+          <button class="btn small" data-shot-post="${esc(x.id)}">送入精剪</button>
+          <button class="btn small" data-shot-remix="${esc(x.id)}">在混剪中使用</button>
+          <button class="btn small danger ghost" data-shot-delete="${esc(x.id)}">删除素材</button>
+        </div>
+      </div>
+    </details>`;
+  }).join('');
+  grid.querySelectorAll('[data-shot-select]').forEach((box)=>box.addEventListener('change',()=>{const id=String(box.dataset.shotSelect);if(box.checked)state.storyboardSelection.add(id);else state.storyboardSelection.delete(id);syncCloudSelectionUi();}));
   grid.querySelectorAll('[data-shot-save]').forEach(b=>b.addEventListener('click',async()=>{const card=b.closest('[data-shot-card]');try{await api('/api/remix/clips/'+encodeURIComponent(b.dataset.shotSave),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:card.querySelector('[data-shot-title]').value,slot:card.querySelector('[data-shot-slot]').value,start:Number(card.querySelector('[data-shot-start]').value||0),end:Number(card.querySelector('[data-shot-end]').value||0)})});await refreshAll();toast('混剪素材信息已保存');}catch(e){toast(e.message,5000);}}));
-  grid.querySelectorAll('[data-shot-delete]').forEach(b=>b.addEventListener('click',async()=>{if(!confirm('删除这个混剪素材？来源原视频保留。'))return;try{await api('/api/remix/clips/'+encodeURIComponent(b.dataset.shotDelete),{method:'DELETE'});await refreshAll();toast('混剪素材已删除');}catch(e){toast(e.message,5000);}}));
+  grid.querySelectorAll('[data-shot-delete]').forEach(b=>b.addEventListener('click',async()=>{if(!confirm('删除这个混剪素材？来源原视频保留。'))return;try{await api('/api/remix/clips/'+encodeURIComponent(b.dataset.shotDelete),{method:'DELETE'});state.storyboardSelection.delete(String(b.dataset.shotDelete));await refreshAll();toast('混剪素材已删除');}catch(e){toast(e.message,5000);}}));
   grid.querySelectorAll('[data-shot-post]').forEach(b=>b.addEventListener('click',()=>{const x=items.find(v=>String(v.id)===String(b.dataset.shotPost));if(!x)return;state.postSegments||=[];state.postSegments.push({slot:x.slot||'demo',clipId:x.id,inSec:0,outSec:0,duration:Number(x.duration||3),motion:'快切卡点',voiceover:'',soundEffect:'',soundEffectHint:'',transition:'fade',subtitle:''});renderPostStudio();switchView('post');toast('混剪素材已插入精剪时间轴');}));
   grid.querySelectorAll('[data-shot-remix]').forEach(b=>b.addEventListener('click',()=>{switchView('remix');toast('素材已在混剪槽位池中，可勾选参与批次');}));
+  syncCloudSelectionUi();
 }
 
 function syncCloudSelectionUi() {
+  const isSb = state.cloudVault === 'storyboard';
   const toggle = $('cloudSelectPage');
-  const boxes = [...document.querySelectorAll('#cloudAssetGrid [data-cv-select]')];
+  const boxes = [...document.querySelectorAll(isSb ? '#cloudAssetGrid [data-shot-select]' : '#cloudAssetGrid [data-cv-select]')];
+  const selSet = isSb ? (state.storyboardSelection = state.storyboardSelection || new Set()) : state.cloudSelection;
   const selectedOnPage = boxes.filter((box) => box.checked).length;
   if (toggle) {
     toggle.disabled = boxes.length === 0;
     toggle.checked = boxes.length > 0 && selectedOnPage === boxes.length;
     toggle.indeterminate = selectedOnPage > 0 && selectedOnPage < boxes.length;
   }
-  if ($('cloudSelectionCount')) $('cloudSelectionCount').textContent = '已选 ' + state.cloudSelection.size + ' 条';
-  if ($('btnCloudBatchDelete')) $('btnCloudBatchDelete').disabled = state.cloudSelection.size === 0;
-  if ($('btnCloudBatchAudit')) $('btnCloudBatchAudit').disabled = state.cloudSelection.size === 0;
+  if ($('cloudSelectionCount')) $('cloudSelectionCount').textContent = '已选 ' + selSet.size + ' 条';
+  if ($('btnCloudBatchDelete')) $('btnCloudBatchDelete').disabled = selSet.size === 0;
+  if ($('btnCloudBatchAudit')) { $('btnCloudBatchAudit').hidden = isSb; $('btnCloudBatchAudit').disabled = selSet.size === 0; }
 }
 
 function renderCloudVault() {
@@ -2855,21 +2981,41 @@ function renderCloudVault() {
   if(vault==='storyboard'){renderStoryboardVault();return;}
   if (vault === 'creative_plans') {
     $('storyboardFilters').hidden = true; $('cloudBatchToolbar').hidden = true; $('cloudAccountSelect').hidden = true; $('btnCloudPrimaryAction').hidden = true; $('btnToggleCloudFilters').hidden = true;
-    const list = state.creatives || [];
+    const list = [...(state.creatives || [])].sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
     if (!list.length) {
-      grid.innerHTML = '<div class="empty-box">暂无升级方案，在「AI 爆款升级」生成后会自动保存在这里。</div>';
+      grid.innerHTML = '<div class="empty-box" style="grid-column:1/-1">暂无升级方案，在「单视频爆款升级」生成 AI 故事脚本后会自动保存并标注时间。</div>';
       return;
     }
+    const formatPlanTime = (c) => String(c.updatedAt || c.createdAt || '').replace('T', ' ').slice(0, 16) || '时间未记录';
+    const extractPlanScript = (c) => {
+      const parts = [];
+      if (c.hook) parts.push('【开场钩子】' + c.hook);
+      if (c.story || c.script || c.fullScript || c.voiceover) parts.push(String(c.story || c.script || c.fullScript || c.voiceover));
+      const shots = Array.isArray(c.shots) ? c.shots : (Array.isArray(c.storyboard) ? c.storyboard : (Array.isArray(c.segments) ? c.segments : []));
+      if (shots.length) {
+        parts.push(shots.map((s, idx) => `${idx + 1}. [${s.role || s.slot || '镜头'}] ${s.voiceover || s.copy || s.subtitle || s.description || s.visual || ''}`).join('\n'));
+      }
+      if (!parts.length && (c.direction || c.summary || c.upgradeNotes)) {
+        parts.push(String(c.direction || c.summary || c.upgradeNotes));
+      }
+      return parts.filter(Boolean).join('\n\n') || '（点击下方「查看方案详情」查看完整 AI 升级脚本）';
+    };
     grid.innerHTML = list.map((c) => `
-      <div class="cloud-card" style="padding:14px;display:flex;flex-direction:column;gap:8px">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-          <span class="badge blue">${esc(c.category || c.targetEngine || '升级方案')}</span>
-          <span class="muted" style="font-size:11px">${esc((c.createdAt || '').slice(0, 10))}</span>
+      <details class="card cloud-asset-fold" open>
+        <summary class="cloud-asset-summary">
+          <span class="badge blue">${esc(c.category || c.targetEngine || 'AI 升级方案')}</span>
+          <span class="badge">🕒 ${esc(formatPlanTime(c))}</span>
+          <b title="${esc(c.title || '未命名升级方案')}">${esc(c.title || '未命名升级方案')}</b>
+          <span class="fold-arrow">展开 ▾</span>
+        </summary>
+        <div class="cloud-asset-detail">
+          <div class="muted" style="font-size:12px">选题：${esc(c.theme || c.topic || '—')}</div>
+          <pre style="margin:4px 0;padding:10px;border-radius:8px;background:#f8fafc;border:1px solid var(--line);font-size:12px;line-height:1.55;white-space:pre-wrap;max-height:220px;overflow:auto;font-family:inherit">${esc(extractPlanScript(c))}</pre>
+          <div class="row-gap">
+            <button type="button" class="btn small primary" data-open-cr="${esc(c.id)}">查看方案详情</button>
+          </div>
         </div>
-        <div style="font-weight:700;font-size:13.5px">${esc(c.title || '未命名升级方案')}</div>
-        <div class="muted" style="font-size:12px">选题：${esc(c.theme || c.topic || '—')}</div>
-        <button type="button" class="btn small" data-open-cr="${esc(c.id)}" style="margin-top:auto">查看方案详情</button>
-      </div>
+      </details>
     `).join('');
     grid.querySelectorAll('[data-open-cr]').forEach((btn) => btn.addEventListener('click', () => {
       const found = list.find((x) => x.id === btn.dataset.openCr);
@@ -2881,8 +3027,11 @@ function renderCloudVault() {
   if($('cloudSelectionCount'))$('cloudSelectionCount').textContent='已选 '+state.cloudSelection.size+' 条';
   if ($('cloudPeriodBar')) $('cloudPeriodBar').hidden = vault !== 'qianchuan';
   if ($('cloudAccountSelect')) $('cloudAccountSelect').hidden = vault !== 'qianchuan';
-  if ($('btnCloudPrimaryAction')) {
-    $('btnCloudPrimaryAction').textContent = vault === 'local_uploads' ? '⬆️ 上传自拍/成片到本地库' : '🔄 同步千川';
+  if ($('btnCloudPrimaryAction') && !state.cloudSyncing) {
+    const activeAidBtn = state.cloudAccountId || '1870961139812364';
+    $('btnCloudPrimaryAction').textContent = vault === 'local_uploads'
+      ? '⬆️ 批量上传到本地库'
+      : (activeAidBtn === 'all' ? '🔄 同步全部账号' : '🔄 同步当前账号');
   }
 
   const activeAid = state.cloudAccountId || '1870961139812364';
@@ -2925,10 +3074,15 @@ function renderCloudVault() {
     if (aiFilter !== '全部' && (it.aiTag || '待标记') !== aiFilter) return false;
     if (rFilter !== '全部' && it.reviewStatus !== rFilter) return false;
     const audit = it.complianceAudit;
-    if (complianceFilter === '未审' && audit) return false;
-    if (complianceFilter === '高风险' && !(audit?.counts?.high > 0)) return false;
-    if (complianceFilter === '需复核' && !(audit && (audit.counts?.medium > 0 || audit.status === 'review'))) return false;
-    if (complianceFilter === '未发现' && !(audit && !(audit.counts?.high > 0) && !(audit.counts?.medium > 0))) return false;
+    const issues = it.complianceIssues || [];
+    const isChecked = Boolean(audit || it.complianceStatus === 'pass' || it.complianceStatus === 'risk' || it.complianceCheckedAt);
+    const hasHigh = Boolean((audit?.counts?.high > 0) || issues.some((x) => x.severity === 'high'));
+    const hasMedium = Boolean((audit?.counts?.medium > 0) || audit?.status === 'review' || issues.some((x) => x.severity === 'medium'));
+    const isPass = Boolean(it.complianceStatus === 'pass' || (audit && !hasHigh && !hasMedium));
+    if (complianceFilter === '未审' && isChecked) return false;
+    if (complianceFilter === '高风险' && !hasHigh) return false;
+    if (complianceFilter === '需复核' && !(hasMedium || (it.complianceStatus === 'risk' && !hasHigh))) return false;
+    if (complianceFilter === '未发现' && !isPass) return false;
     if (minCost > 0 && Number(it.qcCost || 0) < minCost) return false;
     if (minRoi > 0 && Number(it.qcRoi || 0) < minRoi) return false;
     if (min3s > 0 && Number(it.qcPlay3s || 0) < min3s) return false;
@@ -2983,19 +3137,23 @@ function renderCloudVault() {
         </summary>
         <div class="cloud-card-body">
           <div class="media-frame">
-            ${it.mediaKind === 'video' && it.previewUrl
-              ? `<video src="${esc(it.previewUrl)}" ${`poster="${esc(it.posterUrl || '/api/media-thumb/'+encodeURIComponent(it.id))}"`} controls preload="none"></video>`
-              : (it.mediaKind === 'audio' && it.previewUrl ? `<audio src="${esc(it.previewUrl)}" controls preload="none"></audio>` : (it.previewUrl ? `<img loading="lazy" src="${esc(it.previewUrl)}" alt="">` : '<div class="empty-box" style="border:0;height:100%;display:grid;place-items:center">无预览</div>'))
-            }
+            ${it.previewUrl || it.downloadUrl
+              ? (it.mediaKind === 'video'
+                ? `<video src="/api/media-source/${encodeURIComponent(it.id)}" poster="/api/media-thumb/${encodeURIComponent(it.id)}" controls preload="none"></video>`
+                : (it.mediaKind === 'audio'
+                  ? `<audio src="/api/media-source/${encodeURIComponent(it.id)}" controls preload="none"></audio>`
+                  : `<img loading="lazy" src="/api/media-source/${encodeURIComponent(it.id)}" alt="">`))
+              : '<div class="empty-box" style="border:0;height:100%;display:grid;place-items:center">无预览</div>'}
           </div>
           <div class="card-title-2" title="${esc(displayTitle)}">${esc(displayTitle)}</div>
+          ${(it.complianceIssues || []).length ? `<div class="truth-banner warn" style="font-size:11.5px;margin:4px 0">${it.complianceIssues.map((is) => `<div><b>⚠️ ${esc(is.quote || is.title)}</b>：${esc(is.reason || is.suggestion)}${is.safeReplacements?.length ? `<br><span style="color:#0f766e">过审可替换为：${esc(is.safeReplacements.join(' / '))}</span>` : ''}</div>`).join('')}</div>` : ''}
           <div class="cloud-metrics-4">${[['消耗',it.qcCost==null?'—':'¥'+metric(it.qcCost)],['ROI',metric(it.qcRoi)],['3s完播',it.qcPlay3s==null?'—':metric(Number(it.qcPlay3s)<=1?Number(it.qcPlay3s)*100:it.qcPlay3s,1)+'%'],['5s完播',it.qcPlay5s==null?'—':metric(Number(it.qcPlay5s)<=1?Number(it.qcPlay5s)*100:it.qcPlay5s,1)+'%']].map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>
           ${it.qcMetricSource?`<small class="muted">完播率来源：${esc(it.qcMetricSource)}</small>`:''}
           ${it.topicTag ? `<div class="card-tags-1" title="${esc(it.topicTag)}">${esc(it.topicTag)}</div>` : ''}
           <div class="row-gap" style="flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);gap:6px">
             <button class="btn small" data-cv-review="已过审" data-cv-id="${esc(it.id)}">过审</button>
             <button class="btn small" data-cv-review="需返工" data-cv-id="${esc(it.id)}">返工</button>
-            ${it.downloadUrl ? `<a class="btn small ghost" href="${esc(it.downloadUrl)}" target="_blank" download>下载</a>` : ''}
+            ${it.downloadUrl ? `<a class="btn small ghost" href="/api/media-source/${encodeURIComponent(it.id)}" download>下载</a>` : ''}
             <button class="btn small danger" data-cv-del="${esc(it.id)}">删除素材</button>
             <button class="btn small" data-handoff="audit" data-asset-id="${esc(it.id)}">🛡️ 合规+查重</button>
           </div>
@@ -3054,14 +3212,20 @@ function renderCloudVault() {
 }
 
 async function syncQianchuanByPeriod(manualTrigger = true) {
-  const accountId = state.cloudAccountId === 'all' ? '1870961139812364' : (state.cloudAccountId || '1870961139812364');
+  if (state.cloudSyncing) return toast('千川素材正在同步中，请稍候…');
+  const accountId = state.cloudAccountId || '1870961139812364';
+  const accObj = (state.cloudAccounts || []).find((a) => String(a.id) === String(accountId));
+  const accLabel = accountId === 'all' ? '全部千川账户' : (accObj?.name || accountId);
   const period = $('cloudPeriod')?.value || '7d';
   const startDate = $('cloudStartDate')?.value || '';
   const endDate = $('cloudEndDate')?.value || '';
-  const maxCount = manualTrigger ? Number($('cloudSyncLimit')?.value || 500) : 500;
+  const maxCount = manualTrigger ? Number($('cloudSyncLimit')?.value || 100) : 100;
   if (period === 'custom' && (!startDate || !endDate)) return toast('请选择自定义起止日期');
   const notice = $('cloudPeriodNotice');
-  if (notice) notice.textContent = `正在同步账户 ${accountId} · ${period}（上限 ${maxCount} 条）…`;
+  const primaryBtn = $('btnCloudPrimaryAction');
+  state.cloudSyncing = true;
+  if (primaryBtn) { primaryBtn.disabled = true; primaryBtn.textContent = '⏳ 同步中…'; }
+  if (notice) notice.textContent = `正在抓取【${accLabel}】· ${period}（上限 ${maxCount} 条）…`;
   try {
     const res = await api('/api/cloud/sync-qianchuan', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -3069,10 +3233,14 @@ async function syncQianchuanByPeriod(manualTrigger = true) {
     });
     if (notice) notice.textContent = res.notice || `已同步 ${res.periodLabel}`;
     await refreshAll();
-    toast(res.live ? `✅ 已实时同步 ${res.periodLabel}（共 ${res.total} 条）` : (res.notice || '已刷新'), 4500);
+    toast(res.live ? `✅ ${res.notice || ('已实时同步 ' + res.periodLabel + '（共 ' + res.total + ' 条）')}` : (res.notice || '已刷新'), 5000);
   } catch (err) {
     if (notice) notice.textContent = err.message;
     toast(err.message, 5000);
+  } finally {
+    state.cloudSyncing = false;
+    if (primaryBtn) primaryBtn.disabled = false;
+    renderCloudVault();
   }
 }
 
@@ -3084,15 +3252,137 @@ document.querySelectorAll('#cloudVaultTabs .tab').forEach((t) => t.addEventListe
 $('storyboardAccountFilter')?.addEventListener('change',renderCloudVault);
 $('storyboardSourceFilter')?.addEventListener('change',renderCloudVault);
 $('storyboardSlotFilter')?.addEventListener('change',renderCloudVault);
-$('cloudSelectPage')?.addEventListener('change',()=>{document.querySelectorAll('#cloudAssetGrid [data-cv-select]').forEach(input=>{const id=String(input.dataset.cvSelect);input.checked=$('cloudSelectPage').checked;if(input.checked)state.cloudSelection.add(id);else state.cloudSelection.delete(id);});syncCloudSelectionUi();});
-$('btnCloudBatchDelete')?.addEventListener('click',async()=>{const ids=[...state.cloudSelection];if(!ids.length)return toast('先勾选要删除的素材');if(!confirm('将从云库移除 '+ids.length+' 条素材，并清理未被其他素材引用的本地缓存文件。继续？'))return;const button=$('btnCloudBatchDelete');button.disabled=true;try{const result=await api('/api/cloud/assets/batch-delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids,deleteLocalFile:true})});state.cloudSelection.clear();await refreshAll();toast('已删除 '+result.deletedCount+' 条，释放 '+result.freedMB+' MB');}catch(e){toast(e.message,6000);}finally{button.disabled=false;}});
+$('cloudSelectPage')?.addEventListener('change',()=>{
+  const isSb=state.cloudVault==='storyboard';
+  const selSet=isSb?(state.storyboardSelection=state.storyboardSelection||new Set()):state.cloudSelection;
+  document.querySelectorAll(isSb?'#cloudAssetGrid [data-shot-select]':'#cloudAssetGrid [data-cv-select]').forEach(input=>{
+    const id=String(isSb?input.dataset.shotSelect:input.dataset.cvSelect);
+    input.checked=$('cloudSelectPage').checked;
+    if(input.checked)selSet.add(id);else selSet.delete(id);
+  });
+  syncCloudSelectionUi();
+});
+$('btnCloudBatchDelete')?.addEventListener('click',async()=>{
+  if(state.cloudVault==='storyboard'){
+    const ids=[...(state.storyboardSelection||[])];
+    if(!ids.length)return toast('先勾选要删除的混剪素材');
+    if(!confirm('确定批量删除已选的 '+ids.length+' 条混剪素材？来源原视频保留。'))return;
+    const button=$('btnCloudBatchDelete');button.disabled=true;
+    let okN=0;
+    try{
+      for(const id of ids){
+        await api('/api/remix/clips/'+encodeURIComponent(id),{method:'DELETE'}).then(()=>{okN++;state.storyboardSelection.delete(id);}).catch(()=>{});
+      }
+      await refreshAll();
+      toast('已批量删除 '+okN+' 条混剪素材');
+    }finally{button.disabled=false;syncCloudSelectionUi();}
+    return;
+  }
+  const ids=[...state.cloudSelection];if(!ids.length)return toast('先勾选要删除的素材');if(!confirm('将从云库移除 '+ids.length+' 条素材，并清理未被其他素材引用的本地缓存文件。继续？'))return;const button=$('btnCloudBatchDelete');button.disabled=true;try{const result=await api('/api/cloud/assets/batch-delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids,deleteLocalFile:true})});state.cloudSelection.clear();await refreshAll();toast('已删除 '+result.deletedCount+' 条，释放 '+result.freedMB+' MB');}catch(e){toast(e.message,6000);}finally{button.disabled=false;}
+});
 $('btnCloudBatchAudit')?.addEventListener('click',()=>{const ids=[...state.cloudSelection];if(!ids.length)return toast('先勾选要审核的素材');state.pendingAuditIds=ids;switchView('compliance');});
 $('cloudSearch')?.addEventListener('input', () => { state.cloudPage = 1; renderCloudVault(); });
-$('cloudAccountSelect')?.addEventListener('change', (e) => {
-  state.cloudAccountId = e.target.value;
-  localStorage.setItem('director.cloud.accountId',state.cloudAccountId);
+function setGlobalQianchuanAccount(accountId, { autoSyncIfEmpty = true } = {}) {
+  state.cloudAccountId = accountId || 'all';
+  localStorage.setItem('director.cloud.accountId', state.cloudAccountId);
+  state.cloudSelection.clear();
   state.cloudPage = 1;
+  if ($('globalQcAccount')) $('globalQcAccount').value = state.cloudAccountId;
+  if ($('cloudAccountSelect')) $('cloudAccountSelect').value = state.cloudAccountId;
+  if ($('analyticsAccount')) {
+    $('analyticsAccount').value = state.cloudAccountId === 'all' ? '' : state.cloudAccountId;
+  }
+  ['remixSourceAccount', 'remixStorageAccount', 'postStorageAccount'].forEach((id) => {
+    const el = $(id);
+    if (el && state.cloudAccountId !== 'all' && [...el.options].some((o) => o.value === state.cloudAccountId)) {
+      el.value = state.cloudAccountId;
+    }
+  });
   renderCloudVault();
+  if (typeof checkGlobalQcStatus === 'function') checkGlobalQcStatus(false);
+  if (typeof loadAnalytics === 'function') loadAnalytics();
+  if (autoSyncIfEmpty && state.cloudAccountId && state.cloudAccountId !== 'all') {
+    const hasLocal = (state.cloudAssets || []).some((x) => {
+      const v = x.vault || (String(x.sourceKey || '').startsWith('upload:') ? 'local_uploads' : 'qianchuan');
+      return v === 'qianchuan' && String(x.accountId || '') === String(state.cloudAccountId);
+    });
+    if (!hasLocal) {
+      toast('已全局切换千川账号，正在自动抓取该账号素材…', 3500);
+      syncQianchuanByPeriod(false);
+    }
+  }
+}
+
+async function checkGlobalQcStatus(showToast = false) {
+  const pill = $('globalQcStatusPill');
+  const btn = $('btnGlobalQcStatus');
+  const role = $('globalQcRole')?.value || 'shop';
+  const aid = state.cloudAccountId && state.cloudAccountId !== 'all' ? state.cloudAccountId : '';
+  if (btn) btn.disabled = true;
+  if (pill) { pill.textContent = '检测中…'; pill.className = 'badge blue'; }
+  try {
+    const res = await api('/api/cloud/qianchuan-status?' + new URLSearchParams({ role, accountId: aid }));
+    if (pill) {
+      if (res.loggedIn) {
+        pill.textContent = '已登录';
+        pill.className = 'badge ok';
+      } else if (res.status === 'browser_off') {
+        pill.textContent = '未启动';
+        pill.className = 'badge warn';
+      } else {
+        pill.textContent = '未登录';
+        pill.className = 'badge warn';
+      }
+      pill.title = res.message || '';
+    }
+    if (showToast) toast(res.message || (res.loggedIn ? '千川已登录' : '千川未登录'), 4500);
+    return res;
+  } catch (err) {
+    if (pill) { pill.textContent = '检测失败'; pill.className = 'badge warn'; }
+    if (showToast) toast(err.message, 4500);
+    return null;
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+$('globalQcRole')?.addEventListener('change', (e) => {
+  localStorage.setItem('director.cloud.accountRole', e.target.value);
+  renderCloudAccounts();
+  setGlobalQianchuanAccount($('globalQcAccount')?.value || 'all', { autoSyncIfEmpty: false });
+  toast('已切换登录类型：' + (e.target.value === 'talent' ? '达人账号' : '店铺账号') + '，已同步筛选千川户列表');
+});
+$('btnGlobalQcStatus')?.addEventListener('click', () => checkGlobalQcStatus(true));
+$('globalQcAccount')?.addEventListener('change', (e) => setGlobalQianchuanAccount(e.target.value, { autoSyncIfEmpty: true }));
+$('cloudAccountSelect')?.addEventListener('change', (e) => setGlobalQianchuanAccount(e.target.value, { autoSyncIfEmpty: true }));
+$('btnGlobalQcLogin')?.addEventListener('click', async () => {
+  const role = $('globalQcRole')?.value || 'shop';
+  const roleLabel = role === 'talent' ? '达人账号' : '店铺账号';
+  const aid = state.cloudAccountId && state.cloudAccountId !== 'all' ? state.cloudAccountId : '';
+  try {
+    const res = await api('/api/cloud/qianchuan-login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role, accountId: aid }) });
+    toast(res.alreadyRunning ? `千川登录窗口已就绪（${roleLabel}），完成后点「🩺 检测登录态」或「🔍 筛选千川户」` : `已打开千川登录窗口（${roleLabel}），扫码登录后点「🔍 筛选千川户」即可`, 5500);
+  } catch (err) { toast(err.message, 5000); }
+});
+$('btnGlobalQcDiscover')?.addEventListener('click', async () => {
+  const btn = $('btnGlobalQcDiscover');
+  const role = $('globalQcRole')?.value || 'shop';
+  btn.disabled = true;
+  const oldText = btn.textContent;
+  btn.textContent = '筛选识别中…';
+  try {
+    const aid = state.cloudAccountId && state.cloudAccountId !== 'all' ? state.cloudAccountId : '';
+    const res = await api('/api/cloud/discover-accounts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role, accountId: aid }) });
+    await refreshAll();
+    renderCloudAccounts();
+    setGlobalQianchuanAccount($('globalQcAccount')?.value || 'all', { autoSyncIfEmpty: false });
+    toast(`✅ ${res.message || ('已识别 ' + (res.discoveredCount || 0) + ' 个千川账户')}`, 5000);
+  } catch (err) {
+    toast(err.message, 6000);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = oldText;
+  }
 });
 $('btnAddQcAccount')?.addEventListener('click', async () => {
   const id = prompt('请输入新的千川账户 ID（aavid，纯数字）：');
@@ -3119,8 +3409,10 @@ $('btnToggleCloudFilters')?.addEventListener('click', () => {
   $('btnToggleCloudFilters').classList.toggle('accent', !d.hidden);
 });
 $('btnQianchuanLogin')?.addEventListener('click', async () => {
+  const role = $('globalQcRole')?.value || 'shop';
+  const aid = state.cloudAccountId && state.cloudAccountId !== 'all' ? state.cloudAccountId : '';
   try {
-    const res = await api('/api/cloud/qianchuan-login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const res = await api('/api/cloud/qianchuan-login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role, accountId: aid }) });
     toast(res.alreadyRunning ? '千川登录窗口已就绪，请在 Chrome 中扫码或切换账号' : '已打开千川登录窗口，登录后点「同步千川」即可');
   } catch (err) { toast(err.message); }
 });
@@ -3142,6 +3434,474 @@ $('btnCloudSync')?.addEventListener('click', async () => {
   toast(`已归档 ${res.added} 条新素材`);
 });
 $('btnCloudSyncQc')?.addEventListener('click', () => syncQianchuanByPeriod());
+// ---------------- 电商主图与详情页 ----------------
+state.ecomProjects = [];
+state.currentEcomProject = null;
+state.ecomWhiteImage = null;
+state.ecomDetailImages = [];
+
+async function uploadEcomImage(file, role) {
+  const r = await fetch('/api/ecom-visual/upload', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream', 'X-Filename': encodeURIComponent(file.name || 'product.png'), 'X-Role': role },
+    body: file,
+  });
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || '上传失败');
+  return d.image;
+}
+function renderEcomUploadHints() {
+  const w = state.ecomWhiteImage, ds = state.ecomDetailImages || [];
+  const wh = $('ecomWhiteHint'), dh = $('ecomDetailHint');
+  if (wh) wh.innerHTML = w ? `✅ 白底图已就绪：<img class="ecom-thumb" src="${esc(w.url)}" alt="">${esc(w.filename)}` : '尚未上传白底图（必传）';
+  if (dh) dh.innerHTML = ds.length ? `✅ 细节图 ${ds.length} 张：` + ds.map((x) => `<img class="ecom-thumb" src="${esc(x.url)}" alt="">`).join('') : '细节图可省略（上传后作为生图参考）';
+}
+$('ecomWhiteInput')?.addEventListener('change', async (e) => {
+  const file = e.target.files?.[0]; e.target.value = '';
+  if (!file) return;
+  try { state.ecomWhiteImage = await uploadEcomImage(file, 'white'); renderEcomUploadHints(); toast('✅ 商品白底图已上传'); }
+  catch (err) { toast('白底图上传失败：' + err.message, 6000); }
+});
+$('ecomDetailInput')?.addEventListener('change', async (e) => {
+  const files = [...(e.target.files || [])]; e.target.value = '';
+  if (!files.length) return;
+  try {
+    for (const f of files) {
+      if ((state.ecomDetailImages || []).length >= 6) { toast('细节图最多 6 张', 4000); break; }
+      state.ecomDetailImages.push(await uploadEcomImage(f, 'detail'));
+    }
+    renderEcomUploadHints(); toast('✅ 细节图已上传（可选参考）');
+  } catch (err) { toast('细节图上传失败：' + err.message, 6000); }
+});
+
+async function loadEcomProjects() {
+  try {
+    const res = await api('/api/ecom-visual/projects');
+    state.ecomProjects = res.items || [];
+    renderEcomProjectList();
+  } catch (_) {}
+}
+
+function renderEcomProjectList() {
+  const box = $('ecomProjectList');
+  if (!box) return;
+  box.innerHTML = (state.ecomProjects || []).map((p) => `
+    <div class="list-item ${state.currentEcomProject?.id === p.id ? 'active' : ''}" data-ecom-open="${esc(p.id)}">
+      <b>${esc(p.title || p.id)}</b>
+      <small class="muted">${esc((p.updatedAt || p.createdAt || '').slice(0, 16).replace('T', ' '))} · ${p.confirmed ? '已确认' : '待人工确认'}</small>
+    </div>
+  `).join('') || '<div class="muted" style="font-size:12px">暂无方案</div>';
+  box.querySelectorAll('[data-ecom-open]').forEach((el) => el.addEventListener('click', () => {
+    const found = (state.ecomProjects || []).find((x) => x.id === el.dataset.ecomOpen);
+    if (found) { state.currentEcomProject = found; renderEcomWorkspace(); renderEcomProjectList(); }
+  }));
+}
+
+function renderEcomWorkspace() {
+  const p = state.currentEcomProject;
+  if ($('ecomEmpty')) $('ecomEmpty').hidden = Boolean(p);
+  if ($('ecomWorkspace')) $('ecomWorkspace').hidden = !p;
+  if (!p) return;
+  if ($('ecomTitle')) $('ecomTitle').textContent = p.title || '电商主图与详情页方案';
+  if ($('ecomMeta')) $('ecomMeta').textContent = `平台：${p.platformName || p.platform} · 主图 ${(p.mainImages || []).length} 张（${p.aspectMain || '3:4'}）· 详情 ${(p.detailSections || []).length} 屏（${p.aspectDetail || '9:16'}）· ${p.confirmed ? '✅ 已确认' : '⏳ 待人工确认后生图'}`;
+  if ($('ecomMainHeading')) $('ecomMainHeading').hidden = !(p.mainImages || []).length;
+  if ($('ecomDetailHeading')) $('ecomDetailHeading').hidden = !(p.detailSections || []).length;
+  const opt = p.optimizedProduct || {};
+  if ($('ecomOptimizedBox')) {
+    $('ecomOptimizedBox').innerHTML = `
+      <div style="font-weight:600;margin-bottom:4px">✨ AI 优化后的产品信息（可直接修改确认）</div>
+      <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:8px">
+        <label><span>优化短标题</span><input id="ecomOptName" class="input" value="${esc(opt.name || '')}"></label>
+        <label><span>核心定位</span><input id="ecomOptPos" class="input" value="${esc(opt.positioning || '')}"></label>
+        <label class="full"><span>提炼卖点（用中文顿号「、」分隔）</span><input id="ecomOptPts" class="input" value="${esc((opt.coreSellingPoints || []).join('、'))}"></label>
+      </div>
+      ${opt.complianceNote ? `<div class="muted" style="font-size:11.5px;margin-top:6px">🛡️ 平台合规提示：${esc(opt.complianceNote)}</div>` : ''}
+    `;
+  }
+  const renderSlotCards = (rows, kind) => (rows || []).map((r) => `
+    <article class="card" style="padding:10px;display:flex;flex-direction:column;gap:6px">
+      <div class="row-gap" style="justify-content:space-between">
+        <b>${esc(r.role || r.sectionTitle || ('#' + r.index))}</b>
+        <span class="badge ${r.imageUrl ? 'ok' : ''}">${r.imageUrl ? '已生图' : '待生图'}</span>
+      </div>
+      ${r.imageUrl ? `<div class="media-frame"><img src="${esc(r.imageUrl)}" alt="" style="width:100%;height:100%;object-fit:cover"></div>` : ''}
+      ${kind === 'main'
+        ? `<input class="input" data-ecom-field="headline" data-kind="main" data-idx="${r.index}" placeholder="主图大标题" value="${esc(r.headline || '')}"><input class="input" data-ecom-field="subline" data-kind="main" data-idx="${r.index}" placeholder="卖点副标" value="${esc(r.subline || '')}">`
+        : `<textarea class="textarea" rows="2" data-ecom-field="copy" data-kind="detail" data-idx="${r.index}" placeholder="本屏文案">${esc(r.copy || '')}</textarea>`
+      }
+      <textarea class="textarea" rows="3" data-ecom-field="visualPrompt" data-kind="${kind}" data-idx="${r.index}" placeholder="生图提示词">${esc(r.visualPrompt || '')}</textarea>
+      <div class="row-gap">
+        <button type="button" class="btn small primary" data-ecom-gen="${kind}" data-idx="${r.index}">🎨 ${r.imageUrl ? '重新生图' : '确认并生图'}</button>
+        ${r.imageUrl ? `<a class="btn small" download href="${esc(r.imageUrl)}">⬇️ 下载</a>` : ''}
+      </div>
+    </article>
+  `).join('');
+  if ($('ecomMainGrid')) $('ecomMainGrid').innerHTML = renderSlotCards(p.mainImages, 'main');
+  if ($('ecomDetailGrid')) $('ecomDetailGrid').innerHTML = renderSlotCards(p.detailSections, 'detail');
+  document.querySelectorAll('[data-ecom-gen]').forEach((b) => b.addEventListener('click', async () => {
+    const kind = b.dataset.ecomGen, idx = Number(b.dataset.idx);
+    const promptEl = document.querySelector(`[data-ecom-field="visualPrompt"][data-kind="${kind}"][data-idx="${idx}"]`);
+    b.disabled = true; b.textContent = '⏳ 生图中…';
+    try {
+      const res = await api('/api/ecom-visual/generate-image', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId: p.id, kind, index: idx, prompt: promptEl?.value || '' }),
+      });
+      state.currentEcomProject = res.project;
+      await loadEcomProjects();
+      renderEcomWorkspace();
+      toast(`✅ 已生成 ${kind === 'main' ? '主图' : '详情第'} #${idx}`);
+    } catch (err) { toast(err.message, 6000); b.disabled = false; b.textContent = '🎨 重新生图'; }
+  }));
+}
+
+$('btnEcomApiCfg')?.addEventListener('click', () => switchView('api'));
+$('btnEcomPlan')?.addEventListener('click', async () => {
+  if (!state.ecomWhiteImage?.url) return toast('请先上传商品白底图（必传）', 5000);
+  const productName = $('ecomProductName')?.value.trim() || '';
+  if (!productName) return toast('请先填写产品名称', 5000);
+  const btn = $('btnEcomPlan');
+  btn.disabled = true; btn.textContent = '⏳ AI 优化产品信息并策划中…';
+  try {
+    const res = await api('/api/ecom-visual/plan', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        platform: $('ecomPlatform')?.value || 'douyin',
+        whiteImageUrl: state.ecomWhiteImage.url,
+        detailImageUrls: (state.ecomDetailImages || []).map((x) => x.url),
+        genType: $('ecomGenType')?.value || 'both',
+        mainCount: Number($('ecomMainCount')?.value || 5),
+        detailCount: Number($('ecomDetailCount')?.value || 6),
+        size: $('ecomSize')?.value || 'auto',
+        productName,
+        sellingPoints: $('ecomSellingPoints')?.value.trim() || '',
+        specs: $('ecomSpecs')?.value.trim() || '',
+        audience: $('ecomAudience')?.value.trim() || '',
+        pricePromo: $('ecomPricePromo')?.value.trim() || '',
+        extraNote: $('ecomExtraNote')?.value.trim() || '',
+      }),
+    });
+    state.currentEcomProject = res.item;
+    await loadEcomProjects();
+    renderEcomWorkspace();
+    toast(`✅ AI 已优化卖点并生成 ${(res.item.mainImages || []).length} 张主图 + ${(res.item.detailSections || []).length} 屏详情（${res.item.aspectMain} / ${res.item.aspectDetail}），请人工确认后生图`, 5500);
+  } catch (err) { toast(err.message, 6000); }
+  finally { btn.disabled = false; btn.textContent = '✨ AI 优化卖点并生成方案'; }
+});
+$('btnEcomConfirmSave')?.addEventListener('click', async () => {
+  const p = state.currentEcomProject; if (!p) return;
+  const opt = {
+    ...(p.optimizedProduct || {}),
+    name: $('ecomOptName')?.value.trim() || '',
+    positioning: $('ecomOptPos')?.value.trim() || '',
+    coreSellingPoints: ($('ecomOptPts')?.value || '').split(/[、,，\n]+/).map((s) => s.trim()).filter(Boolean),
+  };
+  const collect = (rows, kind) => (rows || []).map((r) => {
+    const next = { ...r };
+    document.querySelectorAll(`[data-kind="${kind}"][data-idx="${r.index}"]`).forEach((el) => {
+      if (el.dataset.ecomField) next[el.dataset.ecomField] = el.value;
+    });
+    return next;
+  });
+  try {
+    const res = await api('/api/ecom-visual/projects/' + encodeURIComponent(p.id), {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ optimizedProduct: opt, mainImages: collect(p.mainImages, 'main'), detailSections: collect(p.detailSections, 'detail'), confirmed: true }),
+    });
+    state.currentEcomProject = res.item;
+    await loadEcomProjects();
+    renderEcomWorkspace();
+    toast('✅ 人工修改已保存并确认，现在可以生图了');
+  } catch (err) { toast(err.message, 5000); }
+});
+$('btnEcomGenAll')?.addEventListener('click', async () => {
+  const p = state.currentEcomProject; if (!p) return;
+  const btn = $('btnEcomGenAll'); btn.disabled = true; btn.textContent = '⏳ 批量生图中…';
+  try {
+    for (const m of (p.mainImages || [])) {
+      const res = await api('/api/ecom-visual/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ projectId: p.id, kind: 'main', index: m.index }) });
+      state.currentEcomProject = res.project; renderEcomWorkspace();
+    }
+    for (const d of (p.detailSections || [])) {
+      const res = await api('/api/ecom-visual/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ projectId: p.id, kind: 'detail', index: d.index }) });
+      state.currentEcomProject = res.project; renderEcomWorkspace();
+    }
+    toast('✅ 主图与详情页批量生图完成');
+  } catch (err) { toast(err.message, 6000); }
+  finally { btn.disabled = false; btn.textContent = '🚀 一键批量生图'; }
+});
+
+$('btnEcomStitchDetail')?.addEventListener('click', async () => {
+  const p = state.currentEcomProject; if (!p) return;
+  const btn = $('btnEcomStitchDetail'); btn.disabled = true; btn.textContent = '⏳ 拼接中…';
+  try {
+    const res = await api('/api/ecom-visual/stitch-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ projectId: p.id }) });
+    state.currentEcomProject = res.project;
+    renderEcomWorkspace();
+    const a = document.createElement('a'); a.href = res.imageUrl; a.download = (p.title || 'detail_long') + '_长图.png'; a.click();
+    toast(`✅ 已将 ${res.count} 屏详情图拼接为移动端长图并开始下载`);
+  } catch (err) { toast(err.message, 6000); }
+  finally { btn.disabled = false; btn.textContent = '📱 拼接详情长图'; }
+});
+$('btnDedupZip')?.addEventListener('click', async () => {
+  const names = (state.dedupLastItems || []).map((x) => x.filename).filter(Boolean);
+  if (!names.length) return toast('暂无可打包的去重成片');
+  const btn = $('btnDedupZip'); btn.disabled = true; btn.textContent = '📦 打包中…';
+  try {
+    const r = await fetch('/api/media-tools/zip', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filenames: names }) });
+    if (!r.ok) throw new Error('打包失败');
+    const blob = await r.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = 'dedup_outputs.zip'; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    toast(`✅ 已打包下载 ${names.length} 份成片 ZIP`);
+  } catch (err) { toast(err.message, 5000); }
+  finally { btn.disabled = false; btn.textContent = '📦 打包下载 ZIP'; }
+});
+$('btnAnalyticsExportReport')?.addEventListener('click', () => {
+  const d = state.analyticsData;
+  if (!d || !(d.templates || []).length) return toast('当前暂无可导出的 Top 3 爆款模板数据');
+  const lines = [
+    `# 爆款模板复盘周报（${new Date().toISOString().slice(0, 10)}）`,
+    '',
+    `- 统计周期：${d.period || '30d'}`,
+    `- 我的素材库：${d.counts?.cloudAssets ?? 0} 条（有消耗 ${d.counts?.paidAssets ?? 0} 条，平均 ROI ${d.counts?.roiAvg ?? '—'}）`,
+    `- 统计口径：${d.formula || ''}`,
+    '',
+    '## Top 3 高消耗爆款模板',
+    '',
+  ];
+  (d.templates || []).forEach((t, i) => {
+    lines.push(`### Top ${t.rank || i + 1}：${t.formula}（${t.roiStatus || '爆款模板'}）`);
+    lines.push(`- 平均消耗：¥${t.costAvg ?? '—'} | 最高消耗：¥${t.costMax ?? '—'} | 有消耗样本：${t.paidSamples ?? t.samples} 条 | 均 ROI：${t.roiAvg ?? '—'}`);
+    if ((t.topAssets || []).length) {
+      lines.push('- 代表高消耗素材：');
+      t.topAssets.forEach((a) => lines.push(`  - ${a.title}（消耗 ¥${a.qcCost}${a.qcRoi != null ? ' · ROI ' + a.qcRoi : ''}）`));
+    }
+    lines.push('');
+  });
+  downloadMd(lines.join('\n'), `爆款模板复盘周报_${new Date().toISOString().slice(0, 10)}.md`);
+  toast('✅ 已导出爆款模板复盘周报（Markdown）');
+});
+
+// ---------------- 主题切换（清爽白 / 温暖风 / 暗色风）+ 极简/专业双模式 ----------------
+function applyUiTheme(theme) {
+  const t = ['light', 'warm', 'dark'].includes(theme) ? theme : 'light';
+  document.documentElement.setAttribute('data-theme', t);
+  localStorage.setItem('director.ui.theme', t);
+  if ($('globalThemeSelect')) $('globalThemeSelect').value = t;
+}
+function applyUiMode(mode, { navigateHome = false } = {}) {
+  const m = mode === 'simple' ? 'simple' : 'pro';
+  document.documentElement.setAttribute('data-ui-mode', m);
+  localStorage.setItem('director.ui.mode', m);
+  const btn = $('btnUiModeToggle');
+  if (btn) btn.textContent = m === 'simple' ? '🛠️ 切专业模式' : '✨ 切极简模式';
+  const activeNav = document.querySelector('.nav-item.active');
+  if (m === 'simple' && (navigateHome || activeNav?.dataset.proOnly === '1')) switchView('home');
+}
+applyUiTheme(localStorage.getItem('director.ui.theme') || 'light');
+applyUiMode(localStorage.getItem('director.ui.mode') || 'pro', { navigateHome: true });
+$('globalThemeSelect')?.addEventListener('change', (e) => {
+  applyUiTheme(e.target.value);
+  const labels = { light: '☀️ 清爽白', warm: '🌅 温暖创作风', dark: '🌙 暗色专业风' };
+  toast('已切换主题：' + (labels[e.target.value] || e.target.value));
+});
+$('btnUiModeToggle')?.addEventListener('click', () => {
+  const cur = document.documentElement.getAttribute('data-ui-mode') || 'pro';
+  const next = cur === 'simple' ? 'pro' : 'simple';
+  applyUiMode(next, { navigateHome: next === 'simple' });
+  toast(next === 'simple' ? '✨ 已切换到极简模式（6 大场景总览）' : '🛠️ 已切换到专业模式（完整 12 板块）');
+});
+document.querySelectorAll('#view-home [data-go-view]').forEach((card) => {
+  card.addEventListener('click', () => switchView(card.dataset.goView));
+});
+
+// ---------------- 10. 去重与去水印（支持批量多视频 + 首帧可视化拖拽框选水印） ----------------
+state.dedupUploads = [];
+state.dedupBoxes = [];
+
+function redrawDedupBoxes(draftBox = null) {
+  const canvas = $('dedupFrameCanvas'), img = $('dedupFrameImg');
+  if (!canvas || !img) return;
+  const rect = img.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return;
+  canvas.width = Math.round(rect.width);
+  canvas.height = Math.round(rect.height);
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const all = draftBox ? [...state.dedupBoxes, draftBox] : state.dedupBoxes;
+  all.forEach((b, idx) => {
+    const x = b.x * canvas.width, y = b.y * canvas.height, w = b.w * canvas.width, h = b.h * canvas.height;
+    ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 2;
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeRect(x, y, w, h);
+    ctx.fillStyle = '#ef4444';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillText('#' + (idx + 1), x + 4, y + 13);
+  });
+  const listEl = $('dedupBoxList');
+  if (listEl) {
+    listEl.textContent = state.dedupBoxes.length
+      ? `已框选 ${state.dedupBoxes.length} 处水印：` + state.dedupBoxes.map((b, i) => `#${i + 1}(${Math.round(b.x * 100)}%,${Math.round(b.y * 100)}%,${Math.round(b.w * 100)}%×${Math.round(b.h * 100)}%)`).join(' · ')
+      : '暂未框选区域（可直接拖拽画红框，支持多框）';
+  }
+}
+
+async function loadDedupPreviewFrame(payload) {
+  const wrap = $('dedupFrameWrap'), img = $('dedupFrameImg');
+  if (!wrap || !img) return;
+  try {
+    const res = await api('/api/media-tools/preview-frame', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    if (res?.image) {
+      img.onload = () => redrawDedupBoxes();
+      img.src = res.image;
+      wrap.style.display = 'block';
+    }
+  } catch (_) {}
+}
+
+(() => {
+  const canvas = $('dedupFrameCanvas');
+  if (!canvas) return;
+  let dragging = false, sx = 0, sy = 0;
+  const relPos = (ev) => {
+    const r = canvas.getBoundingClientRect();
+    return { x: Math.max(0, Math.min(1, (ev.clientX - r.left) / Math.max(1, r.width))), y: Math.max(0, Math.min(1, (ev.clientY - r.top) / Math.max(1, r.height))) };
+  };
+  canvas.addEventListener('mousedown', (ev) => { const p = relPos(ev); dragging = true; sx = p.x; sy = p.y; });
+  canvas.addEventListener('mousemove', (ev) => {
+    if (!dragging) return;
+    const p = relPos(ev);
+    redrawDedupBoxes({ x: Math.min(sx, p.x), y: Math.min(sy, p.y), w: Math.abs(p.x - sx), h: Math.abs(p.y - sy) });
+  });
+  const finish = (ev) => {
+    if (!dragging) return;
+    dragging = false;
+    const p = relPos(ev);
+    const w = Math.abs(p.x - sx), h = Math.abs(p.y - sy);
+    if (w >= 0.02 && h >= 0.02) state.dedupBoxes.push({ x: Math.min(sx, p.x), y: Math.min(sy, p.y), w, h });
+    redrawDedupBoxes();
+  };
+  canvas.addEventListener('mouseup', finish);
+  canvas.addEventListener('mouseleave', finish);
+})();
+$('btnDedupClearBoxes')?.addEventListener('click', () => { state.dedupBoxes = []; redrawDedupBoxes(); });
+
+function renderDedupAssetOptions() {
+  const sel = $('dedupAssetSelect');
+  if (!sel) return;
+  const selected = new Set([...sel.selectedOptions].map((o) => o.value));
+  const all = [...(state.cloudAssets || []), ...(state.remixClips || [])].filter((x) => (x.mediaKind || x.kind || 'video') === 'video' && x.id);
+  const unique = [...new Map(all.map((x) => [String(x.id), x])).values()];
+  sel.innerHTML = unique.map((x) => {
+    const src = x.vault === 'local_uploads' ? '本地库' : (x.vault === 'qianchuan' ? (x.accountName || '千川库').slice(0, 12) : '混剪库');
+    return `<option value="${esc(x.id)}" ${selected.has(String(x.id)) ? 'selected' : ''}>[${esc(src)}] ${esc((x.title || x.id).slice(0, 36))}</option>`;
+  }).join('');
+}
+$('dedupAssetSelect')?.addEventListener('change', () => {
+  const chosen = [...($('dedupAssetSelect')?.selectedOptions || [])].map((o) => o.value).filter(Boolean);
+  if (chosen.length) {
+    if ($('dedupUploadHint')) $('dedupUploadHint').textContent = `已选 ${chosen.length} 条素材库视频（可在下方画面框选水印）`;
+    loadDedupPreviewFrame({ assetId: chosen[0] });
+  }
+});
+$('dedupFileInput')?.addEventListener('change', async (e) => {
+  const files = [...(e.target.files || [])];
+  if (!files.length) return;
+  const hint = $('dedupUploadHint');
+  state.dedupUploads = [];
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    if (hint) hint.textContent = `正在上传 ${i + 1}/${files.length}：${f.name}…`;
+    try {
+      const r = await fetch('/api/media-tools/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/octet-stream', 'X-Filename': encodeURIComponent(f.name) },
+        body: f,
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || '上传失败');
+      state.dedupUploads.push(d);
+    } catch (err) {
+      toast(`${f.name} 上传失败：${err.message}`, 5000);
+    }
+  }
+  if (state.dedupUploads.length) {
+    if (hint) hint.textContent = `✅ 已就绪 ${state.dedupUploads.length} 条本地视频（可在下方画面拖拽框选水印）`;
+    loadDedupPreviewFrame({ uploadFilename: state.dedupUploads[0].filename });
+  }
+});
+$('btnRunDedup')?.addEventListener('click', async () => {
+  const assetIds = [...($('dedupAssetSelect')?.selectedOptions || [])].map((o) => o.value).filter(Boolean);
+  const uploadFilenames = (state.dedupUploads || []).map((x) => x.filename);
+  if (!uploadFilenames.length && !assetIds.length) return toast('请先上传本地视频，或从素材库选择至少一条视频');
+  const btn = $('btnRunDedup');
+  const statusEl = $('dedupStatus');
+  const grid = $('dedupResults');
+  const customRegions = [...(state.dedupBoxes || [])];
+  const wx = Number($('dedupWmX')?.value || 0), wy = Number($('dedupWmY')?.value || 0), ww = Number($('dedupWmW')?.value || 0), wh = Number($('dedupWmH')?.value || 0);
+  if (ww > 0 && wh > 0) customRegions.push({ x: wx, y: wy, w: ww, h: wh });
+  btn.disabled = true; btn.textContent = '⏳ FFmpeg 批量处理中…';
+  if (statusEl) statusEl.textContent = `正在处理 ${uploadFilenames.length + assetIds.length} 条视频，请稍候…`;
+  try {
+    const originalNames = {};
+    (state.dedupUploads || []).forEach((x) => { originalNames[x.filename] = x.originalName; });
+    const res = await api('/api/media-tools/process', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        uploadFilenames,
+        originalNames,
+        assetIds,
+        dedupLevel: $('dedupLevel')?.value || 'standard',
+        copies: Number($('dedupCopies')?.value || 1),
+        mirror: Boolean($('dedupMirror')?.checked),
+        watermarkPreset: $('dedupWmPreset')?.value || 'none',
+        watermarkMode: $('dedupWmMode')?.value || 'delogo',
+        customRegions,
+      }),
+    });
+    state.dedupLastItems = res.items || [];
+    if ($('btnDedupZip')) $('btnDedupZip').hidden = !state.dedupLastItems.length;
+    if (statusEl) statusEl.textContent = `✅ 已处理 ${res.sourceCount || 1} 条原片，共生成 ${res.count} 份独立指纹视频（请人工预览筛选后下载或入库）`;
+    if (grid) {
+      grid.innerHTML = (res.items || []).map((it) => `
+        <article class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+          <div class="row-gap" style="justify-content:space-between">
+            <b>${esc(it.title)}</b>
+            <span class="badge ok">${it.md5Changed ? '新指纹 ✓' : '已处理'}</span>
+          </div>
+          <div class="media-frame"><video controls preload="none" src="${esc(it.url)}"></video></div>
+          <div class="muted" style="font-size:11.5px">时长 ${it.duration}s · ${it.sizeMB} MB · MD5: <code>${esc(it.newMd5.slice(0, 12))}…</code></div>
+          <div class="muted" style="font-size:11px">${esc((it.applied || []).join(' · '))}</div>
+          <div class="row-gap" style="flex-wrap:wrap">
+            <a class="btn small" download href="${esc(it.url)}">⬇️ 下载 MP4</a>
+            <button class="btn small primary" type="button" data-dedup-save="${esc(it.filename)}" data-dedup-title="${esc(it.title)}">📁 存入本地上传库</button>
+          </div>
+        </article>
+      `).join('');
+      grid.querySelectorAll('[data-dedup-save]').forEach((b) => b.addEventListener('click', async () => {
+        b.disabled = true;
+        try {
+          await api('/api/media-tools/save-local', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename: b.dataset.dedupSave, title: b.dataset.dedupTitle }) });
+          b.textContent = '✅ 已存入本地库';
+          await refreshAll();
+          toast('已存入「本地上传库」并自动完成合规检验');
+        } catch (err) { toast(err.message, 5000); b.disabled = false; }
+      }));
+    }
+    toast(`✅ 已生成 ${res.count} 份去重/去水印视频`);
+  } catch (err) {
+    if (statusEl) statusEl.textContent = '❌ 处理失败：' + err.message;
+    toast(err.message, 6000);
+  } finally {
+    btn.disabled = false; btn.textContent = '🪄 开始去重 / 去水印';
+  }
+});
+
 $('btnCloudAutoTagAll')?.addEventListener('click', async () => {
   const btn = $('btnCloudAutoTagAll');
   btn.disabled = true; btn.textContent = 'AI 批量识别打标中…';
@@ -3169,35 +3929,45 @@ $('btnCloudReclassifyFirstShot')?.addEventListener('click', async () => {
 });
 $('btnCloudUpload')?.addEventListener('click', () => $('cloudFileInput')?.click());
 $('cloudFileInput')?.addEventListener('change', async (e) => {
-  const f = e.target.files?.[0];
-  if (!f) return;
-  const baseName = f.name.replace(/\.[^.]+$/, '');
-  const customTitle = prompt('给这条上传素材起个一眼看懂的标题（例：太力保鲜袋-实拍痛点对比成片）：', baseName);
-  if (customTitle === null) { e.target.value = ''; return; }
+  const files = [...(e.target.files || [])];
+  if (!files.length) return;
+  const singleTitle = files.length === 1
+    ? prompt('给这条上传素材起个一眼看懂的标题（留空则用原文件名）：', files[0].name.replace(/\.[^.]+$/, ''))
+    : '';
+  if (files.length === 1 && singleTitle === null) { e.target.value = ''; return; }
+  const btn = $('btnCloudPrimaryAction');
+  if (btn) btn.disabled = true;
+  let okCount = 0;
+  let failCount = 0;
   try {
-    const r = await fetch('/api/cloud/upload', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Filename': encodeURIComponent(f.name) }, body: f });
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.error || '上传失败');
-    const finalTitle = (customTitle || '').trim();
-    if (finalTitle && d.item?.id && finalTitle !== d.item.title) {
-      await api(`/api/cloud/assets/${encodeURIComponent(d.item.id)}`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: finalTitle }),
-      }).catch(() => {});
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      if (btn) btn.textContent = `⬆️ 上传中 ${i + 1}/${files.length}…`;
+      try {
+        const r = await fetch('/api/cloud/upload', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Filename': encodeURIComponent(f.name) }, body: f });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error || '上传失败');
+        const finalTitle = files.length === 1 ? (singleTitle || '').trim() : '';
+        if (finalTitle && d.item?.id && finalTitle !== d.item.title) {
+          await api(`/api/cloud/assets/${encodeURIComponent(d.item.id)}`, {
+            method: 'PUT', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title: finalTitle }),
+          }).catch(() => {});
+        }
+        okCount += 1;
+      } catch (err) {
+        failCount += 1;
+      }
     }
     state.cloudVault = 'local_uploads';
     state.cloudPage = 1;
     await refreshAll();
-    toast(`已上传到「📁 本地上传库」：${finalTitle || f.name}`);
-  } catch (err) {
-    const msg = `拆解失败：${err.message || '未知错误'}`;
-    toast('❌ ' + msg, 6000);
-    const box = $('rpViralBox');
-    if (box) {
-      box.innerHTML = `<div class="api-test-box" style="border-color:#ef4444;color:#b91c1c;background:#fef2f2"><b>❌ ${esc(msg)}</b><div class="muted" style="margin-top:4px">拆解未成功，已阻止写入分镜池或其他板块，请检查 API 配置或素材后重试。</div></div>`;
-    }
+    toast(files.length > 1 ? `✅ 批量上传完成：成功 ${okCount} 条${failCount ? '，失败 ' + failCount + ' 条' : ''}` : `✅ 已上传到「📁 本地上传库」`);
+  } finally {
+    e.target.value = '';
+    if (btn) btn.disabled = false;
+    renderCloudVault();
   }
-  e.target.value = '';
 });
 $('btnSaveCloudCfg')?.addEventListener('click', async () => {
   const payload = {
@@ -3236,28 +4006,89 @@ refreshAll();
 function metric(value, digits=2) { return value == null || value === '' ? '—' : Number(value).toFixed(digits); }
 function renderRadar(){
   const wrap=$('radarRows'); if(!wrap)return;
-  $('radarStatus').textContent=(state.radarStatus?.message||'本地已同步的真实样本；统计周期待确认的记录已单独标明。')+' · '+(state.radarStatus?.total||0)+' 条';
-  wrap.innerHTML=state.radarItems.map((x,i)=>'<article class="card"><div class="media-frame">'+(x.videoUrl?'<video controls preload="none" poster="'+esc(x.thumbUrl||x.coverUrl||'/api/media-thumb/'+encodeURIComponent(x.id))+'" src="'+esc(x.videoUrl)+'"></video>':((x.thumbUrl||x.coverUrl)?'<img loading="lazy" src="'+esc(x.thumbUrl||x.coverUrl)+'" alt="素材封面">':'<span class="muted">暂无可用封面</span>'))+'</div><div class="card-head"><b class="ellipsis" title="'+esc(x.title||x.id)+'">#'+(i+1)+' '+esc(x.title||x.id)+'</b><span class="badge '+(x.alreadyInLibrary?'':'ok')+'">'+(x.alreadyInLibrary?'库内已有':'🆕 新发现')+'</span></div><div class="muted">'+esc(x.platform||x.dataSource)+' · '+esc(x.categoryL1||'未分类')+' / '+esc(x.categoryL2||'未细分')+(x.categoryL3?' / '+esc(x.categoryL3):'')+' · '+(x.periodVerified?'周期已标明':'周期待确认')+'</div><p>消耗/热度 '+metric(x.heat)+' · ROI '+metric(x.qcRoi)+(x.growth!=null?' · 趋势 '+metric(x.growth,1)+'%':'')+(x.duration!=null?' · '+metric(x.duration,1)+'s':'')+'</p><div class="row-gap"><button class="btn small" data-radar="analyze" data-index="'+i+'">实时分析</button><button class="btn small" data-radar="replicate" data-index="'+i+'">复刻画布</button><button class="btn small" data-radar="upgrade" data-index="'+i+'">升级</button><button class="btn small" data-radar="add-cloud" data-index="'+i+'">加入云库</button></div></article>').join('')||'<div class="empty-box">暂无匹配的真实外部榜单。请同步已配置数据源或导入榜单。</div>';
+  state.radarSelected = state.radarSelected || new Set();
+  $('radarStatus').textContent=(state.radarStatus?.message||'当前仅保留抖音 / 千川 / 考古加 / 蝉妈妈 4 个板块。')+' · 共 '+(state.radarStatus?.total||0)+' 条（达爆款要求 '+(state.radarStatus?.viralCount||0)+' 条）';
+  wrap.innerHTML=state.radarItems.map((x,i)=>{
+    const proxySrc='/api/media-source/'+encodeURIComponent(x.id);
+    const viralTag=x.isViral?'<span class="badge ok">🔥 爆款</span>':'<span class="badge">'+(esc((x.viralReasons||[])[0]||'未达标'))+'</span>';
+    const reasonText=(x.viralReasons||[]).join(' · ');
+    const hasCost = x.qcCost != null && Number(x.qcCost) > 0;
+    const rate3s = x.play3sRate != null ? metric(x.play3sRate, 1) + '%' : (x.duration != null ? metric(x.duration, 1) + 's' : '—');
+    const metricPairs = hasCost
+      ? [
+          ['💰 消耗', Number(x.qcCost).toLocaleString()],
+          ['👍 点赞', x.diggCount != null ? Number(x.diggCount).toLocaleString() : '—'],
+          ['⭐ 收藏', x.collectCount != null ? Number(x.collectCount).toLocaleString() : '—'],
+          [x.play3sRate != null ? '⚡ 3s完播' : '💬 评论', x.play3sRate != null ? rate3s : (x.commentCount != null ? Number(x.commentCount).toLocaleString() : '—')],
+        ]
+      : [
+          ['👍 点赞', x.diggCount != null ? Number(x.diggCount).toLocaleString() : '—'],
+          ['💬 评论', x.commentCount != null ? Number(x.commentCount).toLocaleString() : '—'],
+          ['⭐ 收藏', x.collectCount != null ? Number(x.collectCount).toLocaleString() : '—'],
+          [x.play3sRate != null ? '⚡ 3s完播' : '⏱️ 时长', rate3s],
+        ];
+    const metricsGrid = metricPairs.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+    const mediaHtml=x.videoUrl
+      ?'<video controls preload="none" poster="'+esc(x.thumbUrl||x.coverUrl||'/api/media-thumb/'+encodeURIComponent(x.id))+'" src="'+esc(x.videoUrl)+'" onerror="if(!this.dataset.proxied){this.dataset.proxied=\'1\';this.src=\''+proxySrc+'\';}else{this.outerHTML=\'<div class=muted style=padding:10px;text-align:center;font-size:11px>暂无预览</div>\';}"></video>'
+      :((x.thumbUrl||x.coverUrl)?'<img loading="lazy" src="'+esc(x.thumbUrl||x.coverUrl)+'" alt="素材封面">':'<span class="muted" style="font-size:11px">暂无封面</span>');
+    return '<article class="card radar-card-b"><div class="radar-b-top"><div class="radar-b-thumb">'+mediaHtml+'</div><div class="radar-b-info"><div class="radar-b-head"><label class="chk" style="display:flex;align-items:center;gap:5px;min-width:0;flex:1"><input type="checkbox" data-radar-select="'+esc(x.id)+'" '+(state.radarSelected.has(String(x.id))?'checked':'')+'><b class="radar-b-title" title="'+esc(x.title||x.id)+'">#'+(i+1)+' '+esc(x.title||x.id)+'</b></label></div><div class="row-gap" style="gap:4px;flex-wrap:wrap;margin:4px 0">'+viralTag+'<span class="badge '+(x.alreadyInLibrary?'':'blue')+'">'+(x.alreadyInLibrary?'库内已有':'🆕 新')+'</span><span class="muted" style="font-size:11px">'+esc(x.dataSource||x.platform)+'</span></div><div class="cloud-metrics-4">'+metricsGrid+'</div></div></div>'+(reasonText?'<div class="muted ellipsis" style="font-size:11px" title="'+esc(reasonText)+'">'+esc(reasonText)+'</div>':'')+'<div class="radar-b-acts"><button class="btn small primary" data-radar="analyze" data-index="'+i+'">🎬 拆解</button><button class="btn small" data-radar="upgrade" data-index="'+i+'">🚀 升级</button><button class="btn small" data-radar="add-cloud" data-index="'+i+'">📥 存本地</button><button class="btn small" data-radar="dedup" data-index="'+i+'">🪄 去重</button><button class="btn small ghost" data-radar="supplement" data-index="'+i+'">🔗</button></div></article>';
+  }).join('')||'<div class="empty-box">暂无符合条件的素材。可点上方「全部素材」切换筛选，或选好板块与品类词后点「🚀 抓取当前板块」。</div>';
+  wrap.querySelectorAll('[data-radar-select]').forEach((box)=>box.addEventListener('change',()=>{
+    const id=String(box.dataset.radarSelect);
+    if(box.checked)state.radarSelected.add(id);else state.radarSelected.delete(id);
+  }));
 }
+$('radarQuickChips')?.addEventListener('click',(e)=>{
+  const btn=e.target.closest('[data-radar-chip]'); if(!btn)return;
+  const mode=btn.dataset.radarChip;
+  $('radarQuickChips').querySelectorAll('[data-radar-chip]').forEach((b)=>b.classList.toggle('primary',b===btn));
+  if($('radarViralOnly'))$('radarViralOnly').checked=(mode==='viral');
+  if($('radarOnlyNew'))$('radarOnlyNew').checked=(mode==='new');
+  if($('radarHasVideo'))$('radarHasVideo').checked=(mode==='video');
+  loadRadar();
+});
+$('radarSelectAll')?.addEventListener('change',()=>{
+  state.radarSelected = state.radarSelected || new Set();
+  const checked=$('radarSelectAll').checked;
+  document.querySelectorAll('#radarRows [data-radar-select]').forEach((box)=>{
+    box.checked=checked;
+    const id=String(box.dataset.radarSelect);
+    if(checked)state.radarSelected.add(id);else state.radarSelected.delete(id);
+  });
+});
+$('btnRadarBatchSave')?.addEventListener('click',async()=>{
+  const ids=[...(state.radarSelected||[])];
+  if(!ids.length)return toast('请先勾选要保存到本地库的热点素材');
+  const btn=$('btnRadarBatchSave'); btn.disabled=true; btn.textContent='保存中…';
+  let okN=0;
+  try{
+    for(const id of ids){
+      await api('/api/hot-radar/add-cloud',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})}).then(()=>{okN++;}).catch(()=>{});
+    }
+    state.radarSelected.clear();
+    if($('radarSelectAll'))$('radarSelectAll').checked=false;
+    await refreshAll();
+    toast(`✅ 已批量保存 ${okN}/${ids.length} 条热点素材到本地库`);
+  }finally{btn.disabled=false;btn.textContent='📥 批量保存本地';}
+});
 const RADAR_SUBCATEGORIES={'家居日用':['保鲜袋/锁鲜袋','真空压缩袋','收纳整理','免打孔挂钩','厨卫清洁','晾晒衣架','拖把工具','居家百货'],'滋补保健':['传统滋补','养生茶饮','益生菌','胶原蛋白','营养膳食','轻食代餐'],'美妆个护':['面部护肤','身体洗护','洗脸巾','彩妆香氛','口腔护理'],'食品饮料':['休闲零食','肉蛋生鲜','冲饮咖啡','茶饮乳品','粮油调味'],'3C数码':['厨房小电','生活家电','个护小电','手机配件','电脑办公'],'服饰鞋包':['男装','女装','内衣家居服','鞋靴','箱包配饰'],'母婴宠物':['婴童食品','童装童鞋','母婴用品','宠物食品','宠物用品'],'运动户外':['运动服饰','健身器材','露营出行','户外装备'],'汽车用品':['车载电器','汽车内饰','汽车清洁'],'图书文教':['图书音像','文具教具','教育用品'],'珠宝配饰':['珠宝首饰','钟表眼镜','时尚配饰'],'鲜花园艺':['鲜花绿植','园艺工具']};
 function syncRadarSubcategories(){const s=$('radarSubcategory');if(!s)return;const prior=s.value,items=RADAR_SUBCATEGORIES[$('radarCategory')?.value]||[];s.innerHTML='<option value="">全部细类</option>'+items.map(x=>'<option>'+esc(x)+'</option>').join('');if(items.includes(prior))s.value=prior;}
 function applyRadarTaxonomy(categories){if(!categories||typeof categories!=='object')return;Object.assign(RADAR_SUBCATEGORIES,categories);const cat=$('radarCategory');if(cat){const prior=cat.value;const names=Object.keys(categories);cat.innerHTML='<option value="">全部类目</option>'+names.map(n=>'<option>'+esc(n)+'</option>').join('');if(names.includes(prior))cat.value=prior;}syncRadarSubcategories();}
-async function loadRadar(){try{const custom=$('radarLimitCustom')?.value;const limit=$('radarLimit').value==='custom'?(custom||20):$('radarLimit').value;const q=new URLSearchParams({category:$('radarCategory').value,subcategory:$('radarSubcategory')?.value||'',platform:$('radarPlatform')?.value||'all',onlyNew:$('radarOnlyNew')?.checked?'1':'0',period:$('radarPeriod').value,limit,keyword:$('radarKeyword').value});const r=await api('/api/hot-radar?'+q);state.radarItems=r.items||[];state.radarStatus=r;applyRadarTaxonomy(r.categories);renderRadar();}catch(e){toast(e.message,5000);}}
+async function loadRadar(){try{const custom=$('radarLimitCustom')?.value;const limit=$('radarLimit').value==='custom'?(custom||20):$('radarLimit').value;const q=new URLSearchParams({category:$('radarCategory').value,subcategory:$('radarSubcategory')?.value||'',platform:'douyin',onlyNew:$('radarOnlyNew')?.checked?'1':'0',viralOnly:$('radarViralOnly')?.checked?'1':'0',hasVideo:$('radarHasVideo')?.checked?'1':'0',period:$('radarPeriod').value,limit,keyword:$('radarKeyword').value});const r=await api('/api/hot-radar?'+q);state.radarItems=r.items||[];state.radarStatus=r;applyRadarTaxonomy(r.categories);renderRadar();}catch(e){toast(e.message,5000);}}
 function renderAnalytics(){ renderDashboard(state.analyticsData,{state,esc,metric}); }
 
 async function loadAnalytics(){try{state.analyticsData=await api('/api/analytics/templates?'+new URLSearchParams({category:$('analyticsCategory').value,period:$('analyticsPeriod').value,accountId:$('analyticsAccount')?.value||'',aiTag:$('analyticsAiTag')?.value||''}));renderAnalytics();}catch(e){toast(e.message);}}
 
-['radarCategory','radarSubcategory','radarPlatform','radarOnlyNew','radarPeriod','radarLimit'].forEach(id=>$(id)?.addEventListener('change',()=>{if(id==='radarCategory')syncRadarSubcategories();loadRadar();}));
+['radarCategory','radarSubcategory','radarPlatform','radarOnlyNew','radarViralOnly','radarHasVideo','radarPeriod','radarLimit'].forEach(id=>$(id)?.addEventListener('change',()=>{if(id==='radarCategory')syncRadarSubcategories();loadRadar();}));
 document.getElementById('radarLimit')?.addEventListener('change',e=>{const input=$('radarLimitCustom');input.hidden=e.target.value!=='custom';if(!input.hidden)input.focus();});
 $('radarLimitCustom')?.addEventListener('input',loadRadar);
 $('radarKeyword')?.addEventListener('change',loadRadar);
 $('btnRadarKeywordFind')?.addEventListener('click',async()=>{const kw=$('radarKeyword')?.value.trim()||'';if(!kw)return toast('请先填写三级品类词');await loadRadar();toast('已按三级品类词「'+kw+'」查找：'+((state.radarStatus?.items||[]).length)+' 条匹配');});
-$('btnRadarImport')?.addEventListener('click',async()=>{try{const r=await api('/api/hot-radar/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({rows:$('radarImportData').value})});toast('已导入 '+r.items.length+' 条真实记录');await loadRadar();}catch(e){toast(e.message,5000);}});
 const RADAR_STATE_LABEL={browser_off:'调试浏览器未启动',page_closed:'未打开平台榜单页',login_required:'需要登录',ready:'已就绪可抓',unknown:'状态未确认'};
 const RADAR_STATE_COLOR={browser_off:'#d93025',page_closed:'#e8912d',login_required:'#e8912d',ready:'#1a7f37',unknown:'#8a94a6'};
 async function loadRadarBrowserStatus(){const el=$('radarBrowserStatus');if(!el)return;try{const r=await api('/api/hot-radar/browser-status');const stateMap={logged_in:'已登录',login_required:'需要登录',unknown:'状态未确认',closed:'未打开'};const overall=r.overall||(r.available?'unknown':'browser_off');let html='<span style="color:'+(RADAR_STATE_COLOR[overall]||'#8a94a6')+';font-weight:600">● '+(RADAR_STATE_LABEL[overall]||overall)+'</span>';if(r.available){const providers=r.providers||[];html+='<div style="margin-top:4px">'+providers.map(x=>x.name.split('（')[0]+'：'+(stateMap[x.state]||x.state)+(x.onRanking?' · 榜单页':'')).join(' &nbsp;·&nbsp; ')+'</div>';}else{html+='<div style="margin-top:4px">'+(r.message||'')+'</div>';}el.innerHTML=html;}catch(e){el.textContent=e.message;}}
 $('btnRadarBrowserStatus')?.addEventListener('click',loadRadarBrowserStatus);
-async function loadRadarLoginState(){const box=$('radarLoginState'),meta=$('radarLoginMeta');if(!box)return;try{const r=await api('/api/hot-radar/login-state');const ps=r.providers||[];box.innerHTML=ps.map(p=>{const color=p.remembered?'#1a7f37':'#e8912d';const label=p.remembered?'✅ 已记住登录':'⏳ 未登录';return '<span class="preset-chip" style="font-size:12px;border:1px solid '+color+';padding:4px 8px">'+esc(p.name.split('（')[0])+' <b style="color:'+color+'">'+label+'</b></span>';}).join('')||'<span class="muted">暂无平台状态</span>';if(meta)meta.textContent=(r.allRemembered?'✅ 全部平台登录态已记住，长期有效':'部分平台尚未登录：点「一键打开全部平台登录」逐个扫码')+' · 配置目录：'+r.profile+(r.cookieUpdatedAt?(' · Cookie 更新：'+r.cookieUpdatedAt):'');}catch(e){if(meta)meta.textContent=e.message;}}
+async function loadRadarLoginState(){const box=$('radarLoginState'),meta=$('radarLoginMeta');if(!box)return;try{const r=await api('/api/hot-radar/login-state');const ps=r.providers||[];box.innerHTML=ps.map(p=>{const color=p.remembered?'#1a7f37':(p.tier==='paid'?'#8a94a6':'#e8912d');const tierTag=p.tier==='paid'?'<small style="color:#6b7280">[付费]</small>':'<small style="color:#2563eb">[免费]</small>';const label=p.remembered?'✅ 已记住登录':(p.tier==='paid'?'⏸ 付费后续再登':'⏳ 待扫码登录');return '<span class="preset-chip" style="font-size:12px;border:1px solid '+color+';padding:4px 8px">'+tierTag+' '+esc(p.name.split('（')[0])+' <b style="color:'+color+'">'+label+'</b></span>';}).join('')||'<span class="muted">暂无平台状态</span>';const freePending=ps.filter(p=>p.tier!=='paid'&&!p.remembered).length;if(meta)meta.textContent=(freePending===0?'✅ 全部免费抖音榜单已记住登录':'还有 '+freePending+' 个免费抖音榜单待扫码：点右侧「一键打开抖音榜单登录」一次性扫码')+' · 配置目录：'+r.profile+(r.cookieUpdatedAt?(' · Cookie 更新：'+r.cookieUpdatedAt):'');}catch(e){if(meta)meta.textContent=e.message;}}
 $('btnRadarLoginAll')?.addEventListener('click',async()=>{const b=$('btnRadarLoginAll');b.disabled=true;try{const r=await api('/api/hot-radar/login-all',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});toast(r.message,8000);await loadRadarLoginState();await loadRadarBrowserStatus();}catch(e){toast(e.message,6000);}finally{b.disabled=false;}});
 document.addEventListener('workbench:view',e=>{if(e.detail==='radar')loadRadarLoginState().catch(()=>{});});
 loadRadarLoginState().catch(()=>{});
@@ -3265,12 +4096,26 @@ $('btnRadarBrowserEnsure')?.addEventListener('click',async()=>{const b=$('btnRad
 $('btnRadarBrowserOpen')?.addEventListener('click',async()=>{try{const provider=$('radarBrowserProvider').value;const r=await api('/api/hot-radar/browser-open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider})});toast('已打开'+r.name+'榜单页，首次使用请扫码登录');await loadRadarBrowserStatus();}catch(e){toast(e.message,5000);}});
 $('btnRadarBrowserCapture')?.addEventListener('click',async()=>{const b=$('btnRadarBrowserCapture');b.disabled=true;try{const provider=$('radarBrowserProvider').value;const payload={provider,category:$('radarCategory')?.value,subcategory:$('radarSubcategory')?.value,period:$('radarPeriod')?.value,limit:$('radarLimit')?.value==='custom'?$('radarLimitCustom')?.value:$('radarLimit')?.value,keyword:$('radarKeyword')?.value};const r=await api('/api/hot-radar/browser-capture',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});toast(r.message||('已采集 '+r.captured+' 条'));await loadRadar();await loadRadarBrowserStatus();}catch(e){toast(e.message,6000);}finally{b.disabled=false;}});
 $('btnAnalyticsRefresh')?.addEventListener('click',loadAnalytics);
+$('btnAnalyticsSyncQc')?.addEventListener('click',async()=>{
+  const btn=$('btnAnalyticsSyncQc');
+  const accountId=$('analyticsAccount')?.value||(state.cloudAccountId&&state.cloudAccountId!=='all'?state.cloudAccountId:'1870961139812364');
+  const rawPeriod=$('analyticsPeriod')?.value||'30d';
+  const period=rawPeriod==='all'?'30d':rawPeriod;
+  btn.disabled=true;const oldText=btn.textContent;btn.textContent='同步千川中…';
+  try{
+    const res=await api('/api/cloud/sync-qianchuan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({accountId,period,maxCount:200})});
+    await refreshAll();
+    await loadAnalytics();
+    toast(res.live?`✅ 已实时同步千川 ${res.periodLabel}（新增 ${res.added} / 更新 ${res.updated}）并刷新 Top 3 爆款模板`:(res.notice||'已刷新'),5000);
+  }catch(e){toast(e.message,5000);}
+  finally{btn.disabled=false;btn.textContent=oldText;}
+});
 ['analyticsCategory','analyticsPeriod','analyticsAccount','analyticsAiTag'].forEach(id=>$(id)?.addEventListener('change',loadAnalytics));
 $('btnCleanCache')?.addEventListener('click',async()=>{try{const r=await api('/api/analytics/clean-cache',{method:'POST'});toast(r.message+' 已释放 '+r.freedMB+' MB',6000);await loadAnalytics();}catch(e){toast(e.message);}});
 document.addEventListener('click',async e=>{
- const use=e.target.closest('[data-template-use]');if(use){const t=state.analyticsData.templates[Number(use.dataset.index)];if(t.sourceJobId&&[...$('crSourceJob').options].some(o=>o.value===t.sourceJobId)){$('crSourceJob').value=t.sourceJobId;$('crSourceJob').dispatchEvent(new Event('change',{bubbles:true}));}if(use.dataset.templateUse==='remix'){$('remixInstruction').value=t.formula;switchView('remix');}else{const field=$('crDirection')||$('crExtraDirection');if(field)field.value=t.formula;switchView('creative');toast('已选择模板：'+t.formula,5000);}return;}
+ const use=e.target.closest('[data-template-use]');if(use){const t=state.analyticsData.templates[Number(use.dataset.index)];if(t.sourceJobId&&[...$('crSourceJob').options].some(o=>o.value===t.sourceJobId)){$('crSourceJob').value=t.sourceJobId;$('crSourceJob').dispatchEvent(new Event('change',{bubbles:true}));}if(use.dataset.templateUse==='remix'){if($('remixInstruction'))$('remixInstruction').value=t.formula;if($('remixOneClickInstruction'))$('remixOneClickInstruction').value='参考爆款模板：'+t.formula+'（均耗 ¥'+(t.costAvg||0)+'）';switchView('remix');toast('已带入爆款模板到一键混剪：'+t.formula,4500);}else{const field=$('crDirection')||$('crExtraDirection');if(field)field.value=t.formula;switchView('creative');toast('已选择模板：'+t.formula,5000);}return;}
  const b=e.target.closest('[data-radar]');if(!b)return;const x=state.radarItems[Number(b.dataset.index)];b.disabled=true;
- try{if(b.dataset.radar==='add-cloud'){await api('/api/hot-radar/add-cloud',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:x.id})});await refreshAll();await loadRadar();toast('已加入本地云库');}else await handoffController.goAsset(x,b.dataset.radar);}catch(err){toast(err.message,6500);}finally{b.disabled=false;}
+ try{if(b.dataset.radar==='add-cloud'){const res=await api('/api/hot-radar/add-cloud',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:x.id})});await refreshAll();await loadRadar();toast(res?.item?.localSaved?'已下载保存至本地库':'已加入本地云库');}else if(b.dataset.radar==='dedup'){const res=await api('/api/hot-radar/add-cloud',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:x.id})});await refreshAll();if(res?.item?.id&&$('dedupAssetSelect')){$('dedupAssetSelect').value=res.item.id;$('dedupAssetSelect').dispatchEvent(new Event('change'));}switchView('dedup');toast('已载入「去重与去水印」：'+(x.title||x.id),4500);}else if(b.dataset.radar==='supplement'){const url=prompt('请输入该素材的有效视频直链（http(s)://...）：',x.videoUrl||'');if(!url||!url.trim())return;await api('/api/hot-radar/supplement-link',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:x.id,videoUrl:url.trim()})});await loadRadar();toast('已补充视频链接');}else await handoffController.goAsset(x,b.dataset.radar);}catch(err){toast(err.message,6500);}finally{b.disabled=false;}
 });
 // Preserve references to video URLs while releasing inactive buffers.
 function releaseHiddenVideos(){document.querySelectorAll('.view:not(.active) video').forEach(v=>{if(v.getAttribute('src')){v.dataset.deferredSrc=v.getAttribute('src');v.pause();v.removeAttribute('src');v.load();}});document.querySelectorAll('.view.active video[data-deferred-src]').forEach(v=>{v.src=v.dataset.deferredSrc;delete v.dataset.deferredSrc;v.preload='none';});}

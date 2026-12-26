@@ -62,8 +62,13 @@ def media_path(item):
         cache=DATA_DIR/'media_cache'; cache.mkdir(exist_ok=True); target=cache/(identity+ext)
         if not target.is_file():
             temp=target.with_suffix(ext+'.tmp.'+str(os.getpid())+'.'+str(__import__('threading').get_ident()))
+            headers={'User-Agent':'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'}
+            ref=str(item.get('sourceUrl') or '')
+            if ref.startswith(('http://','https://')):
+                headers['Referer']=ref
             try:
-                with urllib.request.urlopen(remote,timeout=120) as response,temp.open('wb') as output:
+                req=urllib.request.Request(remote,headers=headers)
+                with urllib.request.urlopen(req,timeout=120) as response,temp.open('wb') as output:
                     size=0
                     while True:
                         chunk=response.read(65536)
@@ -88,8 +93,8 @@ def media_path(item):
                 if root.resolve() not in candidate.parents: raise ValueError('媒体地址越界')
                 break
         if candidate is None and url.startswith('/api/cloud/qc-media/'):
-            m = re.fullmatch(r'/api/cloud/qc-media/([\w-]+)/v\.mp4', url)
-            if m: candidate = (QIANCHUAN_DATA_DIR/'frames'/m.group(1)/'v.mp4').resolve()
+            m = re.fullmatch(r'/api/cloud/qc-media/([\w-]+)/((?:a|b|c|timeline)\.jpg|v\.mp4)', url)
+            if m: candidate = (QIANCHUAN_DATA_DIR/'frames'/m.group(1)/m.group(2)).resolve()
         if candidate is None:
             name = Path(url).name
             candidate = next((root/name for root in (CLOUD_VAULT_DIR, GENERATED_IMAGES_DIR, GENERATED_VIDEOS_DIR) if name and (root/name).is_file()), None)

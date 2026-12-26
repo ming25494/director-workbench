@@ -29,7 +29,7 @@ class DurationAndLibraryTests(unittest.TestCase):
 
     def test_frontend_controls_and_product_filter_exist(self):
         root=Path(__file__).resolve().parents[1]; html=(root/'web/index.html').read_text(); js=(root/'web/app.js').read_text()
-        self.assertIn('id="remixAutoDurationCustom"',html); self.assertIn('id="creativeProductFilter"',html)
+        self.assertIn('id="remixAutoDurationCustom"',html); self.assertIn('id="compliancePlatform"',html)
         self.assertIn("data-save-post-remix",js); self.assertIn("String(c.productId || '') === productId",js)
 
 if __name__ == "__main__": unittest.main()

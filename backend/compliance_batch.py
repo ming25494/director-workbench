@@ -352,7 +352,8 @@ def _run(record, selected, references, body):
                 except Exception:
                     pass
             deep_review = bool(body.get('deepReview', True))
-            report = audit({'targetType': 'script' if item.get('_script') else 'video', 'category': body.get('category') or item.get('category') or item.get('videoCategory') or '', 'productId': body.get('productId') or item.get('productId') or '', 'text': sig['text'] or str(item.get('title') or ''), 'location': '口播/字幕文本' if sig['text'] else '素材标题（未取得口播）', 'shots': shot_rows(item), 'deepReview': deep_review, 'frameUrls': frames})
+            platform = str(body.get('platform') or 'douyin').strip().lower()
+            report = audit({'targetType': 'script' if item.get('_script') else 'video', 'platform': platform, 'category': body.get('category') or item.get('category') or item.get('videoCategory') or '', 'productId': body.get('productId') or item.get('productId') or '', 'text': sig['text'] or str(item.get('title') or ''), 'location': '口播/字幕文本' if sig['text'] else '素材标题（未取得口播）', 'shots': shot_rows(item), 'deepReview': deep_review, 'frameUrls': frames})
             matches = []
             for other in {x['id']:x for x in references + selected}.values():
                 if other['id'] == item['id']:
@@ -415,3 +416,75 @@ def get_run(run_id):
         if not active:
             record.update(status='interrupted', error='服务重启使此批检测中断，请重新检测')
     return record
+
+
+def auto_audit_item(collection: str, item_id: str, platform: str = 'douyin') -> dict | None:
+    """对单条云端素材或混剪分镜执行确定性合规检验，自动打标「已过审」或「有风险」并记录问题与过审替代表达。"""
+    item = store.get_item(collection, str(item_id))
+    if not item:
+        return None
+    text_parts = [
+        str(item.get(k) or '').strip()
+        for k in ('title', 'topicTag', 'contentSummary', 'transcript', 'subtitleText', 'ocrText', 'reviewNote')
+    ]
+    combined = ' '.join(p for p in text_parts if p)
+    use_platform = platform or ('douyin' if item.get('vault') == 'qianchuan' else 'all')
+    report = audit({
+        'targetType': 'video',
+        'platform': use_platform,
+        'category': item.get('categoryL2') or item.get('videoCategory') or '',
+        'text': combined,
+        'location': '素材标题与文案',
+        'shots': shot_rows(item),
+        'deepReview': False,
+    })
+    counts = report.get('counts') or {}
+    high_n = int(counts.get('high') or 0)
+    med_n = int(counts.get('medium') or 0)
+    risk_findings = [f for f in (report.get('findings') or []) if f.get('severity') in ('high', 'medium')]
+    if high_n == 0 and med_n == 0:
+        item['reviewStatus'] = '已过审'
+        item['complianceStatus'] = 'pass'
+        item['complianceSummary'] = '审核通过'
+        item['complianceIssues'] = []
+    else:
+        item['reviewStatus'] = '有风险'
+        item['complianceStatus'] = 'risk'
+        item['complianceSummary'] = f'有风险（{high_n} 高 / {med_n} 中）'
+        item['complianceIssues'] = [
+            {
+                'quote': str(f.get('quote') or ''),
+                'severity': str(f.get('severity') or 'medium'),
+                'title': str(f.get('title') or ''),
+                'reason': str(f.get('reason') or ''),
+                'suggestion': str(f.get('suggestion') or ''),
+                'safeReplacements': list(f.get('safeReplacements') or [])[:4],
+            }
+            for f in risk_findings[:5]
+        ]
+    item['compliancePlatform'] = use_platform
+    item['complianceCheckedAt'] = now_iso()
+    prefix = 'cv' if collection == 'cloud_assets' else 'shot'
+    return store.upsert_item(collection, item, prefix=prefix)
+
+
+def auto_audit_cloud_and_storyboard(platform: str = 'douyin', missing_only: bool = True) -> dict:
+    """批量自动检验云端视频库与混剪素材库分镜，通过打「已过审」，有风险写入具体问题与过审替代表达。"""
+    checked = passed = risked = 0
+    for col in ('cloud_assets', 'storyboard_pool'):
+        for item in list(store.list_items(col)):
+            iid = str(item.get('id') or '')
+            if not iid:
+                continue
+            if missing_only and item.get('complianceCheckedAt') and item.get('complianceStatus') in ('pass', 'risk'):
+                continue
+            use_plat = platform if platform and platform != 'auto' else ('douyin' if item.get('vault') == 'qianchuan' else 'all')
+            saved = auto_audit_item(col, iid, platform=use_plat)
+            if not saved:
+                continue
+            checked += 1
+            if saved.get('complianceStatus') == 'pass':
+                passed += 1
+            else:
+                risked += 1
+    return {'ok': True, 'checked': checked, 'passed': passed, 'risked': risked}

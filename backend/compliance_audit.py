@@ -9,7 +9,7 @@ import json
 import re
 from typing import Any
 
-from .compliance_rules import CATEGORY_IDS, list_categories, list_rules
+from .compliance_rules import CATEGORY_IDS, PLATFORM_NAMES, PLATFORM_SAFE_CTA, list_categories, list_platforms, list_rules
 from .store import store
 
 # 中文类目名 / 旧 ID → 新类目 ID
@@ -92,11 +92,19 @@ def _context_verdict(rule: dict, window: str, credential_missing: bool) -> tuple
 
 def audit(body: dict) -> dict:
     category = _category(str(body.get("category") or ""))
+    platform = str(body.get("platform") or "douyin").strip().lower()
+    if platform not in PLATFORM_NAMES and platform != "all":
+        platform = "douyin"
     product = store.get_item("products", str(body.get("productId") or "")) if body.get("productId") else None
     product_category = _category(str((product or {}).get("category") or ""))
     if product and product_category != "all":
         category = product_category
-    rules = [r for r in list_rules(store.list_items("compliance_rules")) if r.get("enabled", True) and r.get("category") in ("all", category)]
+    rules = [
+        r for r in list_rules(store.list_items("compliance_rules"))
+        if r.get("enabled", True)
+        and r.get("category") in ("all", category)
+        and (platform == "all" or platform in (r.get("platform") or list(PLATFORM_NAMES.keys())))
+    ]
     whitelist = {str(x.get("phrase") or "").strip() for x in store.list_items("compliance_whitelist") if str(x.get("phrase") or "").strip()}
     findings = []
     segments = _segments(body)
@@ -167,10 +175,20 @@ def audit(body: dict) -> dict:
         "counts": {"high": block, "medium": warn, "low": 0, "exempt": exempt},
         "findings": findings,
         "warnings": WARNINGS.get(category, WARNINGS["general"]),
-        "reviewNote": "这是规则预筛结果，不代表平台审核结论；未发现命中也不构成投放保证。语境豁免项仅提示不计扣分。",
+        "reviewNote": f"已严格按「{PLATFORM_NAMES.get(platform, '全平台')}」规则预筛；涉及功效/养生或引流词已自动给出保转化的过审替代表达。",
+        "platform": platform,
+        "platformName": PLATFORM_NAMES.get(platform, "全平台"),
+        "platforms": list_platforms(),
         "productCredentials": {"type": product.get("productType") or "未填写", "registration": product.get("healthRegistration") or "未填写", "status": "待人工核对"} if product and category == "health_food" else None,
         "categories": list_categories(),
     }
+    # 按目标平台补强引流/功效类 findings 的过审替代表达
+    cta_alts = PLATFORM_SAFE_CTA.get(platform) or PLATFORM_SAFE_CTA["douyin"]
+    for f in findings:
+        rid = str(f.get("ruleId") or "")
+        if any(k in rid for k in ("offsite", "induce", "xhs_hard_ad", "taobao_price", "kuaishou_fake")):
+            merged = list(dict.fromkeys((f.get("safeReplacements") or []) + cta_alts))
+            f["safeReplacements"] = merged[:4]
     if body.get("deepReview"):
         result["semanticReview"] = _semantic_review(body, findings)
     return result
@@ -219,15 +237,19 @@ def _semantic_review(body: dict, findings: list[dict]) -> dict:
             hint = "规则层已命中候选：\n" + "\n".join(
                 "- %s（%s）" % (f.get("quote"), f.get("verdict")) for f in findings[:20]
             ) + "\n"
+        platform = str(body.get("platform") or "douyin").strip().lower()
+        platform_label = PLATFORM_NAMES.get(platform, "抖音 / 千川")
         parts: list[dict[str, Any]] = [{
             "type": "text",
             "text": (
-                "你是广告素材多模态语义复核助手。识别谐音/拆字/隐喻暗示（如『三高救星』『睡不着喝它』"
-                "『药店同款』『省一半钱』），以及关键帧画面风险（白大褂、病历、药盒、夸张前后对比、"
-                "水印/二维码/联系方式）。只返回 JSON 数组，每项字段："
+                f"你是「{platform_label}」广告素材合规与过审改写专家。请严格按「{platform_label}」平台规则识别谐音/拆字/隐喻暗示"
+                "（如『三高救星』『养生调理』『睡不着喝它』『药店同款』『私信加微』『去某宝』），以及关键帧画面风险（白大褂、病历、药盒、夸张前后对比、水印/二维码）。"
+                "重点：凡涉及功效/养生或引流表达，必须在 rewriteOptions 中给出**保留原视频种草/转化效果且能通过该平台审核的替代表达**"
+                "（例：『养生调理』→『日常轻滋养/换季养护好物』；『加微信/去某宝』→该平台合规商品卡引导）。"
+                "只返回 JSON 数组，每项字段："
                 '{"quote":"原文片段","riskCategory":"风险类别","impliedClaim":"暗示主张",'
                 '"confidence":0-1,"verdict":"block|warn|exempt","reason":"理由",'
-                '"legalBasis":"法规或依据","rewriteOptions":["低风险改写"]}。没有风险返回 []。'
+                '"legalBasis":"法规或依据","rewriteOptions":["保转化过审改写1","保转化过审改写2"]}。没有风险返回 []。'
                 "只指出待复核风险，不判定平台最终结果。\n"
                 "类目：%s\n%s内容：\n%s" % (body.get("category") or "未指定", hint, text[:10000])
             ),
