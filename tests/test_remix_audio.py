@@ -53,7 +53,9 @@ class FrontendAudioWiringTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         js = (root / "web" / "app.js").read_text(encoding="utf-8")
         html = (root / "web" / "index.html").read_text(encoding="utf-8")
-        self.assertEqual(js.count("useSourceAudio:$('remixSourceAudio')?.checked!==false"), 2)
+        # 配音定长开启时由 voiceLocked 接管音频，否则沿用原声勾选
+        self.assertEqual(js.count("useSourceAudio:$('remixVoiceLocked')?.checked===true?false:$('remixSourceAudio')?.checked!==false"), 2)
+        self.assertEqual(js.count("voiceLocked:$('remixVoiceLocked')?.checked===true"), 2)
         self.assertIn('id="remixSourceAudio" checked', html)
         self.assertIn("remixSourceAudio')?.addEventListener('change'", js)
         self.assertEqual(js.count("muteOutput:$('remixMuteOutput')?.checked===true"), 2)

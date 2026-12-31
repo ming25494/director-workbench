@@ -83,6 +83,7 @@ from .remix_studio import (
 from .post_studio import OUT_DIR as POST_OUT_DIR, analyze as analyze_post, diagnose as diagnose_post, render as render_post
 from .edit_media import import_post_directory
 from .canvas_studio import handle_canvas
+from .aigc_creative import handle_aigc
 from .libtv_sync import (
     LibTvError,
     build_brief as libtv_build_brief,
@@ -118,6 +119,28 @@ MIME = {
     ".mp4": "video/mp4",
     ".mov": "video/quicktime",
 }
+
+
+def _cached_five_dim(job_id: str):
+    """五维精拆缓存读取；供常规拆解反推与二创方案自动挂载，零阻塞。"""
+    from .camera_motion_analyzer import get_or_build_five_dim
+    from .audio_stem_analyzer import ANALYSIS_DIR
+    cache = ANALYSIS_DIR / "packs" / f"{job_id}.json"
+    if not cache.is_file():
+        return None
+    try:
+        return get_or_build_five_dim(job_id)
+    except Exception:
+        return None
+
+
+def _ensure_five_dim(job_id: str):
+    """同步构建五维精拆包；失败返回结构化降级结果，保证接口 HTTP 200。"""
+    from .camera_motion_analyzer import get_or_build_five_dim
+    try:
+        return get_or_build_five_dim(job_id)
+    except Exception as exc:
+        return {"ok": False, "jobId": job_id, "error": str(exc), "fiveDimShots": [], "soundscapeProfile": {}, "cameraAnalysis": {}, "pacingSummary": {}}
 
 
 class DirectorHandler(BaseHTTPRequestHandler):
@@ -248,6 +271,7 @@ class DirectorHandler(BaseHTTPRequestHandler):
         if not self._check_auth(path):
             return
         if handle_canvas(self, "GET", path): return
+        if handle_aigc(self, "GET", path): return
 
         if path == "/api/auth/me":
             if not AUTH_ENABLED:
@@ -305,7 +329,7 @@ class DirectorHandler(BaseHTTPRequestHandler):
             from .analytics import analytics
             q=urllib.parse.parse_qs(parsed.query); val=lambda k,d='':(q.get(k) or [d])[0]
             try:
-                return self.send_json(list_radar(val('category'),val('period','7d'),val('limit','20'),val('keyword'),val('platform','douyin'),val('subcategory'),val('onlyNew')=='1',val('viralOnly')=='1',val('captureDate'),val('hasVideo')=='1') if path=='/api/hot-radar' else analytics(val('category'),val('period','30d'),val('accountId'),val('aiTag')))
+                return self.send_json(list_radar(val('category'),val('period','all'),val('limit','20'),val('keyword'),val('platform','douyin'),val('subcategory'),val('onlyNew')=='1',val('viralOnly')=='1',val('captureDate'),val('hasVideo')=='1',int(val('distinctAccounts','0') or 0)) if path=='/api/hot-radar' else analytics(val('category'),val('period','30d'),val('accountId'),val('aiTag'),val('sourceScope','qianchuan'),val('breakevenRoi') or None,val('productId')))
             except (ValueError,TypeError) as exc: return self.send_json({'ok':False,'error':str(exc)},400)
 
         source_match = re.fullmatch(r"/api/media-source/([\w.-]+)", path)
@@ -369,11 +393,18 @@ class DirectorHandler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": False, "error": "未找到该任务的 breakdown.json"}, HTTPStatus.NOT_FOUND)
             return self.send_json({"ok": True, "breakdown": bd})
 
+        m = re.fullmatch(r"/api/rea/analyze-5d/([\w.-]+)", path)
+        if m:
+            return self.send_json(_ensure_five_dim(m.group(1)))
+
         m = re.fullmatch(r"/api/rea/reverse-prompt/([\w.-]+)", path)
         if m:
             pack = get_or_build_reverse_pack(m.group(1))
             if not pack:
                 return self.send_json({"ok": False, "error": "未找到该任务的拆片数据"}, HTTPStatus.NOT_FOUND)
+            five_dim = _cached_five_dim(m.group(1))
+            if five_dim:
+                pack["fiveDim"] = five_dim
             return self.send_json({"ok": True, "pack": pack})
 
         m = re.fullmatch(r"/api/rea/reverse-prompt/([\w.-]+)/export", path)
@@ -550,8 +581,31 @@ class DirectorHandler(BaseHTTPRequestHandler):
         if path == "/api/remix/learning":
             return self.send_json({"ok": True, "learning": get_remix_learning()})
 
+        if path == "/api/remix/simulate-qianchuan-launches":
+            from .qc_sim_sandbox import SAFETY_NOTICE, list_simulated_launches
+            qs = urllib.parse.parse_qs(parsed.query)
+            limit = int((qs.get("limit") or ["30"])[0] or 30)
+            return self.send_json({"ok": True, "sandbox": True, "safetyNotice": SAFETY_NOTICE, "items": list_simulated_launches(limit)})
+
         if path == "/api/post/sources":
             return self.send_json({"ok": True, "items": store.list_items("post_sources")})
+
+        m = re.fullmatch(r"/api/export/jianying-file/([\w.-]+\.zip)", path)
+        if m:
+            from .jianying_exporter import EXPORT_DIR
+            target = (EXPORT_DIR / m.group(1)).resolve()
+            if EXPORT_DIR.resolve() not in target.parents or not target.is_file():
+                return self.send_error(HTTPStatus.NOT_FOUND)
+            return self.send_file(target, cache=False)
+
+        m = re.fullmatch(r"/api/export/fission-file/([\w.-]+)/([\w.-]+\.mp4)", path)
+        if m:
+            from .remix_fission import FISSION_DIR
+            root = (FISSION_DIR / m.group(1)).resolve()
+            target = (root / m.group(2)).resolve()
+            if root not in target.parents or not target.is_file():
+                return self.send_error(HTTPStatus.NOT_FOUND)
+            return self.send_file(target, cache=True)
 
         m = re.fullmatch(r"/api/remix/file/([\w.-]+)/([\w.-]+)", path)
         if m:
@@ -728,6 +782,7 @@ class DirectorHandler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
 
         if handle_canvas(self, "POST", path): return
+        if handle_aigc(self, "POST", path): return
 
         if path == "/api/compliance/batch-audit":
             from .compliance_batch import start_batch
@@ -790,27 +845,42 @@ class DirectorHandler(BaseHTTPRequestHandler):
         if path == "/api/hot-radar/douyin-public":
             try:
                 from .douyin_public import capture_public_douyin
-                from .hot_radar import import_rows, evaluate_viral
+                from .hot_radar import import_rows, evaluate_viral, count_distinct_accounts
                 body = self.read_json()
                 keyword = str(body.get("keyword") or "").strip()
+                category = str(body.get("category") or "").strip()
+                subcategory = str(body.get("subcategory") or "").strip()
                 limit = int(body.get("limit") or 20)
-                res = capture_public_douyin(keyword=keyword, limit=limit, include_hot_search=bool(body.get("includeHotSearch", True)))
+                distinct_accounts = int(body.get("distinctAccounts") or 0)
+                res = capture_public_douyin(
+                    keyword=keyword,
+                    limit=limit,
+                    include_hot_search=bool(body.get("includeHotSearch", True)),
+                    category=category,
+                    subcategory=subcategory,
+                    distinct_accounts=distinct_accounts,
+                )
                 rows = res.get("rows") or []
                 for row in rows:
-                    if body.get("category"):
-                        row["categoryL1"] = str(body["category"])
-                    if body.get("subcategory"):
-                        row["categoryL2"] = str(body["subcategory"])
-                    if body.get("period"):
+                    if category:
+                        row["categoryL1"] = category
+                    if subcategory:
+                        row["categoryL2"] = subcategory
+                    if keyword:
+                        row["categoryL3"] = keyword
+                    if body.get("period") and str(body["period"]) != "all":
                         row["period"] = str(body["period"])
-                saved = import_rows({"rows": rows, "platform": "douyin", "sourceName": "抖音公开直抓（免Docker）"}) if rows else []
+                src_name = "抖音垂类检索（CDP）" if res.get("channel") == "cdp_search" else "抖音公开直抓（免Docker）"
+                saved = import_rows({"rows": rows, "platform": "douyin", "sourceName": src_name}) if rows else []
                 viral_count = sum(1 for x in saved if evaluate_viral(x)[0])
+                distinct_cnt = count_distinct_accounts(saved)
+                q_label = res.get("query") or keyword or subcategory or category
                 msg = (
-                    f"免Docker纯Python抓取完成：入库 {len(saved)} 条（视频 {res.get('videoCount', 0)} 条，热榜 {res.get('topicCount', 0)} 条，其中 {viral_count} 条达爆款界限）。"
+                    f"{src_name}完成：入库 {len(saved)} 条，覆盖 {distinct_cnt} 个不同账号（视频 {res.get('videoCount', 0)} 条，热榜 {res.get('topicCount', 0)} 条，其中 {viral_count} 条达爆款界限）。"
                     if saved
-                    else ("未匹配到「" + keyword + "」，建议清空关键词抓公开爆款流，或点「立即抓取」用浏览器按词搜索。" if keyword else "暂未抓到公开数据，请稍后重试。")
+                    else ("未匹配到「" + q_label + "」，请先点「🔑 登录」启动已登录抖音浏览器后再抓取，或清空类目/关键词抓公开热榜。" if q_label else "暂未抓到公开数据，请稍后重试。")
                 )
-                return self.send_json({"ok": True, "captured": len(saved), "viralCount": viral_count, "videoCount": res.get("videoCount", 0), "topicCount": res.get("topicCount", 0), "errors": res.get("errors", []), "message": msg})
+                return self.send_json({"ok": True, "captured": len(saved), "distinctAccountCount": distinct_cnt, "channel": res.get("channel"), "query": q_label, "viralCount": viral_count, "videoCount": res.get("videoCount", 0), "topicCount": res.get("topicCount", 0), "errors": res.get("errors", []), "message": msg})
             except Exception as exc:
                 return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
 
@@ -870,22 +940,40 @@ class DirectorHandler(BaseHTTPRequestHandler):
                     item["sourceKey"] = row.get("sourceKey") and "browser:%s:%s" % (provider, row["sourceKey"]) or "browser:%s:%s" % (provider, item.get("videoUrl") or item.get("title") or "")
                     rows.append(item)
                 saved = import_rows({"rows": rows, "platform": platform, "sourceName": result.get("providerName")}) if rows else []
+                from .hot_radar import count_distinct_accounts
+                distinct_cnt = count_distinct_accounts(saved)
                 viral_count = sum(1 for x in saved if evaluate_viral(x)[0])
                 ks = (result.get("keywordSearch") or {}).get("keywords") or []
-                kw_note = ("三级品类词「%s」" % " / ".join(ks)) if ks else ""
-                message = result.get("reason") or ("%s从%s通过%s读取到 %d 条真实榜单记录（其中 %d 条达爆款界限）。" % (kw_note + "，" if kw_note else "", result.get("providerName"), "网络响应拦截" if result.get("method") == "network" else "页面提取", len(saved), viral_count))
-                return self.send_json({"ok": True, "provider": provider, "method": result.get("method"), "captured": len(saved), "viralCount": viral_count, "items": saved, "keywordSearch": result.get("keywordSearch"), "message": message})
+                kw_note = ("检索词「%s」" % " / ".join(ks)) if ks else ""
+                message = result.get("reason") or ("%s从%s通过%s读取到 %d 条真实榜单记录，覆盖 %d 个不同账号（其中 %d 条达爆款界限）。" % (kw_note + "，" if kw_note else "", result.get("providerName"), "网络响应拦截" if result.get("method") == "network" else "页面提取", len(saved), distinct_cnt, viral_count))
+                return self.send_json({"ok": True, "provider": provider, "method": result.get("method"), "captured": len(saved), "distinctAccountCount": distinct_cnt, "viralCount": viral_count, "items": saved, "keywordSearch": result.get("keywordSearch"), "message": message})
             except Exception as exc:
                 return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
 
-        if path in ("/api/hot-radar/sources", "/api/hot-radar/sync", "/api/hot-radar/add-cloud", "/api/hot-radar/batch-delete"):
-            from .hot_radar import save_source, sync_sources, add_to_cloud, delete_radar_items
+        if path == "/api/hot-radar/extract-commonality":
+            from .hot_radar import extract_radar_commonality
+            try:
+                return self.send_json(extract_radar_commonality(self.read_json() or {}))
+            except Exception as exc:
+                return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+
+        if path == "/api/hot-radar/save-commonality-topic":
+            from .hot_radar import save_commonality_to_topics
+            try:
+                return self.send_json(save_commonality_to_topics(self.read_json() or {}))
+            except Exception as exc:
+                return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+
+        if path in ("/api/hot-radar/sources", "/api/hot-radar/sync", "/api/hot-radar/add-cloud", "/api/hot-radar/add-topic", "/api/hot-radar/batch-delete"):
+            from .hot_radar import save_source, sync_sources, add_to_cloud, add_to_topics, delete_radar_items
             try:
                 body = self.read_json()
                 if path.endswith('/sources'):
                     return self.send_json({"ok": True, "item": save_source(body)})
                 if path.endswith('/add-cloud'):
                     return self.send_json({"ok": True, "item": add_to_cloud(str(body.get('id') or ''))})
+                if path.endswith('/add-topic'):
+                    return self.send_json({"ok": True, "item": add_to_topics(str(body.get('id') or ''))})
                 if path.endswith('/batch-delete'):
                     ids = body.get('ids') or ([] if not body.get('id') else [body.get('id')])
                     return self.send_json(delete_radar_items(ids))
@@ -1015,6 +1103,75 @@ class DirectorHandler(BaseHTTPRequestHandler):
         if path == "/api/remix/outputs/add-local":
             try:
                 return self.send_json(add_outputs_to_local_library((self.read_json() or {}).get("items") or []))
+            except Exception as exc:
+                return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+
+        m = re.fullmatch(r"/api/remix/([\w.-]+)/replace-clip", path)
+        if m:
+            from .remix_fission import replace_clip
+            body = self.read_json() or {}
+            body.setdefault("remixId", m.group(1))
+            try:
+                return self.send_json(replace_clip(body))
+            except Exception as exc:
+                return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+
+        if path == "/api/remix/head-swap-fission":
+            from .remix_fission import head_swap_fission
+            try:
+                return self.send_json(head_swap_fission(self.read_json() or {}))
+            except Exception as exc:
+                return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+
+        if path == "/api/export/jianying-draft":
+            from .jianying_exporter import export_draft
+            try:
+                return self.send_json(export_draft(self.read_json() or {}))
+            except Exception as exc:
+                return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+
+        if path == "/api/voice/plan":
+            from .voice_aligner import plan_voice_locked_timing
+            body = self.read_json() or {}
+            lines = body.get("lines") if isinstance(body.get("lines"), list) else []
+            try:
+                return self.send_json(plan_voice_locked_timing(lines, task_id=str(body.get("taskId") or ""), voice=str(body.get("voice") or "zh-CN-XiaoxiaoNeural")))
+            except Exception as exc:
+                return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+
+        if path == "/api/qc-preflight/check":
+            from .preflight_qc import run_preflight
+            try:
+                return self.send_json(run_preflight(self.read_json() or {}))
+            except Exception as exc:
+                return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+
+        if path == "/api/cloud/backfill-formulas":
+            from .analytics import backfill_formulas
+            body = self.read_json() or {}
+            try:
+                return self.send_json(backfill_formulas(int(body.get("limit") or 20), str(body.get("accountId") or "")))
+            except Exception as exc:
+                return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+
+        if path == "/api/briefs/sync-from-8768":
+            from .brief_sync import sync_from_8768
+            try:
+                return self.send_json(sync_from_8768(self.read_json() or {}))
+            except Exception as exc:
+                return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+
+        if path == "/api/canvas/render-promo-card":
+            from .promo_card_renderer import render_promo_card
+            try:
+                return self.send_json(render_promo_card(self.read_json() or {}))
+            except Exception as exc:
+                return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+
+        if path == "/api/remix/simulate-qianchuan-upload":
+            from .qc_sim_sandbox import simulate_qianchuan_upload
+            try:
+                return self.send_json(simulate_qianchuan_upload(self.read_json() or {}))
             except Exception as exc:
                 return self.send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
 
@@ -1179,6 +1336,10 @@ class DirectorHandler(BaseHTTPRequestHandler):
             status, data = proxy_cancel(m.group(1))
             return self.send_json(data, status=status)
 
+        m = re.fullmatch(r"/api/rea/analyze-5d/([\w.-]+)", path)
+        if m:
+            return self.send_json(_ensure_five_dim(m.group(1)))
+
         m = re.fullmatch(r"/api/rea/reverse-prompt/([\w.-]+)/reset", path)
         if m:
             body = self.read_json()
@@ -1285,6 +1446,14 @@ class DirectorHandler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": False, "error": result}, HTTPStatus.BAD_REQUEST)
             result["targetPlatform"] = target_platform
             result["complianceAudit"] = audit_compliance({"targetType": "script", "platform": target_platform, "category": product.get("category", "") if product else "", "productId": product_id, "shots": result.get("shots") or []})
+            five_dim = _cached_five_dim(source_job_id)
+            if five_dim:
+                result["fiveDimConstraints"] = {
+                    "diagnosis": five_dim.get("diagnosis"),
+                    "soundscapeProfile": five_dim.get("soundscapeProfile"),
+                    "pacingSummary": five_dim.get("pacingSummary"),
+                    "fiveDimShots": five_dim.get("fiveDimShots"),
+                }
             result = store.upsert_item("creative_projects", result, prefix="cr")
             return self.send_json({"ok": True, "item": result})
 
@@ -2046,6 +2215,14 @@ class DirectorHandler(BaseHTTPRequestHandler):
         self.send_error(HTTPStatus.NOT_FOUND)
 
     # ---------------- DELETE ----------------
+    def do_PATCH(self):
+        parsed = urllib.parse.urlparse(self.path)
+        path = urllib.parse.unquote(parsed.path)
+        if not self._check_auth(path):
+            return
+        if handle_aigc(self, "PATCH", path): return
+        self.send_error(HTTPStatus.NOT_FOUND)
+
     def do_DELETE(self):
         parsed = urllib.parse.urlparse(self.path)
         path = urllib.parse.unquote(parsed.path)
@@ -2143,6 +2320,8 @@ class DirectorHandler(BaseHTTPRequestHandler):
             if not ok:
                 return self.send_json({"ok": False, "error": "记录不存在"}, HTTPStatus.NOT_FOUND)
             return self.send_json({"ok": True, "deleted": item_id})
+
+        if handle_aigc(self, "DELETE", path): return
 
         self.send_error(HTTPStatus.NOT_FOUND)
 

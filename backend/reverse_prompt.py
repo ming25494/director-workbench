@@ -560,13 +560,81 @@ def get_or_build_reverse_pack(job_id: str) -> dict | None:
     return pack
 
 
+def _norm_title_fp(text: str) -> str:
+    return "".join(ch for ch in str(text or "").lower() if ch.isalnum())
+
+
+def _sync_reverse_pack_to_cloud_assets(job_id: str, pack: dict) -> int:
+    """拆片反推产出 reusableFormula / 分镜结构并归档时，自动按 jobId / sourceKey / title 回写到 cloud_assets.json。"""
+    va = pack.get("viralAnalysis") or {}
+    formula = str(va.get("reusableFormula") or "").strip()
+    shots_src = pack.get("shotPrompts") or (pack.get("scriptDetail") or {}).get("rows") or []
+    compact_shots = []
+    for s in shots_src[:30]:
+        if isinstance(s, dict):
+            role = str(s.get("narrativeRole") or s.get("role") or s.get("purpose") or "").strip()
+            desc = str(s.get("actionDesc") or s.get("subtitle") or s.get("measuredTech") or "").strip()
+            if role or desc:
+                compact_shots.append({"index": s.get("index"), "role": role, "description": desc[:120]})
+    if not formula and not compact_shots and not va.get("topicCategory"):
+        return 0
+    titles = {
+        _norm_title_fp(t)
+        for t in (pack.get("displayName"), va.get("title"))
+        if _norm_title_fp(t)
+    }
+    pack_skey = str(pack.get("sourceKey") or "").strip()
+    updated = 0
+    for asset in store.list_items("cloud_assets"):
+        a_job = str(asset.get("jobId") or asset.get("sourceJobId") or "").strip()
+        a_skey = str(asset.get("sourceKey") or "").strip()
+        a_fp = _norm_title_fp(asset.get("title") or "")
+        matched = (
+            (a_job and a_job == job_id)
+            or (a_skey and a_skey == f"job:{job_id}")
+            or (pack_skey and a_skey and a_skey == pack_skey)
+            or (a_fp and len(a_fp) >= 4 and a_fp in titles)
+        )
+        if not matched:
+            continue
+        changed = False
+        if not asset.get("jobId") and not str(job_id).startswith("radar_"):
+            asset["jobId"] = job_id
+            changed = True
+        if formula and asset.get("reusableFormula") != formula:
+            asset["reusableFormula"] = formula
+            changed = True
+        if compact_shots and not asset.get("shots"):
+            asset["shots"] = compact_shots
+            changed = True
+        if va.get("topicCategory") or va.get("grade") or formula:
+            a_va = dict(asset.get("viralAnalysis") or {})
+            for k in ("topicCategory", "grade", "hookMechanism", "reusableFormula", "whyItWorks"):
+                if va.get(k):
+                    a_va[k] = va[k]
+            asset["viralAnalysis"] = a_va
+            if va.get("grade") and not asset.get("grade"):
+                asset["grade"] = va["grade"]
+            changed = True
+        if changed:
+            asset["updatedAt"] = now_iso()
+            store.upsert_item("cloud_assets", asset, prefix="cv")
+            updated += 1
+    return updated
+
+
 def save_reverse_pack(job_id: str, pack: dict) -> dict:
     payload = dict(pack)
     payload["id"] = job_id
     payload["jobId"] = job_id
     if isinstance(payload.get("characters"), list):
         payload["characters"] = [classify_character_tier(c) for c in payload["characters"]]
-    return store.upsert_item("reverse_packs", payload, prefix="rp")
+    saved = store.upsert_item("reverse_packs", payload, prefix="rp")
+    try:
+        _sync_reverse_pack_to_cloud_assets(job_id, saved)
+    except Exception:
+        pass
+    return saved
 
 
 def archive_reverse_pack_topic(job_id: str, patch: dict) -> dict | None:
@@ -673,14 +741,15 @@ def list_archived_topics(category: str = "") -> list[dict]:
                 "pacingSummary": script.get("pacingSummary") or "",
                 "fullVoiceoverText": script.get("fullVoiceoverText") or "",
                 "analyzedWithVision": bool(p.get("analyzedWithVision")),
+                "source": p.get("source") or "reverse_prompt",
                 "shotCount": len(shots),
-                "duration": job.get("duration") if job.get("duration") is not None else metrics.get("duration"),
-                "qcPlay3s": metrics.get("qcPlay3s"),
-                "qcRoi": metrics.get("qcRoi"),
-                "qcCost": metrics.get("qcCost"),
+                "duration": job.get("duration") if job.get("duration") is not None else (metrics.get("duration") if metrics.get("duration") is not None else p.get("duration")),
+                "qcPlay3s": metrics.get("qcPlay3s") if metrics.get("qcPlay3s") is not None else p.get("qcPlay3s"),
+                "qcRoi": metrics.get("qcRoi") if metrics.get("qcRoi") is not None else p.get("qcRoi"),
+                "qcCost": metrics.get("qcCost") if metrics.get("qcCost") is not None else p.get("qcCost"),
                 "usageCount": usage_by_job.get(job_id, 0),
-                "thumbUrl": shots[0].get("thumbUrl") if shots else "",
-                "videoUrl": ("/api/rea/asset/%s/%s" % (job_id, filename)) if filename.lower().endswith((".mp4", ".mov", ".mkv", ".webm")) else "",
+                "thumbUrl": (shots[0].get("thumbUrl") if shots else "") or p.get("thumbUrl") or "",
+                "videoUrl": (("/api/rea/asset/%s/%s" % (job_id, filename)) if filename.lower().endswith((".mp4", ".mov", ".mkv", ".webm")) else (p.get("videoUrl") or "")),
                 "archivedAt": p.get("archivedAt") or p.get("updatedAt") or "",
             }
         )

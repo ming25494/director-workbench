@@ -19,7 +19,7 @@ class SourceAudioBreathTests(unittest.TestCase):
 
     def test_source_mode_disables_speed_change(self):
         # 原声模式 speed 固定 1.0，不做随机变速
-        self.assertIn("speed=1.0 if (use_source_audio and not use_tts)", self.src)
+        self.assertIn("speed=1.0 if (voice_locked or (use_source_audio and not use_tts))", self.src)
 
     def test_source_mode_no_tpad_clone(self):
         # 不再用 tpad=clone 补静帧（段尾停顿的来源）

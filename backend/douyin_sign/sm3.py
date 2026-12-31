@@ -83,7 +83,7 @@ def _compress(state: tuple[int, ...], block: bytes) -> tuple[int, ...]:
         g = _rotl(f, 19)
         f = e
         e = (tt2 ^ _rotl(tt2, 9) ^ _rotl(tt2, 17)) & _MASK
-    return tuple((x ^ y) & _MASK for x, y in zip(state, (a, b, c, d, e, f, g, h), strict=True))
+    return tuple((x ^ y) & _MASK for x, y in zip(state, (a, b, c, d, e, f, g, h)))
 
 
 def _pad(message: bytes) -> bytes:

@@ -802,6 +802,56 @@ def _audio_mode(payload: dict) -> tuple[bool, bool, bool]:
     return mute_output, use_source_audio, use_tts
 
 
+def _voice_locked_audio_mix(work: Path, burned: Path, picks: list[dict], voice_mix: Path | None,
+                            elapsed: float, payload: dict) -> Path | None:
+    """配音定长模式：以原素材/指定 BGM 为底乐，用 voice_aligner 做 -11dB 闪避与 -16 LUFS 混音。"""
+    from .voice_aligner import mix_ducking
+    bgm_path = None
+    bgm_id = str(payload.get('bgmId') or '')
+    bgm_item = None
+    if bgm_id:
+        for col in ('cloud_assets', 'generations', 'post_sources'):
+            bgm_item = next((x for x in store.list_items(col) if str(x.get('id')) == bgm_id), None)
+            if bgm_item:
+                break
+    if bgm_item:
+        try:
+            candidate = _media_path(str(bgm_item.get('mediaPath') or bgm_item.get('localPath') or ''))
+            if candidate.is_file():
+                bgm_path = candidate
+        except Exception:
+            bgm_path = None
+    if not bgm_path:
+        for c in picks:
+            if c.get('mediaKind') == 'image':
+                continue
+            try:
+                src = _media_path(c['mediaPath'])
+                if src.is_file() and __import__('backend.edit_media', fromlist=['probe']).probe(src)['hasAudio']:
+                    bgm_path = src
+                    break
+            except Exception:
+                continue
+    bgm_muxed = work / 'bgm_bed.mp4'
+    cmd = [FFMPEG, '-y', '-v', 'error', '-i', str(burned)]
+    if bgm_path:
+        cmd += ['-stream_loop', '-1', '-i', str(bgm_path),
+                '-filter_complex', f'[1:a]atrim=duration={elapsed:.3f}[bgm]',
+                '-map', '0:v:0', '-map', '[bgm]']
+    else:
+        cmd += ['-f', 'lavfi', '-t', f'{elapsed:.3f}', '-i', 'anullsrc=r=44100:cl=stereo',
+                '-map', '0:v:0', '-map', '1:a:0']
+    cmd += ['-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-t', f'{elapsed:.3f}', str(bgm_muxed)]
+    r = run_process(cmd, capture_output=True, text=True, timeout=300)
+    if r.returncode:
+        return None
+    ducked = work / 'audio_ducked.m4a'
+    ok = mix_ducking(bgm_muxed, voice_mix if (voice_mix and voice_mix.is_file()) else None, ducked,
+                     ducking_db=float(payload.get('duckingDb') or -11.0),
+                     target_lufs=float(payload.get('targetLufs') or -16.0))
+    return ducked if ok and ducked.is_file() else None
+
+
 def _render_one(out: Path, idx: int, picks: list[dict], payload: dict) -> dict:
     try:return _render_one_impl(out,idx,picks,payload)
     finally:shutil.rmtree(out/(".work_%03d"%idx),ignore_errors=True)
@@ -819,19 +869,35 @@ def _render_one_impl(out: Path, idx: int, picks: list[dict], payload: dict) -> d
     mute_output,use_source_audio,use_tts=_audio_mode(payload)
     if use_tts and not voice:raise ValueError('自动配音没有有效文案，请填写口播或让 AI 重新生成带配音的方案')
 
-    # ---- 先按全局音色配置合成 TTS，测出每句真实时长 ----
-    from .voice_config import load_voice_profile, synthesize_speech
-    voice_profile = load_voice_profile()
-    aiffs: list[Path | None] = []
-    for n,text in enumerate(voice):
-        if use_tts and text:
-            aiff=work/("voice_%02d.aiff"%n)
-            ok,err=synthesize_speech(text,aiff,voice_profile)
-            if not ok: raise RuntimeError(err or "全局 TTS 配音失败")
-            aiffs.append(aiff)
-        else:
-            aiffs.append(None)
-    voice_durs=[_probe_duration(a) if a else 0.0 for a in aiffs]
+    # ---- 配音定长模式：逐句真实 audioDurationSec + 0.15s 气口反向决定分镜长度 ----
+    voice_locked = payload.get('voiceLocked') is True and bool(voice)
+    voice_plan = None
+    if voice_locked:
+        from .voice_aligner import plan_voice_locked_timing
+        lines = voice[:max(1, len(picks))]
+        voice_plan = plan_voice_locked_timing(
+            lines, task_id=f"remix_{out.name}_{idx}",
+            voice=str(payload.get('voice') or ''),
+        )
+        aiffs = [Path(item['audioPath']) if i < len(voice_plan['lines']) else None
+                 for i in range(len(picks))]
+        voice_durs = [float(voice_plan['lines'][i]['audioDurationSec']) if i < len(voice_plan['lines']) else 0.0
+                      for i in range(len(picks))]
+        use_source_audio, use_tts = False, True
+    else:
+        # ---- 先按全局音色配置合成 TTS，测出每句真实时长 ----
+        from .voice_config import load_voice_profile, synthesize_speech
+        voice_profile = load_voice_profile()
+        aiffs: list[Path | None] = []
+        for n,text in enumerate(voice):
+            if use_tts and text:
+                aiff=work/("voice_%02d.aiff"%n)
+                ok,err=synthesize_speech(text,aiff,voice_profile)
+                if not ok: raise RuntimeError(err or "全局 TTS 配音失败")
+                aiffs.append(aiff)
+            else:
+                aiffs.append(None)
+        voice_durs=[_probe_duration(a) if a else 0.0 for a in aiffs]
 
     available=sum(max(.5,float(c.get('duration') or 3)) for c in picks)
     wanted=float(payload.get('targetDuration') or available)
@@ -840,7 +906,11 @@ def _render_one_impl(out: Path, idx: int, picks: list[dict], payload: dict) -> d
     # TTS 模式：口播时长定段长，画面微变速对齐口播。
     durations=[]
     for n,c in enumerate(picks):
-        if use_source_audio and not use_tts:
+        if voice_plan:
+            clip_dur = (voice_plan['shotDurations'][n] if n < len(voice_plan['shotDurations'])
+                        else (voice_plan['shotDurations'][-1] if voice_plan['shotDurations'] else 2.0))
+            durations.append(max(.8, min(30, clip_dur)))
+        elif use_source_audio and not use_tts:
             real=_probe_duration(_media_path(c["mediaPath"])) if c.get("mediaKind")!="image" else 0.0
             real=real or max(.5,float(c.get('duration') or 3))
             durations.append(round(real,3))
@@ -850,6 +920,9 @@ def _render_one_impl(out: Path, idx: int, picks: list[dict], payload: dict) -> d
             durations.append(max(.8, min(30, base)))
     effective=sum(durations)
     tolerance=float(payload.get('durationTolerance') or 10)
+    if voice_locked:
+        # 配音定长模式下时长由真实语音决定，目标时长仅作参考
+        tolerance=max(tolerance, abs(effective-wanted)+1)
     if not _duration_within_tolerance(effective,wanted,tolerance):
         raise ValueError('当前语义完整镜头合计 %.1f 秒，超出目标 %.1f 秒 ±%.0f 秒范围；已停止出片，请调整目标时长或素材。'%(effective,wanted,tolerance))
     duration_warning='目标 %.1fs；预计成片 %.1fs（允差 ±%.0fs）'%(wanted,effective,tolerance)
@@ -863,7 +936,7 @@ def _render_one_impl(out: Path, idx: int, picks: list[dict], payload: dict) -> d
         args += ["-i",str(src)]
         scale=random.uniform(1.02,1.06) if dedup in (True,"light","standard") else 1.0
         # 原声模式不做变速、不补静帧：保留完整原声与说话节奏，气口自然衔接
-        speed=1.0 if (use_source_audio and not use_tts) else (random.uniform(.95,1.12) if dedup in (True,"light","standard") else 1.0)
+        speed=1.0 if (voice_locked or (use_source_audio and not use_tts)) else (random.uniform(.95,1.12) if dedup in (True,"light","standard") else 1.0)
         bright=random.uniform(-0.02,0.02) if dedup in (True,"standard") else 0.0
         sat=random.uniform(0.98,1.02) if dedup in (True,"standard") else 1.0
         speed_filter = "" if speed==1.0 else f",setpts=(PTS-STARTPTS)/{speed:.4f}"
@@ -875,8 +948,14 @@ def _render_one_impl(out: Path, idx: int, picks: list[dict], payload: dict) -> d
         tts=bool(use_tts and text and aiff_n)
         has_source_audio=bool(__import__('backend.edit_media',fromlist=['probe']).probe(src)['hasAudio'])
         if tts:
-            af=__import__("backend.edit_media",fromlist=["atempo_chain"]).atempo_chain(max(.01,vd_n)/dur)
-            cmd=args+["-i",str(aiff_n),"-t",str(dur),"-vf",vf,"-af",af+f",apad,atrim=duration={dur},loudnorm=I=-14:TP=-1.5:LRA=11","-map","0:v:0","-map","1:a:0","-c:a","aac","-b:a","128k","-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p","-r","30",str(seg)]
+            target_lufs = -16.0 if voice_locked else -14.0
+            if voice_locked:
+                # 配音定长：真实语音时长已决定镜头长度，不做变速拉伸，仅补气口静音
+                af = f"apad,atrim=duration={dur},loudnorm=I={target_lufs}:TP=-1.5:LRA=11"
+            else:
+                af = __import__("backend.edit_media", fromlist=["atempo_chain"]).atempo_chain(max(.01, vd_n) / dur)
+                af += f",apad,atrim=duration={dur},loudnorm=I={target_lufs}:TP=-1.5:LRA=11"
+            cmd=args+["-i",str(aiff_n),"-t",str(dur),"-vf",vf,"-af",af,"-map","0:v:0","-map","1:a:0","-c:a","aac","-b:a","128k","-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p","-r","30",str(seg)]
         elif has_source_audio:
             if speed==1.0:
                 # 原声：完整保留说话节奏，不变速、不补静音
@@ -966,7 +1045,20 @@ def _render_one_impl(out: Path, idx: int, picks: list[dict], payload: dict) -> d
         for col in ('cloud_assets','generations','post_sources'):
             bgm_item=next((x for x in store.list_items(col) if str(x.get('id'))==bgm_id),None)
             if bgm_item: break
-    if amix and amix.is_file():
+    if voice_locked:
+        ducked_audio = _voice_locked_audio_mix(work, burned, picks, amix if (amix and amix.is_file()) else None, elapsed, payload)
+        if ducked_audio:
+            audio_in = ducked_audio
+        elif amix and amix.is_file():
+            dr = run_process([FFMPEG, "-y", "-v", "error", "-i", str(amix), "-af",
+                              f"loudnorm=I={float(payload.get('targetLufs') or -16.0)}:TP=-1.5:LRA=11",
+                              "-c:a", "aac", "-b:a", "160k", str(final_audio)], capture_output=True, text=True, timeout=180)
+            audio_in = final_audio if dr.returncode == 0 else amix
+        else:
+            silence=work/"silence.m4a"
+            run_process([FFMPEG,"-y","-f","lavfi","-t","%.3f"%elapsed,"-i","anullsrc=r=48000:cl=stereo","-c:a","aac",str(silence)],capture_output=True,text=True,timeout=120)
+            audio_in=silence
+    elif amix and amix.is_file():
         acmd=[FFMPEG,"-y","-i",str(amix)]
         bgm_path=None
         if bgm_item:

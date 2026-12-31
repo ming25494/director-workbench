@@ -6,7 +6,7 @@ import time
 
 from .config import DATA_DIR
 from .hot_radar import number
-from .store import store
+from .store import _file_lock as store_file_lock, _read_raw as store_read_raw, _write_atomic as store_write_atomic, now_iso, store
 
 CACHE_ROOTS = (DATA_DIR / "media_cache", DATA_DIR / "temporary_frames")
 HOOK_TYPES = ("产品演示", "剧情", "实验对比", "痛点场景", "口播干货", "开箱测评", "福利机制", "混剪快切")
@@ -126,11 +126,11 @@ def _dedup_cloud_assets(items: list[dict]) -> list[dict]:
     return list(dedup_map.values())
 
 
-def analytics(category: str = "", period: str = "30d", account_id: str = "", ai_tag: str = "") -> dict:
+def analytics(category: str = "", period: str = "30d", account_id: str = "", ai_tag: str = "", source_scope: str = "qianchuan", breakeven_roi=None, product_id: str = "") -> dict:
     today = datetime.date.today()
-    # 爆款模板统计严格基于「我的素材库（cloud_assets，与千川素材库同步）」，
-    # 不再混入外部热点雷达的估算消耗，确保只以自有素材库真实高消耗素材评选 Top 3 爆款模板。
-    raw_cloud = _dedup_cloud_assets(store.list_items("cloud_assets"))
+    scope = "all" if str(source_scope or "").strip().lower() in ("all", "with_radar", "hot_radar") else "qianchuan"
+    raw_cloud_all = _dedup_cloud_assets(store.list_items("cloud_assets"))
+    raw_cloud = raw_cloud_all if scope == "all" else [x for x in raw_cloud_all if str(x.get("vault") or "") != "hot_radar"]
     groups: dict[tuple[str, str], dict] = {}
     refs: dict[tuple[str, str], dict] = {}
     matched_cloud: list[dict] = []
@@ -149,6 +149,8 @@ def analytics(category: str = "", period: str = "30d", account_id: str = "", ai_
             continue
         matched_cloud.append(item)
         source_breakdown["cloud"] += 1
+        if str(item.get("vault") or "") == "hot_radar":
+            source_breakdown["radar"] += 1
 
         raw_formula = str(item.get("reusableFormula") or viral.get("reusableFormula") or item.get("formula") or "").strip()
         framework = str(item.get("framework") or item.get("formatTag") or item.get("hookType") or "首镜钩子").strip()
@@ -174,8 +176,8 @@ def analytics(category: str = "", period: str = "30d", account_id: str = "", ai_
         if cost_val is None:
             cost_val = number(item.get("cost"))
         roi_val = number(item.get("qcRoi"))
-        p3_val = number(item.get("qcPlay3s"))
-        p5_val = number(item.get("qcPlay5s"))
+        p3_val = number(item.get("qcPlay3s") if item.get("qcPlay3s") is not None else item.get("play3sRate"))
+        p5_val = number(item.get("qcPlay5s") if item.get("qcPlay5s") is not None else item.get("play5sRate"))
 
         # 代表样本优先选本组中消耗最高的素材
         prev_ref = refs.get(key)
@@ -258,7 +260,17 @@ def analytics(category: str = "", period: str = "30d", account_id: str = "", ai_
 
     # 爆款模板认定规则：仅基于「我的素材库」有真实消耗的素材，按模板平均消耗（costAvg）从高到低排序，
     # 仅排名前 3（Top 3）的模板才能认定为爆款模板，并结合保本 ROI 判断达标/待优化。
-    breakeven_roi = float(store.get_settings().get("breakevenRoi") or 2.0)
+    product = store.get_item("products", product_id) if product_id else None
+    sku_breakeven = number(product.get("breakevenRoi")) if product else None
+    if breakeven_roi is not None and number(breakeven_roi) and number(breakeven_roi) > 0:
+        breakeven_roi_val = float(number(breakeven_roi))
+        breakeven_source = "请求指定"
+    elif sku_breakeven and sku_breakeven > 0:
+        breakeven_roi_val = float(sku_breakeven)
+        breakeven_source = "产品 Brief"
+    else:
+        breakeven_roi_val = float(store.get_settings().get("breakevenRoi") or 2.0)
+        breakeven_source = "全局设置"
     with_cost = [r for r in result_rows if (r.get("costAvg") or 0) > 0 and (r.get("paidSamples") or 0) > 0]
     with_cost.sort(key=lambda x: (x.get("costAvg") or 0, x.get("costTotal") or 0, x.get("index") or 0), reverse=True)
     result_rows = with_cost[:3]
@@ -266,12 +278,16 @@ def analytics(category: str = "", period: str = "30d", account_id: str = "", ai_
         r["rank"] = rank_idx
         r["isViralTemplate"] = True
         roi_val = r.get("roiAvg")
-        r["breakevenRoi"] = breakeven_roi
+        r["breakevenRoi"] = breakeven_roi_val
+        r["breakevenSource"] = breakeven_source
+        r["linkedProductId"] = str(product.get("id") or "") if product else ""
+        r["linkedProductName"] = str(product.get("name") or "") if product else ""
+        r["roiSafetyMargin"] = round(roi_val / breakeven_roi_val, 2) if roi_val is not None and breakeven_roi_val > 0 else None
         if roi_val is None:
             r["roiStatus"] = "待补充ROI"
-        elif roi_val >= breakeven_roi:
+        elif roi_val >= breakeven_roi_val:
             r["roiStatus"] = "达标爆款"
-        elif roi_val >= breakeven_roi * 0.8:
+        elif roi_val >= breakeven_roi_val * 0.8:
             r["roiStatus"] = "接近保本（可微调）"
         else:
             r["roiStatus"] = "待优化（低于保本80%）"
@@ -298,8 +314,8 @@ def analytics(category: str = "", period: str = "30d", account_id: str = "", ai_
         del row["costSum"]
     cloud_roi = [number(x.get("qcRoi")) for x in cloud if (number(x.get("qcRoi")) or 0) > 0]
     cloud_cost = [number(x.get("qcCost")) for x in cloud if (number(x.get("qcCost")) or 0) > 0]
-    cloud_p3 = [number(x.get("qcPlay3s")) for x in cloud if (number(x.get("qcPlay3s")) or 0) > 0]
-    cloud_p5 = [number(x.get("qcPlay5s")) for x in cloud if (number(x.get("qcPlay5s")) or 0) > 0]
+    cloud_p3 = [v for x in cloud if (v := number(x.get("qcPlay3s") if x.get("qcPlay3s") is not None else x.get("play3sRate")) or 0) > 0]
+    cloud_p5 = [v for x in cloud if (v := number(x.get("qcPlay5s") if x.get("qcPlay5s") is not None else x.get("play5sRate")) or 0) > 0]
     qc_items = [x for x in cloud if x.get("vault") == "qianchuan" or str(x.get("sourceKey") or "").startswith("qc:")]
     latest_sync_at = max((str(x.get("qcSyncedAt") or x.get("updatedAt") or "") for x in qc_items), default="")
     latest_sync_period = next((str(x.get("qcPeriod") or "") for x in sorted(qc_items, key=lambda r: str(r.get("qcSyncedAt") or r.get("updatedAt") or ""), reverse=True) if x.get("qcPeriod")), "")
@@ -353,6 +369,95 @@ def analytics(category: str = "", period: str = "30d", account_id: str = "", ai_
         "templates": result_rows,
         "trend": trend,
         "period": period,
+        "sourceScope": scope,
+        "breakevenContext": {
+            "breakevenRoi": breakeven_roi_val,
+            "source": breakeven_source,
+            "productId": str(product.get("id") or "") if product else "",
+            "productName": str(product.get("name") or "") if product else "",
+        },
         "videoCategories": list(HOOK_TYPES),
-        "formula": "统计口径：仅基于「我的素材库（与千川素材库同步）」有真实消耗的素材按首镜钩子模板聚合，按模板平均消耗从高到低取 Top 前 3 认定为爆款模板（不混入外部热点榜数据，缺项保持 —）。",
+        "formula": (
+            "统计口径：当前包含「千川投放 + 热点素材库」中有真实消耗的素材，按首镜钩子/复刻公式聚合取平均消耗 Top 3（缺项保持 —）。"
+            if scope == "all"
+            else "统计口径：仅基于「千川投放素材库」有真实消耗的素材按首镜钩子/复刻公式聚合，按平均消耗从高到低取 Top 前 3 认定为爆款模板（不混入外部热点榜数据，缺项保持 —）。"
+        ),
     }
+
+
+def _infer_formula_segments(item: dict) -> str:
+    """基于标题、时长与首镜特征生成结构化可复用母公式。"""
+    title = str(item.get("title") or "")
+    viral = item.get("viralAnalysis") or {}
+    hook_type = _first_shot_type(item, viral)
+    shots = item.get("shots") or item.get("shotPrompts") or []
+    first = shots[0] if shots and isinstance(shots[0], dict) else {}
+    first_hint = " ".join(str(first.get(k) or "") for k in ("role", "description", "subtitle", "voiceover", "title"))
+    text = (title + " " + first_hint + " " + str(item.get("contentSummary") or "")).lower()
+    dur = number(item.get("duration"))
+    total = min(24, max(12, int(round(dur)) if dur and 6 <= dur <= 180 else 16))
+    head = 3
+    tail = 5 if total >= 14 else 3
+    mid = max(5, min(12, total - head - tail))
+
+    hook_map = (
+        ("痛点反问", ("?", "？", "别再", "为什么", "怎么", "痛点", "不好用", "太薄", "会破", "漏", "异味")),
+        ("暴力实测对比", ("实测", "拉扯", "承重", "对比", "防水", "密封", "倒置", "暴力", "测试", "实验")),
+        ("福利破价", ("福利", "到手", "立省", "买一送", "优惠", "破价", "限时", "券", "凑单")),
+        ("开箱展示", ("开箱", "拆箱", "上手", "种草", "礼盒")),
+        ("剧情反差", ("剧情", "反转", "夫妻", "一家", "对话", "冲突")),
+    )
+    hook = next((name for name, keys in hook_map if any(k in text for k in keys)), hook_type)
+
+    if any(k in text for k in ("拉扯", "承重", "实测", "对比", "防水", "密封", "倒置")):
+        mid_label = "暴力拉扯实测"
+    elif any(k in text for k in ("单手", "断点", "抽断", "连抽", "按压", "折叠", "一秒")):
+        mid_label = "核心手法特写演示"
+    elif any(k in text for k in ("场景", "厨房", "衣柜", "卫生间", "收纳")):
+        mid_label = "多场景痛点连切"
+    elif any(k in text for k in ("开箱", "拆箱", "上手")):
+        mid_label = "开箱细节逐项展示"
+    else:
+        mid_label = "主体卖点强视觉演示"
+
+    if any(k in text for k in ("到手", "折算", "单只", "均价", "立省", "优惠", "买一送", "福利")):
+        tail_label = "单只折算锚点"
+    elif any(k in text for k in ("防漏", "密封", "售后", "包赔", "破损")):
+        tail_label = "品质承诺兜底"
+    else:
+        tail_label = "利益机制收口逼单"
+    return f"[{hook}{head}s] + [{mid_label}{mid}s] + [{tail_label}{tail}s]"
+
+
+def backfill_formulas(limit: int = 20, account_id: str = "") -> dict:
+    """为云端库 Top 消耗且缺母公式的素材批量回填可复用母公式并落盘。"""
+    items = store.list_items("cloud_assets")
+    cap = max(1, min(int(limit or 20), 50))
+    candidates = [
+        x for x in items
+        if (number(x.get("qcCost")) or 0) > 0
+        and not str(x.get("reusableFormula") or (x.get("viralAnalysis") or {}).get("reusableFormula") or "").strip()
+        and (not account_id or str(x.get("accountId") or "") == str(account_id))
+    ]
+    candidates.sort(key=lambda x: (number(x.get("qcCost")) or 0), reverse=True)
+    chosen = candidates[:cap]
+    updated = []
+    with store_file_lock("cloud_assets"):
+        current = store_read_raw("cloud_assets", [])
+        if not isinstance(current, list):
+            current = items
+        by_id = {str(x.get("id")): x for x in current if isinstance(x, dict) and x.get("id")}
+        for item in chosen:
+            formula = _infer_formula_segments(item)
+            target = by_id.get(str(item.get("id"))) or item
+            target["reusableFormula"] = formula
+            target["formulaSource"] = "backfill_rules"
+            target["formulaUpdatedAt"] = now_iso()
+            if str(item.get("id")) not in by_id:
+                current.append(target)
+            updated.append({"id": str(item.get("id") or ""), "title": str(item.get("title") or ""), "qcCost": item.get("qcCost"), "reusableFormula": formula})
+        store_write_atomic("cloud_assets", current)
+    remaining = sum(
+        1 for x in candidates[cap:]
+    )
+    return {"ok": True, "updatedCount": len(updated), "requested": cap, "remainingWithoutFormula": remaining, "items": updated}

@@ -47,6 +47,23 @@ export function initCanvasStudio(ctx) {
           <button class="btn small danger ghost" data-cs="delete-project">删除画布</button>
         </div></details>
       </header>
+      <details class="cs-promo-bar" id="csPromoBar">
+        <summary>📱 零实拍商品动态测款卡 · 1080×1920 / 15s / 带配音竖屏 MP4</summary>
+        <div class="cs-promo-body">
+          <div class="row-gap" style="flex-wrap:wrap;gap:8px;align-items:center">
+            <select id="promoProduct" class="select" style="min-width:220px"><option value="">选择产品 Brief（可不带图）</option></select>
+            <select id="promoTemplate" class="select" style="min-width:180px">
+              <option value="lab_contrast">🧪 实验室暴力对比风</option>
+              <option value="pain_poster">💥 痛点大字报暴击风</option>
+              <option value="offer_break">🎁 福利机制破价风</option>
+            </select>
+            <input id="promoPrice" class="input" style="width:170px" placeholder="价格机制（可选）">
+            <button class="btn primary small" id="btnRenderPromo" type="button">🎬 生成竖屏测款短片</button>
+          </div>
+          <textarea id="promoPoints" class="textarea" rows="2" placeholder="3 条核心卖点（每行一条，留空自动取所选产品 Brief 的卖点）" style="margin-top:8px;width:100%"></textarea>
+          <div id="promoResult" class="truth-banner ok" hidden style="margin-top:10px"></div>
+        </div>
+      </details>
       <div class="cs-stage-gates" id="csStageGates"></div><div class="cs-stage" id="csStage" tabindex="0" aria-label="无限画布">
         <div class="cs-world" id="csWorld"><svg id="csEdges" class="cs-edges" aria-label="画布连线"></svg><div id="csGroups"></div><div id="csNodes"></div></div>
         <div id="csMarquee" class="cs-marquee" hidden></div>

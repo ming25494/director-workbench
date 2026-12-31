@@ -1323,12 +1323,18 @@ def sync_from_qianchuan(
                 group_order=("roi2StatsData", "metrics", "normalStatsData", "playStatsData", "videoStatsData"),
             ) or 0)
             ctr_val = float(r.get("ctr") or _extract_metric_num(stats, ("ctr",)) or 0)
-            p3_val = _normalize_rate(_extract_metric_num(stats, ("playDuration3sRate", "play_duration_3s_rate", "play3sRate", "play3s")))
-            if p3_val is None and r.get("play3s") not in (None, ""):
-                p3_val = _normalize_rate(float(r["play3s"]))
-            p5_val = _normalize_rate(_extract_metric_num(stats, ("playDuration5sRate", "play_duration_5s_rate", "play5sRate", "play5s")))
-            if p5_val is None and r.get("play5s") not in (None, ""):
-                p5_val = _normalize_rate(float(r["play5s"]))
+            p3_val = _normalize_rate(_extract_metric_num(stats, ("playDuration3sRate", "play_duration_3s_rate", "play3sRate", "play3s", "play_over_3s_rate", "playOver3sRate", "qcPlay3s", "three_sec_rate", "playFinishRate3S")))
+            if p3_val is None:
+                for rk in ("qcPlay3s", "play3s", "play3sRate", "play_over_3s_rate"):
+                    if r.get(rk) not in (None, ""):
+                        p3_val = _normalize_rate(float(r[rk]))
+                        break
+            p5_val = _normalize_rate(_extract_metric_num(stats, ("playDuration5sRate", "play_duration_5s_rate", "play5sRate", "play5s", "play_over_5s_rate", "playOver5sRate", "qcPlay5s", "five_sec_rate")))
+            if p5_val is None:
+                for rk in ("qcPlay5s", "play5s", "play5sRate", "play_over_5s_rate"):
+                    if r.get(rk) not in (None, ""):
+                        p5_val = _normalize_rate(float(r[rk]))
+                        break
 
             tags_raw = r.get("tags") or []
             tags_str = "、".join([str(x).strip() for x in tags_raw if str(x).strip()]) if isinstance(tags_raw, list) else str(tags_raw or "")

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>编导工作台 · Director Workbench</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233b82f6'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="/styles.css?v=20261221c">
+  <link rel="stylesheet" href="/styles.css?v=20261231b">
   <link rel="stylesheet" href="/canvas.css">
 </head>
 <body>
@@ -21,36 +21,62 @@
       </div>
 
       <nav class="nav" id="mainNav">
-        <button class="nav-item" data-view="home" id="navHomeItem"><span>✨</span><span>场景首页</span></button>
-        <div class="nav-group" data-pro-only="1">阶段一 · 找爆款</div>
-        <button class="nav-item" data-view="radar" data-pro-only="1"><span>🔥</span><span>1. 热点素材榜</span></button>
-        <button class="nav-item" data-view="analytics" data-pro-only="1"><span>📊</span><span>2. 爆款模板统计</span></button>
-        <button class="nav-item" data-view="hub" data-pro-only="1"><span>✨</span><span>3. 爆点库与导出</span><em class="nav-count" id="cntTopics">0</em></button>
-        <div class="nav-group" data-simple-only="1">6 大创作场景</div>
-        <div class="nav-group" data-pro-only="1">阶段二 · 拆与写</div>
-        <button class="nav-item active" data-view="jobs"><span>🎬</span><span class="nav-pro">4. 拆片任务池</span><span class="nav-simple">1. 拆解爆款视频</span><em class="nav-count" id="cntJobs">0</em></button>
-        <button class="nav-item" data-view="reverse" data-pro-only="1"><span>🎞️</span><span>5. 拆解与反推</span></button>
-        <button class="nav-item" data-view="creative"><span>🚀</span><span class="nav-pro">6. 单视频爆款升级</span><span class="nav-simple">2. 爆款升级</span><em class="nav-count" id="cntCreatives">0</em></button>
-        <div class="nav-group" data-pro-only="1">阶段三 · 生与剪</div>
-        <button class="nav-item" data-view="studio" data-pro-only="1"><span>🎨</span><span>7. AI 创作画布</span><em class="nav-count" id="cntGens">0</em></button>
-        <button class="nav-item" data-view="post" data-pro-only="1" hidden style="display:none"><span>✂️</span><span>单条精剪微调</span></button>
-        <button class="nav-item" data-view="remix"><span>✂️</span><span class="nav-pro">8. 千川一键混剪</span><span class="nav-simple">3. 一键混剪</span></button>
-        <button class="nav-item" data-view="dedup"><span>🪄</span><span class="nav-pro">9. 去重与去水印</span><span class="nav-simple">4. 去重去水印</span></button>
-        <button class="nav-item" data-view="ecom"><span>🖼️</span><span class="nav-pro">10. 电商主图与详情页</span><span class="nav-simple">5. 电商主图</span></button>
-        <div class="nav-group" data-pro-only="1">阶段四 · 管与审</div>
-        <button class="nav-item" data-view="cloud"><span>☁️</span><span class="nav-pro">11. 云端视频库</span><span class="nav-simple">6. 云端素材库</span><em class="nav-count" id="cntCloud">0</em></button>
-        <button class="nav-item" data-view="compliance" data-pro-only="1"><span>🛡️</span><span>12. 合规与查重</span></button>
+        <button class="nav-item" data-view="home" id="navHomeItem"><span class="nav-ico">✨</span><span class="nav-label">0. 场景首页</span></button>
 
-        <div class="nav-group" data-pro-only="1">配置</div>
-        <button class="nav-item" data-view="products" data-pro-only="1">
-          <span>📦</span><span>产品 Brief</span><em class="nav-count" id="cntProducts">0</em>
-        </button>
-        <button class="nav-item" data-view="api" data-pro-only="1">
-          <span>🔑</span><span>API 配置</span><em class="nav-pill warn" id="pillApi">未配</em>
-        </button>
-        <button class="nav-item" data-view="settings" data-pro-only="1">
-          <span>⚙️</span><span>引擎设置</span>
-        </button>
+        <div class="nav-stage" data-stage="stage-1" data-pro-only="1">
+          <button type="button" class="nav-group nav-stage-btn" data-toggle-stage="stage-1"><span>阶段一 · 找爆款</span><span class="nav-stage-arrow">▾</span></button>
+          <div class="nav-stage-list">
+            <button class="nav-item" data-view="radar" data-pro-only="1"><span class="nav-ico">🔥</span><span class="nav-label">1. 热点素材榜</span></button>
+            <button class="nav-item" data-view="analytics" data-pro-only="1"><span class="nav-ico">📊</span><span class="nav-label">2. 爆款模板统计</span></button>
+            <button class="nav-item" data-view="hub" data-pro-only="1"><span class="nav-ico">✨</span><span class="nav-label">3. 爆点库与导出</span><em class="nav-count" id="cntTopics">0</em></button>
+          </div>
+        </div>
+
+        <div class="nav-group" data-simple-only="1">7 大创作场景</div>
+
+        <div class="nav-stage" data-stage="stage-2">
+          <button type="button" class="nav-group nav-stage-btn" data-toggle-stage="stage-2" data-pro-only="1"><span>阶段二 · 拆与写</span><span class="nav-stage-arrow">▾</span></button>
+          <div class="nav-stage-list">
+            <button class="nav-item active" data-view="jobs"><span class="nav-ico">🎬</span><span class="nav-label nav-pro">4. 拆片任务池</span><span class="nav-label nav-simple">1. 拆解爆款视频</span><em class="nav-count" id="cntJobs">0</em></button>
+            <button class="nav-item" data-view="reverse" data-pro-only="1"><span class="nav-ico">🎞️</span><span class="nav-label">5. 拆解与反推</span></button>
+            <button class="nav-item" data-view="creative"><span class="nav-ico">🚀</span><span class="nav-label nav-pro">6. 单视频爆款升级</span><span class="nav-label nav-simple">2. 爆款升级</span><em class="nav-count" id="cntCreatives">0</em></button>
+          </div>
+        </div>
+
+        <div class="nav-stage" data-stage="stage-3">
+          <button type="button" class="nav-group nav-stage-btn" data-toggle-stage="stage-3" data-pro-only="1"><span>阶段三 · 生与剪</span><span class="nav-stage-arrow">▾</span></button>
+          <div class="nav-stage-list">
+            <button class="nav-item" data-view="studio" data-pro-only="1"><span class="nav-ico">🎨</span><span class="nav-label">7. AI 创作画布</span><em class="nav-count" id="cntGens">0</em></button>
+            <button class="nav-item" data-view="post" data-pro-only="1" hidden style="display:none"><span class="nav-ico">✂️</span><span class="nav-label">单条精剪微调</span></button>
+            <button class="nav-item" data-view="remix"><span class="nav-ico">✂️</span><span class="nav-label nav-pro">8. 千川一键混剪</span><span class="nav-label nav-simple">3. 一键混剪</span></button>
+            <button class="nav-item" data-view="dedup"><span class="nav-ico">🪄</span><span class="nav-label nav-pro">9. 去重与去水印</span><span class="nav-label nav-simple">4. 去重去水印</span></button>
+            <button class="nav-item" data-view="ecom"><span class="nav-ico">🖼️</span><span class="nav-label nav-pro">10. 电商主图与详情页</span><span class="nav-label nav-simple">5. 电商主图</span></button>
+            <button class="nav-item" data-view="aigc"><span class="nav-ico">🎲</span><span class="nav-label nav-pro">11. 脑洞片场</span><span class="nav-label nav-simple">6. 脑洞片场</span></button>
+          </div>
+        </div>
+
+        <div class="nav-stage" data-stage="stage-4">
+          <button type="button" class="nav-group nav-stage-btn" data-toggle-stage="stage-4" data-pro-only="1"><span>阶段四 · 管与审</span><span class="nav-stage-arrow">▾</span></button>
+          <div class="nav-stage-list">
+            <button class="nav-item" data-view="cloud"><span class="nav-ico">☁️</span><span class="nav-label nav-pro">12. 云端视频库</span><span class="nav-label nav-simple">7. 云端素材库</span><em class="nav-count" id="cntCloud">0</em></button>
+            <button class="nav-item" data-view="compliance" data-pro-only="1"><span class="nav-ico">🛡️</span><span class="nav-label">13. 合规与查重</span></button>
+          </div>
+        </div>
+
+        <div class="nav-stage" data-stage="stage-cfg" data-pro-only="1">
+          <button type="button" class="nav-group nav-stage-btn" data-toggle-stage="stage-cfg"><span>系统配置</span><span class="nav-stage-arrow">▾</span></button>
+          <div class="nav-stage-list">
+            <button class="nav-item" data-view="products" data-pro-only="1">
+              <span class="nav-ico">📦</span><span class="nav-label">14. 产品 Brief</span><em class="nav-count" id="cntProducts">0</em>
+            </button>
+            <button class="nav-item" data-view="api" data-pro-only="1">
+              <span class="nav-ico">🔑</span><span class="nav-label">15. API与引擎设置</span><em class="nav-pill warn" id="pillApi">未配</em>
+            </button>
+            <button class="nav-item" data-view="settings" data-pro-only="1">
+              <span class="nav-ico">⚙️</span><span class="nav-label">16. 引擎设置</span>
+            </button>
+          </div>
+        </div>
       </nav>
 
       <div class="sidebar-foot">
@@ -63,20 +89,15 @@
     <div class="main-col">
       <header class="topbar">
         <div class="topbar-left">
-          <h1 id="pageTitle">1. 拆片任务池</h1>
+          <span class="topbar-stage-pill" id="pageStagePill">阶段二 · 拆与写</span>
+          <h1 id="pageTitle">4. 拆片任务池</h1>
           <span class="topbar-sub" id="pageSub">上传视频拆解，或点开已有视频进入「拆解与反推」</span>
         </div>
-        <div class="topbar-actions" style="display:flex;align-items:center;gap:6px;flex-wrap:nowrap">
-          <button class="btn small" id="btnUiModeToggle" type="button" style="flex:0 0 auto" title="在极简模式（C端场景化）与专业模式（完整12板块）间切换">✨ 极简模式</button>
-          <select class="select" id="globalThemeSelect" title="切换界面视觉风格" style="height:30px;width:auto;min-width:96px;max-width:118px;flex:0 0 auto;padding:0 8px;font-size:12px">
-            <option value="light">☀️ 清爽白</option>
-            <option value="warm">🌅 温暖风</option>
-            <option value="dark">🌙 暗色风</option>
-          </select>
-          <span class="badge" id="globalQcStatusPill" data-pro-only="1" style="flex:0 0 auto;font-size:11px">未检测</span>
-          <select class="select" id="globalQcAccount" data-pro-only="1" title="全局默认千川账户（自动应用到云端素材库 / 爆款模板统计 / 一键混剪 / 成品归档）" style="height:30px;width:auto;min-width:160px;max-width:230px;flex:0 1 230px;font-size:12px"></select>
-          <details class="more-menu" data-pro-only="1" style="flex:0 0 auto">
-            <summary style="height:30px;line-height:28px;font-size:12px">⚙️ 千川账号</summary>
+        <div class="topbar-actions">
+          <span class="badge" id="globalQcStatusPill" data-pro-only="1">未检测</span>
+          <select class="select topbar-qc-select" id="globalQcAccount" data-pro-only="1" title="全局默认千川账户（自动应用到云端素材库 / 爆款模板统计 / 一键混剪 / 成品归档）"></select>
+          <details class="more-menu" data-pro-only="1">
+            <summary class="topbar-menu-summary">⚙️ 千川账号</summary>
             <div class="more-menu-panel" style="min-width:200px;padding:10px;gap:8px;right:0">
               <label style="font-size:11.5px"><span>登录账号类型</span>
                 <select class="select" id="globalQcRole" style="width:100%;margin-top:4px;font-size:12px">
@@ -89,15 +110,57 @@
               <button class="btn small primary" id="btnGlobalQcDiscover" type="button">🔍 筛选/识别千川户</button>
             </div>
           </details>
-          <button class="btn ghost small" id="btnRefresh" style="flex:0 0 auto">↻ 刷新</button>
+          <button class="btn small" id="btnUiModeToggle" type="button" title="在极简模式（C端场景化）与专业模式（完整12板块）间切换">✨ 极简模式</button>
+          <select class="select topbar-theme-select" id="globalThemeSelect" title="切换界面视觉风格">
+            <option value="light">☀️ 清爽白</option>
+            <option value="warm">🌅 温暖风</option>
+            <option value="dark">🌙 暗色风</option>
+          </select>
+          <button class="btn ghost small" id="btnRefresh" title="刷新数据">↻ 刷新</button>
         </div>
       </header>
 
       <div id="toast" class="toast" hidden></div>
 
       <main class="content">
-        <!-- 0. 极简模式场景首页 -->
+        <!-- 0. 场景总览首页 -->
         <section class="view" id="view-home">
+          <div class="home-stage-grid" data-pro-only="1">
+            <article class="home-stage-card" data-go-view="radar">
+              <div class="hsc-head"><span class="hsc-step">① 找爆款</span><span class="badge warn">热点池</span></div>
+              <div class="hsc-num"><span id="homeCntTopics">0</span> 条爆点</div>
+              <div class="hsc-sub"><span>热点素材榜筛选入库</span><span>进入 →</span></div>
+            </article>
+            <article class="home-stage-card" data-go-view="jobs">
+              <div class="hsc-head"><span class="hsc-step">② 拆与写</span><span class="badge blue">进行中</span></div>
+              <div class="hsc-num"><span id="homeCntJobs">0</span> 条拆片</div>
+              <div class="hsc-sub"><span><b id="homeCntCreatives">0</b> 份爆款升级方案</span><span>进入 →</span></div>
+            </article>
+            <article class="home-stage-card" data-go-view="studio">
+              <div class="hsc-head"><span class="hsc-step">③ 生与剪</span><span class="badge blue">创作中</span></div>
+              <div class="hsc-num"><span id="homeCntGens">0</span> 条画布产物</div>
+              <div class="hsc-sub"><span>支持千川一键混剪</span><span>进入 →</span></div>
+            </article>
+            <article class="home-stage-card" data-go-view="cloud">
+              <div class="hsc-head"><span class="hsc-step">④ 管与审</span><span class="badge ok">已归档</span></div>
+              <div class="hsc-num"><span id="homeCntCloud">0</span> 条素材</div>
+              <div class="hsc-sub"><span><b id="homeCntProducts">0</b> 份产品 Brief</span><span>进入 →</span></div>
+            </article>
+          </div>
+
+          <div class="home-quick-bar">
+            <div class="home-quick-copy">
+              <strong>快速开工</strong>
+              <span class="muted">一步直达高频编导动作，不再在左侧菜单反复翻找</span>
+            </div>
+            <div class="home-quick-actions">
+              <button type="button" class="btn small primary" data-go-view="jobs">↑ 上传视频拆片</button>
+              <button type="button" class="btn small" data-go-view="radar" data-pro-only="1">🔥 抓今日爆款</button>
+              <button type="button" class="btn small" data-go-view="remix">✂️ 一键千川混剪</button>
+              <button type="button" class="btn small" data-go-view="cloud">☁️ 云端视频库</button>
+            </div>
+          </div>
+
           <div class="simple-home-hero">
             <h2>今天想做什么？选一个场景直接开始</h2>
             <p>每个功能独立可用，不强制串联；素材库按「千川多账号 / 本地上传 / 混剪库 / 升级方案」清晰分区，随时可在右上角切换极简/专业模式与三套主题。</p>
@@ -145,39 +208,38 @@
           </div>
         </section>
 
-        <!-- 1. 拆片任务池 -->
+        <!-- 4. 拆片任务池（顶部紧凑上传条 + 首屏直出任务列表） -->
         <section class="view active" id="view-jobs">
-          <div class="grid-2">
-            <div class="card">
-              <div class="card-head">
-                <h2>🎬 上传对标视频 · 支持单条 / 多条批量拆解</h2>
-                <span class="badge blue">单 / 多视频合一</span>
-              </div>
-              <div class="dropzone" id="dropzone">
-                <div class="drop-ico">⤒</div>
-                <div class="drop-title">拖入 1 条或多条视频，或点击多选上传</div>
-                <div class="drop-hint">mp4 / mov / mkv / webm · 多条视频将自动依次排队拆解</div>
-                <input type="file" id="fileInput" multiple accept="video/*,.mp4,.mov,.mkv,.webm,.avi,.ts" hidden>
+          <div class="jobs-stack">
+            <div class="card jobs-upload-card">
+              <div class="jobs-upload-row">
+                <div class="dropzone dropzone-compact" id="dropzone">
+                  <div class="drop-ico-compact">↑</div>
+                  <div class="drop-copy-compact">
+                    <div class="drop-title">拖入 1 条或多条对标视频，或点击多选上传</div>
+                    <div class="drop-hint">mp4 / mov / mkv / webm · 多条视频将自动依次排队拆解</div>
+                  </div>
+                  <input type="file" id="fileInput" multiple accept="video/*,.mp4,.mov,.mkv,.webm,.avi,.ts" hidden>
+                </div>
+                <div class="jobs-upload-controls">
+                  <input id="jobCustomTitle" class="input" placeholder="单视频可选标题（例：保鲜袋-60s反转对标）">
+                  <div class="row-gap" style="flex-wrap:nowrap">
+                    <details class="more-menu jobs-opt-menu">
+                      <summary>⚙️ 拆解选项</summary>
+                      <div class="more-menu-panel" style="min-width:190px;padding:10px;gap:6px">
+                        <label class="chk"><input type="checkbox" id="optVlm"> VLM 看画面</label>
+                        <label class="chk"><input type="checkbox" id="optOcr" checked> 字幕 OCR</label>
+                        <label class="chk"><input type="checkbox" id="optPack" checked> 花字与贴纸</label>
+                        <label class="chk"><input type="checkbox" id="optStems" checked> 人声/BGM 分离</label>
+                        <label class="chk"><input type="checkbox" id="optAsr"> 本地语音识别</label>
+                      </div>
+                    </details>
+                    <button class="btn primary" id="btnStartJob" disabled>上传并拆解</button>
+                    <button class="btn danger ghost" id="btnCancelJob" hidden>取消</button>
+                  </div>
+                </div>
               </div>
               <div id="pickedFile" class="picked" hidden></div>
-              <input id="jobCustomTitle" class="input" style="margin-top:8px" placeholder="单视频可起直观标题（例：太力保鲜袋-60s反转对标；多视频自动按文件名命名）">
-
-              <details class="more-opt">
-                <summary>拆解选项（默认已配好）</summary>
-                <div class="opt-grid">
-                  <label class="chk"><input type="checkbox" id="optVlm"> VLM 看画面</label>
-                  <label class="chk"><input type="checkbox" id="optOcr" checked> 字幕 OCR</label>
-                  <label class="chk"><input type="checkbox" id="optPack" checked> 花字与贴纸</label>
-                  <label class="chk"><input type="checkbox" id="optStems" checked> 人声/BGM 分离</label>
-                  <label class="chk"><input type="checkbox" id="optAsr"> 本地语音识别</label>
-                </div>
-              </details>
-
-              <div class="row-gap" style="margin-top:12px">
-                <button class="btn primary grow" id="btnStartJob" disabled>上传并拆解</button>
-                <button class="btn danger ghost" id="btnCancelJob" hidden>取消</button>
-              </div>
-
               <div id="liveJobBox" class="live-box" hidden>
                 <div class="live-head">
                   <strong id="liveJobName">—</strong>
@@ -190,7 +252,7 @@
 
             <div class="card">
               <div class="card-head">
-                <h2>已拆解视频</h2>
+                <h2>🎬 已拆解视频任务队列</h2>
                 <span class="muted" id="jobListMeta">—</span>
               </div>
               <div id="jobList" class="job-list"></div>
@@ -250,6 +312,7 @@
                 </div>
                 <div class="row-gap" style="flex-wrap:wrap;gap:8px;margin-left:auto">
                   <label class="chk" style="display:flex;flex-direction:row;align-items:center;gap:4px;font-size:12px"><input type="checkbox" id="remixSelectAll">全选</label>
+                  <button class="btn small accent" id="btnRemixSimLaunch" type="button" title="本地沙箱模拟上传与创建计划，绝不改动真实千川账户">🚀 模拟一键上传千川</button>
                   <button class="btn small primary" id="btnRemixAddLocal">添加到本地素材库</button>
                   <button class="btn small danger ghost" id="btnRemixDeleteSelected">删除所选</button>
                   <button class="btn small" id="btnRemixRefresh">刷新进度</button>
@@ -261,7 +324,87 @@
                 <span class="muted" id="remixSourceHint" style="font-size:11px"></span>
               </div>
               <div id="remixLearningBanner" class="muted" style="font-size:12px;margin:0 0 12px;padding:8px 10px;border-radius:8px;background:var(--panel-2);border:1px solid var(--line)">剪辑逻辑自优化：正在加载学习档案…</div>
+              <div class="row-gap" style="flex-wrap:wrap;gap:10px;margin-bottom:10px;padding:8px 10px;border-radius:8px;background:var(--panel-2);border:1px solid var(--line)">
+                <label class="chk" style="display:flex;flex-direction:row;align-items:center;gap:6px;font-size:12px"><input type="checkbox" id="remixVoiceLocked" checked><b>🎙️ 配音定长 + BGM 自动闪避（推荐）</b></label>
+                <select class="select small" id="remixVoiceName" title="配音声线"><option value="zh-CN-XiaoxiaoNeural">晓晓 · 女声</option><option value="zh-CN-YunyangNeural">云扬 · 男声</option></select>
+                <button class="btn small" id="btnExportDraftSelected" type="button">🎬 导出剪映草稿包 (.zip)</button>
+                <button class="btn small accent" id="btnHeadSwapFissionOpen" type="button">🩹 换头续命裂变</button>
+                <span class="muted" style="font-size:11px">离线优先 · 无 edge-tts 自动回退本机 say，按真实音频时长反推分镜长度</span>
+              </div>
               <div id="remixBatches" class="tpl-grid"></div>
+              <div id="remixSimHistorySection" class="remix-sim-history-section" hidden>
+                <div class="row-gap" style="justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+                  <div class="row-gap" style="align-items:center;gap:8px">
+                    <b style="font-size:13px">🛡️ 千川沙箱模拟投放记录</b>
+                    <span class="sim-sandbox-pill">沙箱模拟 · 不会改动真实千川素材与计划</span>
+                  </div>
+                  <button type="button" class="btn small ghost" id="btnRemixSimHistoryRefresh">↻ 刷新记录</button>
+                </div>
+                <div id="remixSimHistoryInline" class="sim-history-list"></div>
+              </div>
+            </div>
+
+            <!-- 千川模拟投放沙箱弹窗 -->
+            <div id="remixSimModal" class="radar-preview-modal" hidden>
+              <div class="sim-modal-dialog card">
+                <div class="card-head" style="margin-bottom:10px">
+                  <div class="row-gap" style="align-items:center;gap:8px;flex-wrap:wrap">
+                    <b>🚀 模拟一键上传千川投放</b>
+                    <span class="sim-sandbox-pill">沙箱模拟 · 不会改动真实千川素材与计划</span>
+                  </div>
+                  <button type="button" class="btn small ghost" id="btnSimModalClose">✕ 关闭</button>
+                </div>
+                <div class="sim-sandbox-banner">
+                  🛡️ <b>绝对安全沙箱模式</b>：仅在本地校验成片规格并写入 <code>data/qc_sim_launches.json</code>，不会向巨量千川/抖音线上接口发起任何上传素材、创建计划或修改预算的写操作。
+                </div>
+                <div class="sim-form-grid">
+                  <label>
+                    <span>待投混剪成片名</span>
+                    <input id="simVideoName" class="input" placeholder="例如：remix_001.mp4">
+                  </label>
+                  <label>
+                    <span>目标千川账户（自动带入顶栏当前选中账户）</span>
+                    <input id="simAccountName" class="input" readonly>
+                    <input id="simAccountId" type="hidden">
+                    <input id="simBatchId" type="hidden">
+                    <input id="simMp4Name" type="hidden">
+                  </label>
+                  <label>
+                    <span>投放目标</span>
+                    <select id="simObjective" class="select">
+                      <option value="conversion" selected>成交（ROI 控成本）</option>
+                      <option value="product_click">商品点击（引流测款）</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>模拟日预算（元）</span>
+                    <input id="simDailyBudget" class="input" type="number" min="100" max="1000000" step="50" value="500">
+                  </label>
+                  <label>
+                    <span>模拟出价 / ROI 目标</span>
+                    <input id="simTargetRoi" class="input" type="number" min="0.1" max="100" step="0.1" value="2.5">
+                  </label>
+                  <label>
+                    <span>计划名称（自动带模板编号）</span>
+                    <input id="simPlanName" class="input" placeholder="SIM-TPL-...">
+                  </label>
+                </div>
+                <div class="row-gap" style="justify-content:flex-end;margin-top:12px;gap:8px">
+                  <button type="button" class="btn small ghost" id="btnSimCancel">取消</button>
+                  <button type="button" class="btn primary" id="btnSimConfirmLaunch">🚀 确认模拟投放</button>
+                </div>
+                <div id="simResultArea" class="sim-result-area" hidden>
+                  <div id="simStepsBox" class="sim-steps"></div>
+                  <div id="simReceiptBox" class="sim-receipt-box"></div>
+                </div>
+                <div class="sim-modal-history">
+                  <div class="row-gap" style="justify-content:space-between;align-items:center;margin-bottom:6px">
+                    <b style="font-size:12.5px">📋 历史模拟投放记录（本地沙箱持久化）</b>
+                    <span class="muted" id="simHistoryCount" style="font-size:11.5px">0 条</span>
+                  </div>
+                  <div id="simHistoryList" class="sim-history-list"></div>
+                </div>
+              </div>
             </div>
 
             <!-- 底部即梦风悬浮创作栏 -->
@@ -284,9 +427,6 @@
                         <label><span>本地素材文件夹路径</span><input id="remixDirectory" class="input" style="width:100%" placeholder="/Users/a11/Desktop/保鲜袋素材"></label>
                         <label style="display:block;margin-top:8px"><span>云库素材（可多选，与文件夹任选其一）</span><select id="remixAutoCloudAssets" class="select" multiple size="4" style="width:100%"></select></label>
                         <label style="display:block;margin-top:10px"><span>剪辑思路</span><textarea id="remixInstruction" class="textarea" rows="3" placeholder="前3秒用视觉痛点开场，中段快切展示实测，结尾强促单"></textarea></label>
-                        <label style="display:block;margin-top:10px"><span>旧版目标时长</span><select id="remixLegacyDuration" class="select"><option value="15">15 秒</option><option value="25">25 秒</option><option value="35">35 秒</option></select></label><label style="display:block;margin-top:8px"><span>旧版生成条数</span><select id="remixAutoCount" class="select"><option>5</option><option>10</option><option>20</option></select></label>
-                        <label style="display:block;margin-top:8px"><span>差异化强度</span><select id="remixAutoDedup" class="select"><option value="standard">标准微裁 / 变速 / 调色</option><option value="light">轻度微裁 / 变速</option><option value="off">关闭</option></select></label>
-                        <label class="chk" style="display:flex;flex-direction:row;gap:6px;margin-top:8px"><input type="checkbox" id="remixAutoTts">自动中文配音（macOS say）</label>
                         <label style="display:block;margin-top:8px"><span>口播文案轮换（可选，每行一条）</span><textarea id="remixAutoVoice" class="textarea" rows="2" placeholder="填写口播后开启自动配音"></textarea></label>
                         <label style="display:block;margin-top:8px"><span>成品存放去向</span><select id="remixStorageTarget" class="select" style="width:100%"><option value="local">本地成品库</option><option value="account">指定千川账户目录</option></select></label>
                         <select id="remixStorageAccount" class="select" style="width:100%;margin-top:6px" hidden></select>
@@ -336,6 +476,7 @@
 
             <div class="tabs bd-tabs" id="bdSubTabs">
               <button class="tab active" data-bdtab="shots">🎞️ 分镜墙</button>
+              <button class="tab" data-bdtab="fivedim">🎚️ 五维精拆</button>
               <button class="tab" data-bdtab="viral">🔥 爆点分析</button>
               <button class="tab" data-bdtab="script">📝 脚本</button>
               <button class="tab" data-bdtab="prompts">📖 AI 故事本生成</button>
@@ -344,14 +485,42 @@
           </div>
 
           <div id="revEmpty" class="empty-box" hidden>
-            请先在「1. 拆片任务池」上传或选择一条视频。
+            请先在「4. 拆片任务池」上传或选择一条视频。
           </div>
 
           <div id="revWorkspace" hidden>
-            <div class="bd-subview active" id="bdsub-shots">
-              <div class="asset-links" id="bdAssets" style="margin-bottom:10px"></div>
-              <div id="bdShots" class="shot-grid"></div>
+            <div class="card" id="fiveDimDiagnosisCard" style="margin-bottom:10px;border-left:3px solid #3b82f6">
+              <div class="card-head" style="margin-bottom:6px">
+                <h2>🎚️ 原片声景与运镜诊断卡</h2>
+                <div class="row-gap">
+                  <span class="badge blue" id="fiveDimEngineBadge">分析引擎</span>
+                  <button class="btn small" id="btnAnalyzeFiveDim">🔬 重新精拆五维</button>
+                  <button class="btn primary small" id="btnFiveDimUpgrade">🎯 一键带入五维约束做爆款升级 →</button>
+                </div>
+              </div>
+              <div id="fiveDimDiagnosisBody" class="muted">选择拆片任务后自动加载声景与运镜诊断…</div>
             </div>
+            <div class="bd-subview active" id="bdsub-shots">
+              <div class="reverse-dual-grid">
+                <aside class="card reverse-preview-pane" id="bdPreviewPane">
+                  <div class="card-head" style="margin-bottom:8px">
+                    <h2>🎞️ 当前分镜预览</h2>
+                    <span class="badge blue" id="bdPreviewBadge">点击右侧镜头联动</span>
+                  </div>
+                  <div class="reverse-preview-frame" id="bdPreviewMedia">
+                    <div class="muted">暂无预览帧</div>
+                  </div>
+                  <div class="reverse-preview-meta" id="bdPreviewInfo">
+                    <div class="muted">点击右侧分镜时间线卡片，即可在此放大查看画面、字幕与镜头备注。</div>
+                  </div>
+                  <div class="asset-links" id="bdAssets" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)"></div>
+                </aside>
+                <div class="reverse-timeline-pane">
+                  <div id="bdShots" class="shot-grid reverse-shot-list"></div>
+                </div>
+              </div>
+            </div>
+            <div class="bd-subview" id="bdsub-fivedim"><div id="fiveDimBox" class="rp-stack"></div></div>
             <div class="bd-subview" id="bdsub-viral"><div id="rpViralBox" class="rp-stack"></div></div>
             <div class="bd-subview" id="bdsub-global"><div id="rpGlobalBox" class="rp-stack"></div></div>
             <div class="bd-subview" id="bdsub-characters">
@@ -408,6 +577,7 @@
                   </div>
                 </div>
                 <div class="truth-banner err" id="crTabooAlert" hidden></div>
+                <div class="truth-banner blue" id="crFiveDimBanner" hidden></div>
                 <div class="tabs" id="crSubTabs">
                   <button class="tab active" data-crtab="concept">💡 企划与爆点</button>
                   <button class="tab" data-crtab="shots">🎞️ 分镜与 Prompt</button>
@@ -520,6 +690,25 @@
             </div>
           </div>
 
+          <div class="card" style="padding:12px 16px;margin-bottom:12px">
+            <div class="card-head" style="flex-wrap:wrap;gap:8px">
+              <h2>📱 零实拍商品动态测款卡</h2>
+              <span class="muted" style="font-size:11px">商品图 + 卖点 + 价格机制 → 1080×1920 / 15s / 带配音竖屏 MP4（hyperframes L2 或 FFmpeg 离线兜底）</span>
+            </div>
+            <div class="row-gap" style="flex-wrap:wrap;gap:8px;align-items:center">
+              <select id="promoProduct" class="select" style="min-width:220px"></select>
+              <select id="promoTemplate" class="select" style="min-width:180px">
+                <option value="lab_contrast">🧪 实验室暴力对比风</option>
+                <option value="pain_poster">💥 痛点大字报暴击风</option>
+                <option value="offer_break">🎁 福利机制破价风</option>
+              </select>
+              <input id="promoPrice" class="input" style="width:170px" placeholder="价格机制（可选）">
+              <button class="btn primary small" id="btnRenderPromo" type="button">🎬 生成竖屏测款短片</button>
+            </div>
+            <textarea id="promoPoints" class="textarea" rows="2" placeholder="3 条核心卖点（每行一条，留空自动取所选产品 Brief 的卖点）" style="margin-top:8px;width:100%"></textarea>
+            <div id="promoResult" class="truth-banner ok" hidden style="margin-top:10px"></div>
+          </div>
+
           <div class="canvas-shell" id="canvasShell">
             <div class="canvas-board" id="canvasBoard">
               <svg class="canvas-svg" id="canvasSvg"></svg>
@@ -605,6 +794,8 @@
                 </div>
 
                 <div class="row-gap" style="gap:6px">
+                  <button class="btn accent small" id="btnBackfillFormulas" type="button" title="基于云端库 Top 消耗素材批量回填可复用母公式">⚡ Top 消耗补齐母公式</button>
+                  <select class="select small" id="backfillLimit" title="回填条数" style="width:66px;min-width:66px"><option value="20" selected>20 条</option><option value="50">50 条</option></select>
                   <button class="btn small" id="btnToggleCloudFilters" type="button">🎚️ 筛选与周期</button>
                   <button class="btn small" id="btnQianchuanLogin" type="button">🔑 千川登录 / 切号</button>
                   <button class="btn primary small" id="btnCloudPrimaryAction">🔄 同步千川</button>
@@ -772,46 +963,55 @@
                   <option value="chanmama">4. 蝉妈妈创意</option>
                   <option value="custom">5. 自定义单网址</option>
                 </select>
-                <div class="row-gap" style="gap:5px;flex:1;min-width:200px">
-                  <input class="input" id="radarKeyword" placeholder="🔍 三级品类词：保鲜袋, 筋膜枪（逗号分隔）" style="flex:1">
-                  <button class="btn small" id="btnRadarKeywordFind" title="按三级品类词在榜单中查找">查词</button>
-                </div>
+                <input class="input" id="radarKeyword" placeholder="🔍 品类词（可单独查/抓，或配合一/二级类目精细组合，如：加厚保鲜袋）">
                 <button class="btn small" id="btnRadarOpenQuick" type="button">🔑 登录</button>
-                <button class="btn primary small" id="btnRadarRefresh">🚀 抓取当前板块</button>
+                <button class="btn primary small" id="btnRadarRefresh" type="button">🚀 抓取当前板块</button>
+                <button class="btn small" id="btnRadarDouyinPublic" type="button" title="免登录纯 Python 抓抖音公开推荐流与实时热榜">🔥 抓抖音公开热榜</button>
               </div>
               <div id="radarCustomUrlWrap" style="margin-top:8px" hidden>
                 <input class="input" id="radarCustomUrl" placeholder="https://... 粘贴要登录或抓取的完整页面地址">
               </div>
 
-              <!-- 隐藏原重复纯文字复选框，保留 DOM 兼容 -->
+              <!-- 兼容隐藏字段 -->
               <div hidden>
-                <input id="radarOnlyNew" type="checkbox">
-                <input id="radarViralOnly" type="checkbox" checked>
-                <input id="radarHasVideo" type="checkbox">
                 <input id="radarPlatform" type="hidden" value="douyin">
                 <div id="radarPlatforms" class="platform-pills"></div>
               </div>
 
-              <div class="radar-top-row2" id="radarQuickChips">
-                <div class="row-gap" style="flex-wrap:wrap;gap:6px;flex:1">
-                  <button type="button" class="btn small" data-radar-chip="all">全部素材</button>
-                  <button type="button" class="btn small primary" data-radar-chip="viral">🔥 仅看爆款</button>
-                  <button type="button" class="btn small" data-radar-chip="new">🆕 库外新素材</button>
-                  <button type="button" class="btn small" data-radar-chip="video">🎬 仅看带视频</button>
-                  <input class="input small" id="radarFilterKeyword" placeholder="🔍 人工筛选关键词" style="min-width:150px;max-width:210px">
-                  <button type="button" class="btn small" id="btnRadarFilterSearch">筛选</button>
+              <div class="radar-top-row2" id="radarFilterBar">
+                <div class="row-gap" style="flex-wrap:wrap;gap:6px;flex:1;align-items:center">
+                  <select id="radarCategory" class="select small" aria-label="一级类目" style="min-width:108px">
+                    <option value="">全部一级类目</option>
+                    <option>家居日用</option><option>滋补保健</option><option>美妆个护</option><option>食品饮料</option><option>3C数码</option><option>服饰鞋包</option><option>母婴宠物</option><option>运动户外</option><option>汽车用品</option><option>图书文教</option><option>珠宝配饰</option><option>鲜花园艺</option>
+                  </select>
+                  <select id="radarSubcategory" class="select small" aria-label="二级类目" style="min-width:112px">
+                    <option value="">全部二级类目</option>
+                  </select>
+                  <select id="radarPeriod" class="select small" aria-label="发布日期筛选" style="min-width:100px">
+                    <option value="all" selected>全部日期</option>
+                    <option value="1d">近 1 天</option>
+                    <option value="3d">近 3 天</option>
+                    <option value="7d">近 7 天</option>
+                    <option value="30d">近 30 天</option>
+                  </select>
+                  <select id="radarLimit" class="select small" aria-label="显示数量" style="min-width:86px">
+                    <option value="20">20 条</option>
+                    <option value="50" selected>50 条</option>
+                    <option value="100">100 条</option>
+                    <option value="custom">自定义</option>
+                  </select>
+                  <input class="input small" id="radarLimitCustom" type="number" min="1" max="500" placeholder="条数" style="width:72px" hidden>
+                  <select id="radarDistinctAccounts" class="select small" aria-label="不同账号数" style="min-width:104px" title="优先从不同账号分散抓取/筛选，避免单一账号霸榜">
+                    <option value="0" selected>不限账号数</option>
+                    <option value="3">3 个账号</option>
+                    <option value="5">5 个账号</option>
+                    <option value="10">10 个账号</option>
+                    <option value="custom">自定义账号</option>
+                  </select>
+                  <input class="input small" id="radarDistinctAccountsCustom" type="number" min="1" max="100" placeholder="账号数" style="width:76px" hidden>
+                  <button type="button" class="btn small primary" id="btnRadarFilterSearch">筛选</button>
                   <button type="button" class="btn small ghost" id="btnRadarFilterReset">重置</button>
-                  <details class="more-menu">
-                    <summary class="btn small">⚙️ 类目 / 周期 / 数量</summary>
-                    <div class="more-menu-panel" style="width:280px;padding:10px;display:grid;gap:8px">
-                      <label style="font-size:11.5px">一级类目<select id="radarCategory" class="select small" style="margin-top:4px"><option value="">全部类目</option><option>家居日用</option><option>滋补保健</option><option>美妆个护</option><option>食品饮料</option><option>3C数码</option><option>服饰鞋包</option><option>母婴宠物</option><option>运动户外</option><option>汽车用品</option><option>图书文教</option><option>珠宝配饰</option><option>鲜花园艺</option></select></label>
-                      <label style="font-size:11.5px">二级类目<select id="radarSubcategory" class="select small" style="margin-top:4px"><option value="">全部细类</option></select></label>
-                      <label style="font-size:11.5px">周期<select id="radarPeriod" class="select small" style="margin-top:4px"><option value="7d">近 7 天</option><option value="30d">近 30 天</option></select></label>
-                      <label style="font-size:11.5px">数量<select id="radarLimit" class="select small" style="margin-top:4px"><option>10</option><option>20</option><option selected>50</option><option>100</option><option>200</option><option>500</option><option value="custom">自定义</option></select></label>
-                      <input class="input small" id="radarLimitCustom" type="number" min="1" max="500" placeholder="自定义条数" hidden>
-                    </div>
-                  </details>
-                  <details class="more-menu">
+                  <details class="more-menu menu-align-left">
                     <summary class="btn small">🔐 登录态</summary>
                     <div class="more-menu-panel" style="width:300px;padding:10px">
                       <div class="row-gap" style="margin-bottom:6px"><button class="btn small" id="btnRadarBrowserStatus">↻ 检测当前状态</button><div id="radarBrowserStatus" class="muted" aria-live="polite"></div></div>
@@ -822,13 +1022,24 @@
                 </div>
                 <span class="row-gap" style="gap:6px;flex-wrap:wrap">
                   <label class="chk" style="display:flex;align-items:center;gap:4px;font-size:12px"><input type="checkbox" id="radarSelectAll">全选</label>
+                  <button type="button" class="btn small accent" id="btnRadarExtractCommonality" title="对比已勾选素材（未勾选时自动取前 5~10 条不同账号爆款）提炼共性痛点与画面动作">🧠 一键提炼共性</button>
                   <button type="button" class="btn small primary" id="btnRadarBatchSave">📥 添加到热点素材库</button>
                   <button type="button" class="btn small danger" id="btnRadarBatchDelete">🗑️ 删除选中</button>
                 </span>
               </div>
 
               <div id="radarStatus" class="truth-banner blue" style="margin-top:10px"></div>
+              <div id="radarCommonalityPanel" class="radar-commonality-panel" hidden></div>
               <div id="radarRows" class="radar-grid-b"></div>
+            </div>
+            <div id="radarPreviewModal" class="radar-preview-modal" hidden>
+              <div class="radar-preview-dialog card">
+                <div class="card-head" style="margin-bottom:8px">
+                  <b id="radarPreviewTitle" class="ellipsis">视频预览</b>
+                  <button type="button" class="btn small ghost" id="btnRadarPreviewClose">✕ 关闭</button>
+                </div>
+                <video id="radarPreviewVideo" controls playsinline style="width:100%;max-height:70vh;border-radius:8px;background:#000"></video>
+              </div>
             </div>
         </section>
         <section class="view" id="view-ecom">
@@ -1072,13 +1283,18 @@
             </div>
           </div>
         </section>
-        <section class="view" id="view-analytics"><div class="card"><div class="card-head"><div><h2>📊 爆款模板统计</h2><p class="muted" id="analyticsSubtitle">我的素材库（千川同步）· 平均消耗 Top 3 认定爆款模板 · 缺失指标显示为 —</p></div><div class="row-gap"><select class="select" id="analyticsCategory"><option value="">全部类目</option></select><select class="select" id="analyticsPeriod"><option value="7d">近 7 天</option><option value="30d" selected>近 30 天</option><option value="all">全部</option></select><select class="select" id="analyticsAccount"><option value="">全部账户</option></select><select class="select" id="analyticsAiTag"><option value="">全部 AI 属性</option><option>纯AI视频</option><option>实拍+AI穿插</option><option>纯实拍</option></select><button class="btn small" id="btnAnalyticsSyncQc">🔄 同步千川数据</button><button class="btn small" id="btnAnalyticsExportReport">📄 导出复盘周报</button><button class="btn primary small" id="btnAnalyticsRefresh">刷新</button></div></div><div id="analyticsKpis" class="kpi-row"></div><div class="analytics-chart-grid"><div class="card analytics-chart-card"><div class="card-head"><b>爆款模板 · 爆款指数与 ROI</b><span class="muted">仅统计我的素材库均耗 Top 3</span></div><div id="analyticsTrend" class="analytics-trend"></div></div><div class="card analytics-chart-card"><div class="card-head"><b>Top 3 高消耗爆款模板</b><span class="muted">按我的素材库平均消耗排序</span></div><div id="analyticsTop" class="analytics-top"></div></div></div><div class="card analytics-distribution"><div class="card-head"><b>我的素材库类目分布</b><span id="analyticsDistribution" class="muted"></span></div><div id="analyticsDistributionBars"></div></div><div id="analyticsTemplates" class="fold-list"></div><div class="muted" id="analyticsFormula"></div><button class="btn small" id="btnCleanCache">清理过期媒体缓存</button></div></section>
+        <section class="view" id="view-analytics"><div class="card"><div class="card-head analytics-head"><div><h2>📊 爆款模板统计</h2><p class="muted" id="analyticsSubtitle">我的素材库（千川同步）· 平均消耗 Top 3 认定爆款模板 · 缺失指标显示为 —</p></div><div class="row-gap analytics-toolbar"><select class="select small" id="analyticsSourceScope" title="统计数据来源"><option value="qianchuan" selected>仅千川投放</option><option value="all">含热点素材库</option></select><select class="select small" id="analyticsCategory"><option value="">全部类目</option></select><select class="select small" id="analyticsPeriod"><option value="7d">近 7 天</option><option value="30d" selected>近 30 天</option><option value="all">全部</option></select><select class="select small" id="analyticsAiTag"><option value="">全部 AI 属性</option><option>纯AI视频</option><option>实拍+AI穿插</option><option>纯实拍</option></select><select class="select small" id="analyticsProduct" title="关联产品 Brief 后按 SKU 动态保本 ROI 判定"><option value="">保本 ROI：全局设置</option></select><button class="btn small" id="btnAnalyticsSyncQc">🔄 同步千川数据</button><button class="btn small" id="btnAnalyticsExportReport">📄 导出复盘周报</button><button class="btn primary small" id="btnAnalyticsRefresh">刷新</button></div></div><div id="analyticsKpis" class="kpi-row"></div><div class="analytics-chart-grid"><div class="card analytics-chart-card"><div class="card-head"><b>爆款模板 · 爆款指数与 ROI</b><span class="muted">仅统计我的素材库均耗 Top 3</span></div><div id="analyticsTrend" class="analytics-trend"></div></div><div class="card analytics-chart-card"><div class="card-head"><b>Top 3 高消耗爆款模板</b><span class="muted">按我的素材库平均消耗排序</span></div><div id="analyticsTop" class="analytics-top"></div></div></div><div class="card analytics-distribution"><div class="card-head"><b>我的素材库类目分布</b><span id="analyticsDistribution" class="muted"></span></div><div id="analyticsDistributionBars"></div></div><div class="muted" id="analyticsFormula" style="margin-top:8px"></div></div></section>
 
-        <!-- 5. 爆点库与导出（爆点收集库 + 导出中心合二为一） -->
+        <!-- 3. 爆点库与导出（双 Tab：爆点收集库 / 二创执行单导出） -->
         <section class="view" id="view-hub">
           <div class="rp-stack">
-            <!-- 上半：爆点收集库（可分类筛选、可删除、可一键导出反推手册） -->
-            <div class="card">
+            <div class="tabs hub-main-tabs" id="hubMainTabs">
+              <button type="button" class="tab active" data-hub-tab="topics">✨ 爆点收集库</button>
+              <button type="button" class="tab" data-hub-tab="sheets">📦 二创执行单导出</button>
+            </div>
+
+            <!-- Tab 1：爆点收集库 -->
+            <div class="card hub-tab-panel active" id="hubTabTopics">
               <div class="card-head topic-archive-head">
                 <div><h2>🔥 爆点收集库</h2><span class="muted" id="topicArchiveCount"></span></div>
                 <div class="topic-archive-tools">
@@ -1092,18 +1308,17 @@
               <div id="topicArchiveGrid" class="tpl-grid"></div>
             </div>
 
-            <!-- 执行单是二创产物，默认收起以突出参考视频分析。 -->
-            <details class="card finished-fold" id="sheetExportPanel">
-              <summary>📋 二创执行单导出（拍摄 / 剪辑 / AI 生成）</summary>
-              <div class="finished-fold-body">
+            <!-- Tab 2：二创执行单导出 -->
+            <div class="card hub-tab-panel" id="sheetExportPanel" hidden>
               <div class="card-head">
                 <div class="row-gap">
-                  <h2>📋 执行单导出中心</h2>
+                  <h2>📋 二创执行单导出（拍摄 / 剪辑 / AI 生成）</h2>
                   <select id="sheetScriptSelect" class="select"></select>
                 </div>
                 <div class="row-gap">
-                  <button class="btn small" id="btnCopySheet">复制</button>
-                  <button class="btn small" id="btnDownloadSheet">下载 .md</button>
+                  <button class="btn small" id="btnCopySheet" disabled>复制</button>
+                  <button class="btn small" id="btnDownloadSheet" disabled>下载 .md</button>
+                  <button class="btn small primary" id="btnExportSheetDraft" type="button">🎬 导出剪映草稿包 (.zip)</button>
                 </div>
               </div>
               <div class="tabs" id="sheetTabs">
@@ -1114,8 +1329,7 @@
               </div>
               <div class="truth-banner err" id="sheetTabooAlert" hidden></div>
               <pre id="sheetPreview" class="sheet-pre">请先在「6. 单视频爆款升级」生成一条方案，再在此选择导出。</pre>
-              </div>
-            </details>
+            </div>
           </div>
         </section>
 
@@ -1126,6 +1340,7 @@
               <div class="card-head">
                 <h2>产品 Brief</h2>
                 <div class="row-gap">
+                  <button class="btn small accent" id="btnSync8768Prod" title="从 8768 选品与定价工作台拉取货盘、真实保本 ROI 与竞品差评痛点">🔄 同步 8768 货盘</button>
                   <button class="btn small" id="btnSyncMinggeProd">🔄 抓鸣哥产品</button>
                   <button class="btn small" id="btnNewProduct">+ 新建</button>
                 </div>
@@ -1138,6 +1353,7 @@
                 <h2 id="prodFormTitle">新建产品 Brief</h2>
                 <button class="btn danger ghost small" id="btnDeleteProduct" hidden>删除</button>
               </div>
+              <div id="p8768Banner" class="truth-banner blue" hidden style="margin:8px 0"></div>
               <div class="form-grid">
                 <label><span>产品名称 *</span><input id="pName" class="input" placeholder="例：太力铝箔抗菌锁鲜袋"></label>
                 <label><span>所属品类</span><input id="pCategory" class="input" placeholder="例：食品保鲜袋"></label>
@@ -1371,11 +1587,562 @@
             </div>
             <div style="margin-top:14px"><button class="btn primary" id="btnSaveSettings">保存</button></div>
           </div>
+          <div class="card" style="max-width:580px;margin-top:12px">
+            <div class="card-head"><h2>🧹 系统维护与缓存清理</h2></div>
+            <p class="muted" style="margin:0 0 10px">仅清理超过 24 小时的媒体下载缓存与临时帧；原始素材、成片、草稿及 JSON 均保留。</p>
+            <button class="btn small" id="btnCleanCache">清理过期媒体缓存</button>
+          </div>
+        </section>
+        <!-- 11. 脑洞片场（Gentelella 高信噪比控制舱 + OpenFilm 五步专业动画演播台） -->
+        <section class="view" id="view-aigc">
+          <div class="aigc-studio">
+            <!-- 顶部紧凑单行控制舱 -->
+            <header class="aigc-cockpit card">
+              <div class="aigc-cockpit-left">
+                <div class="aigc-proj-picker">
+                  <span class="aigc-proj-ico">🎲</span>
+                  <select id="aigcProjectSelect" class="select aigc-proj-select" aria-label="选择脑洞项目"></select>
+                </div>
+                <input id="aigcProjectSearch" class="input small aigc-proj-search" placeholder="🔍 搜索项目名 / 主题 / 方向" aria-label="搜索脑洞项目">
+                <button type="button" class="btn small primary" id="aigcNewProject">＋ 新建项目</button>
+                <button type="button" class="btn small" id="aigcRenameProject" title="重命名当前项目">✏️ 改名</button>
+                <button type="button" class="btn small" id="aigcDuplicateProject">复制变体</button>
+                <button type="button" class="btn small danger" id="aigcDeleteProject" title="删除当前项目及其分镜/成片文件">🗑️ 删除</button>
+                <button type="button" class="btn small accent" id="aigcToggleAdvanced">⚙️ 高级五步</button>
+                <div class="aigc-mode-seg" id="aigcModeSeg" role="tablist" aria-label="创作模式">
+                  <button type="button" class="aigc-mode-btn active" data-aigc-mode="original">🎬 原创 2D 动画</button>
+                  <button type="button" class="aigc-mode-btn" data-aigc-mode="replicate">🎯 对标视频复刻</button>
+                </div>
+              </div>
+              <div class="aigc-cockpit-right">
+                <div class="aigc-cap-pills" id="aigcCapPills">
+                  <span class="aigc-cap-pill" id="aigcCapWhisper"><i class="aigc-cap-dot"></i>Whisper 字幕</span>
+                  <span class="aigc-cap-pill" id="aigcCapTts"><i class="aigc-cap-dot"></i>TTS 音色</span>
+                  <span class="aigc-cap-pill" id="aigcCapRender"><i class="aigc-cap-dot"></i>2D 渲染</span>
+                </div>
+                <details class="more-menu aigc-deps-tip">
+                  <summary title="查看本机引擎依赖详情">?</summary>
+                  <div class="more-menu-panel aigc-deps-popover">
+                    <div class="aigc-deps-title">本机渲染与语音依赖状态</div>
+                    <div id="aigcDeps" class="aigc-deps-detail">依赖检测中…</div>
+                  </div>
+                </details>
+                <button type="button" class="btn small ghost" id="aigcRefresh" title="刷新脑洞片场项目与任务">↻ 刷新</button>
+              </div>
+            </header>
+
+            <!-- 导演模式三步进度导览 -->
+            <nav class="aigc-director-nav aigc-director-only" id="aigcDirectorNav" aria-label="导演模式三步流程">
+              <button type="button" class="aigc-dir-step active" data-dir-step="1"><span>①</span><b>填主题 · 时长 · 方向</b><small>你只需填 3 项</small></button>
+              <span class="aigc-dir-arrow">→</span>
+              <button type="button" class="aigc-dir-step" data-dir-step="2"><span>②</span><b>AI 润色与分镜脚本核对</b><small>镜头 / 台词 / 花字逐镜确认</small></button>
+              <span class="aigc-dir-arrow">→</span>
+              <button type="button" class="aigc-dir-step" data-dir-step="3"><span>③</span><b>确认后全自动出片</b><small>配音排轴 · 画面 · 合成 MP4</small></button>
+            </nav>
+
+            <!-- 五步横向交互式进度导览条 -->
+            <nav class="aigc-stepper" id="aigcStepper" aria-label="脑洞片场五步工作流">
+              <button type="button" class="aigc-step-btn active" data-aigc-step="1">
+                <span class="aigc-step-num" data-step-badge="1">01</span>
+                <span class="aigc-step-copy"><b>灵感与提示词</b><small>想法 → 8维创意包</small></span>
+              </button>
+              <button type="button" class="aigc-step-btn" data-aigc-step="2">
+                <span class="aigc-step-num" data-step-badge="2">02</span>
+                <span class="aigc-step-copy"><b>全局设定与脚本门禁</b><small>画幅 · 风格 · 核对</small></span>
+              </button>
+              <button type="button" class="aigc-step-btn" data-aigc-step="3">
+                <span class="aigc-step-num" data-step-badge="3">03</span>
+                <span class="aigc-step-copy"><b>分镜预演墙与时间轴</b><small>分镜图 · 多轨卡点</small></span>
+              </button>
+              <button type="button" class="aigc-step-btn" data-aigc-step="4">
+                <span class="aigc-step-num" data-step-badge="4">04</span>
+                <span class="aigc-step-copy"><b>音色克隆与配音</b><small>神经旁白 · Whisper</small></span>
+              </button>
+              <button type="button" class="aigc-step-btn" data-aigc-step="5">
+                <span class="aigc-step-num" data-step-badge="5">05</span>
+                <span class="aigc-step-copy"><b>2D 渲染与复刻成片</b><small>MP4 输出 · 强拍复刻</small></span>
+              </button>
+            </nav>
+
+            <!-- 左控右屏双栏工作台 -->
+            <div class="aigc-workspace">
+              <!-- 左主工作区：五步切换面板 -->
+              <div class="aigc-stage-col">
+
+                <!-- STEP 01 · 灵感与提示词优化 -->
+                <div class="aigc-pane active" data-aigc-pane="1">
+                  <!-- 导演模式：只填 3 项 → AI 润色 → 逐镜核对 → 一键全自动出片 -->
+                  <div class="card aigc-director-hero aigc-director-only" id="aigcDirectorCard">
+                    <div class="aigc-pane-head">
+                      <div>
+                        <span class="aigc-eyebrow">AUTO DIRECTOR · 三步全自动</span>
+                        <h2>只填 3 项，其余交给 AI 导演</h2>
+                        <p class="muted">AI 自动决定画幅、视觉风格、音色、BGM，并写出逐镜分镜与口播脚本；<b>脚本定稿前绝不制作视频</b></p>
+                      </div>
+                      <span class="aigc-source-chip" id="aigcDirectorSource">等待输入</span>
+                    </div>
+                    <div class="aigc-director-form">
+                      <label class="aigc-field span-2"><span>① 主题 / 想法 <em>必填</em></span>
+                        <input id="aigcTheme" class="input" placeholder="例如：电商运营找个工作难 / 爆单的谎言"></label>
+                      <label class="aigc-field"><span>② 目标时长（秒） <em>必填</em></span>
+                        <input id="aigcDurationTarget" class="input" type="number" min="3" max="180" step="1" value="15" placeholder="如 15"></label>
+                      <label class="aigc-field"><span>③ 优化方向 <em>必填</em></span>
+                        <input id="aigcDirection" class="input" list="aigcDirectionOptions" placeholder="如：犀利吐槽 / 反转寓言 / 干货拆解" value="犀利吐槽">
+                        <datalist id="aigcDirectionOptions">
+                          <option value="犀利吐槽"></option><option value="反转寓言"></option>
+                          <option value="干货拆解"></option><option value="温情共鸣"></option>
+                          <option value="悬念反差"></option><option value="网感爆梗"></option>
+                          <option value="带货种草"></option><option value="数据可视化"></option>
+                        </datalist>
+                      </label>
+                    </div>
+                    <div class="aigc-director-actions">
+                      <button type="button" class="btn primary aigc-optimize-btn" id="aigcDirectorGenerate">✨ AI 润色并生成分镜核对单</button>
+                      <span class="muted">新主题自动建立独立项目，不会覆盖旧稿</span>
+                    </div>
+                    <div id="aigcLlmError" class="aigc-llm-error" hidden></div>
+                  </div>
+
+                  <div class="card aigc-review-card aigc-director-only" id="aigcReviewCard" hidden>
+                    <div class="aigc-pane-head">
+                      <div>
+                        <span class="aigc-eyebrow">STEP 02 · SCRIPT REVIEW GATE</span>
+                        <h2>分镜内容 / 镜头 / 脚本核对单</h2>
+                        <p class="muted" id="aigcReviewSummary">AI 已润色完成，请逐镜核对；可改任意文字或直接让 AI 重写本镜，确认后才会开始制作视频</p>
+                      </div>
+                      <span class="badge warn" id="aigcReviewGateBadge">🔒 待你确认</span>
+                    </div>
+                    <div id="aigcIntentCheck" class="aigc-intent-check"></div>
+                    <div class="aigc-timeline-wrap">
+                      <table class="aigc-timeline aigc-review-table">
+                        <thead>
+                          <tr><th>镜号</th><th>时长(s)</th><th>镜头 / 运镜 / 转场</th><th>画面内容描述</th><th>口播台词</th><th>屏幕花字</th><th>操作</th></tr>
+                        </thead>
+                        <tbody id="aigcReviewShots"></tbody>
+                      </table>
+                    </div>
+                    <div class="aigc-review-actions">
+                      <div class="row-gap">
+                        <button type="button" class="btn small" id="aigcReviewAddShot">＋ 加一镜</button>
+                        <button type="button" class="btn small" id="aigcReviewSave">💾 保存修改</button>
+                        <button type="button" class="btn small ghost" id="aigcReviewRegenerate">↺ 重新润色</button>
+                      </div>
+                      <button type="button" class="btn primary" id="aigcApproveAndProduce">✅ 确认脚本，开始全自动制作视频</button>
+                    </div>
+                  </div>
+
+                  <div class="card aigc-production-card aigc-director-only" id="aigcProductionCard" hidden>
+                    <div class="aigc-pane-head">
+                      <div>
+                        <span class="aigc-eyebrow">STEP 03 · AUTO PRODUCTION</span>
+                        <h2>全自动成片流水线</h2>
+                        <p class="muted" id="aigcProductionDesc">Audio-First 逐句配音测时 → 反推精确时间轴 → 生成分镜画面 → 合成 MP4</p>
+                      </div>
+                      <span class="badge blue" id="aigcProductionBadge">待启动</span>
+                    </div>
+                    <div class="aigc-progress-track"><div class="aigc-progress-fill" id="aigcProductionFill" style="width:0%"></div></div>
+                    <div class="aigc-review-actions" style="margin-top:14px">
+                      <div class="row-gap">
+                        <a class="btn small primary" id="aigcProductionDownload" href="#" download hidden>⬇️ 下载 MP4</a>
+                        <button type="button" class="btn small" id="aigcProductionEditScript">📝 返回修改脚本</button>
+                      </div>
+                      <button type="button" class="btn small ghost" id="aigcProductionNewTheme">＋ 换个主题再来一条</button>
+                    </div>
+                  </div>
+
+                  <div class="card aigc-idea-hero aigc-advanced-only">
+                    <div class="aigc-pane-head">
+                      <div>
+                        <span class="aigc-eyebrow">STEP 01 · IDEA ENGINE</span>
+                        <h2>灵感输入与 AI 提示词优化</h2>
+                      </div>
+                      <span class="aigc-source-chip" id="aigcSourceHint">准备就绪</span>
+                    </div>
+                    <div class="aigc-idea-input-bar">
+                      <input id="aigcIdea" class="input aigc-idea-field" placeholder="输入一句脑洞想法或反常识主题，例如：七个合伙人欢呼爆单，只有阿鸣算清了真实利润表…">
+                      <button type="button" class="btn primary aigc-optimize-btn" id="aigcOptimize">✨ AI 提示词优化</button>
+                    </div>
+                    <div class="aigc-formula-row">
+                      <span class="aigc-formula-label">脑洞公式模板：</span>
+                      <div class="aigc-formula-pills" id="aigcFormulaPills">
+                        <button type="button" class="aigc-formula-pill" data-formula="七个合伙人欢呼日销一万单，只有阿鸣算出每单倒贴三块八的真实利润表">💰 生意寓言</button>
+                        <button type="button" class="aigc-formula-pill" data-formula="为什么超市把牛奶永远放在最里面？拆解三个让客单价翻倍的反常识动线">🧠 反常识冷知识</button>
+                        <button type="button" class="aigc-formula-pill" data-formula="如果冰箱里的隔夜菜半夜开吐槽大会，保鲜袋如何用真空锁鲜救场">🎭 万物拟人</button>
+                        <button type="button" class="aigc-formula-pill" data-formula="用 12 秒动态柱状图揭开月薪五千到五万的复利拐点发生在第几年">📊 数据可视化</button>
+                        <button type="button" class="aigc-formula-pill" data-formula="假如唐朝长安外卖小哥穿越到现代双十一仓库，三分钟看懂供应链降维打击">⏳ 历史脑洞</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="card aigc-advanced-only">
+                    <div class="aigc-pane-head">
+                      <div>
+                        <h3>8 维结构化创意包</h3>
+                        <p class="muted">AI 生成后可直接微调每张卡片，回写至当前项目并驱动后续分镜</p>
+                      </div>
+                      <button type="button" class="btn small" id="aigcSavePackage">💾 保存创意包回写</button>
+                    </div>
+                    <div class="aigc-package-grid" id="aigcPackageGrid"></div>
+                    <div class="aigc-step-foot">
+                      <span class="muted">提示：修改创意包后点击「保存创意包回写」即时同步落盘</span>
+                      <button type="button" class="btn primary small" data-aigc-goto="2">下一步：全局设定与脚本 →</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- STEP 02 · 全局设定与脚本核对门禁 -->
+                <div class="aigc-pane" data-aigc-pane="2">
+                  <div class="card">
+                    <div class="aigc-pane-head">
+                      <div>
+                        <span class="aigc-eyebrow">STEP 02 · GLOBAL CONFIG</span>
+                        <h2>画幅、视觉风格与制作参数</h2>
+                      </div>
+                      <button type="button" class="btn small primary" id="aigcSaveGlobal">💾 保存全局设定</button>
+                    </div>
+
+                    <!-- 可视化画幅选择卡 + 底层同步 select -->
+                    <div class="aigc-config-block">
+                      <div class="aigc-block-label">输出画幅比例</div>
+                      <div class="aigc-aspect-cards" id="aigcAspectCards">
+                        <button type="button" class="aigc-aspect-card" data-aspect="9:16">
+                          <span class="aigc-aspect-ico portrait"></span>
+                          <span><b>9:16 抖音竖屏</b><small>720 × 1280 · 信息流/短视频</small></span>
+                        </button>
+                        <button type="button" class="aigc-aspect-card" data-aspect="16:9">
+                          <span class="aigc-aspect-ico landscape"></span>
+                          <span><b>16:9 宽屏横版</b><small>1280 × 720 · 寓言/横屏片场</small></span>
+                        </button>
+                      </div>
+                      <select id="aigcAspect" class="select" hidden aria-hidden="true">
+                        <option value="16:9">16:9（1280×720）</option>
+                        <option value="9:16">9:16（720×1280）</option>
+                      </select>
+                    </div>
+
+                    <!-- 可视化视觉风格色板卡 + 底层同步 select -->
+                    <div class="aigc-config-block">
+                      <div class="aigc-block-label">2D 视觉模板与色板</div>
+                      <div class="aigc-template-grid" id="aigcTemplateCards"></div>
+                      <select id="aigcTemplate" class="select" hidden aria-hidden="true"></select>
+                    </div>
+
+                    <!-- 规整紧凑参数网格 -->
+                    <div class="aigc-param-grid" id="aigcGlobalForm">
+                      <label class="aigc-field"><span>总时长（秒）</span><input id="aigcDuration" class="input" type="number" step="0.5" min="1" value="12"></label>
+                      <label class="aigc-field"><span>帧率 FPS</span><input id="aigcFps" class="input" type="number" min="15" max="60" value="30"></label>
+                      <label class="aigc-field"><span>BGM 闪避 Ducking</span><input class="input" id="aigcDuckingReadonly" value="-9 dB / 0.18s" readonly></label>
+                      <label class="aigc-field"><span>旁白音色</span><input id="aigcVoiceName" class="input" value="zh-CN-YunyangNeural"></label>
+                      <label class="aigc-field span-2"><span>视觉风格标签</span><input id="aigcStyle" class="input" placeholder="如：黑金寓言 · 高对比扁平插画"></label>
+                      <label class="aigc-field span-2"><span>主色调方案</span><input id="aigcPalette" class="input" placeholder="如：黑金 + 暗红点缀"></label>
+                      <label class="aigc-field span-2"><span>字幕排版样式</span><input id="aigcSubtitleStyle" class="input" placeholder="如：底部居中 · 描边粗体 · 关键词高亮"></label>
+                      <label class="aigc-field span-2"><span>BGM / no_vocals 伴奏路径</span><input id="aigcBgm" class="input" placeholder="支持自动绑定原片纯伴奏 no_vocals.wav"></label>
+                    </div>
+                  </div>
+
+                  <!-- 结构化逐句脚本编辑台 + 脚本核对门禁 -->
+                  <div class="card">
+                    <div class="aigc-pane-head">
+                      <div>
+                        <h3>逐句脚本与元素时间轴编辑台</h3>
+                        <p class="muted">逐镜微调旁白文案、字幕花字、起止秒数与运镜转场，保存后直接驱动分镜与成片</p>
+                      </div>
+                      <div class="row-gap">
+                        <button type="button" class="btn small" id="aigcAddElement">＋ 加镜头</button>
+                        <button type="button" class="btn small" id="aigcAddSubtitle">＋ 加字幕</button>
+                        <button type="button" class="btn small primary" id="aigcSaveTimeline">💾 保存脚本与时间轴</button>
+                      </div>
+                    </div>
+
+                    <label class="aigc-field" style="margin-bottom:12px">
+                      <span>整段旁白覆盖稿（可选 · 留空则自动读取下方逐镜台词 / 创意包）</span>
+                      <textarea id="aigcNarrationText" class="textarea" rows="2" placeholder="每行一句旁白，可直接用于 Step 04 语音合成与 Whisper 时间戳对齐…"></textarea>
+                    </label>
+
+                    <div class="aigc-timeline-wrap">
+                      <table class="aigc-timeline">
+                        <thead>
+                          <tr><th>镜号</th><th>类型</th><th>起始(s)</th><th>结束(s)</th><th>旁白 / 画面提示</th><th>字幕花字</th><th>模板</th><th>运镜</th><th>转场</th><th>操作</th></tr>
+                        </thead>
+                        <tbody id="aigcTimelineBody"></tbody>
+                      </table>
+                    </div>
+
+                    <!-- 脚本门禁横幅 -->
+                    <div class="aigc-gate-banner" id="aigcGateBanner">
+                      <div class="aigc-gate-left">
+                        <span class="aigc-gate-ico" id="aigcGateIcon">✓</span>
+                        <div>
+                          <div class="aigc-gate-title" id="aigcGateTitle">脚本状态：自由创作模式</div>
+                          <div class="aigc-gate-desc" id="aigcGateDesc">可随时进入分镜预演；复刻强拍脚本时将启用先核对后出图门禁</div>
+                        </div>
+                      </div>
+                      <div class="aigc-gate-actions">
+                        <button type="button" class="btn primary small" id="aigcApproveScript" hidden>✅ 确认脚本定稿并进入分镜</button>
+                      </div>
+                    </div>
+                    <div id="aigcScriptReview" class="aigc-script-review" hidden></div>
+
+                    <!-- 默认折叠的高级 JSON 数据抽屉 -->
+                    <details class="aigc-json-drawer" id="aigcJsonDrawer">
+                      <summary><span>⚙️ 高级 JSON 数据抽屉（仅排障或备份导出使用）</span><span class="muted">默认收起</span></summary>
+                      <div class="aigc-json-drawer-body">
+                        <div class="row-gap" style="justify-content:space-between;margin-bottom:8px">
+                          <span class="muted">当前工程完整只读快照</span>
+                          <button type="button" class="btn small" id="aigcExportJson">⬇️ 导出工程 JSON</button>
+                        </div>
+                        <pre id="aigcJsonSnapshot" class="aigc-json-pre"></pre>
+                      </div>
+                    </details>
+
+                    <div class="aigc-step-foot">
+                      <button type="button" class="btn small" data-aigc-goto="1">← 上一步：灵感优化</button>
+                      <button type="button" class="btn primary small" data-aigc-goto="3">下一步：分镜预演墙 →</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- STEP 03 · 分镜图预演墙与可视化多轨时间轴 -->
+                <div class="aigc-pane" data-aigc-pane="3">
+                  <div class="card">
+                    <div class="aigc-pane-head">
+                      <div>
+                        <span class="aigc-eyebrow">STEP 03 · STORYBOARD &amp; TIMELINE</span>
+                        <h2>分镜图预演墙</h2>
+                        <p class="muted" id="aigcBeatInfo">出片前先逐镜审片，支持单镜重绘与高清灯箱大图预览</p>
+                      </div>
+                      <div class="row-gap">
+                        <a class="btn small" id="aigcWallLink" href="#" target="_blank" hidden>🖼️ 打开独立分镜墙</a>
+                        <button type="button" class="btn primary small" id="aigcGenStoryboard">🎨 生成 / 刷新分镜图</button>
+                      </div>
+                    </div>
+
+                    <div class="aigc-gate-inline" id="aigcStep3LockNotice" hidden>
+                      <span>🔒 当前项目处于「脚本待核对」门禁状态，请先确认脚本定稿后再生成分镜图。</span>
+                      <button type="button" class="btn small primary" data-aigc-goto="2">前往核对脚本 →</button>
+                    </div>
+
+                    <div id="aigcStoryboardWall" class="aigc-wall"></div>
+                  </div>
+
+                  <!-- OpenFilm 风格多轨可视化时间轴 -->
+                  <div class="card aigc-multitrack-card">
+                    <div class="aigc-pane-head">
+                      <div>
+                        <h3>OpenFilm 多轨可视化时间轴</h3>
+                        <p class="muted">按真实秒数比例呈现画面分镜、旁白字幕与 BGM 强拍切点，点击任意镜头块可即时微调</p>
+                      </div>
+                      <span class="badge" id="aigcTrackSummary">0 镜 · 0.0s</span>
+                    </div>
+                    <div class="aigc-multitrack" id="aigcMultiTrack"></div>
+                    <!-- 点击时间轴块联动弹出的单镜精调条 -->
+                    <div class="aigc-shot-inspector" id="aigcShotInspector" hidden></div>
+                    <div class="aigc-step-foot">
+                      <button type="button" class="btn small" data-aigc-goto="2">← 上一步：设定与脚本</button>
+                      <button type="button" class="btn primary small" data-aigc-goto="4">下一步：音色克隆与配音 →</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- STEP 04 · 音色克隆与配音对齐 -->
+                <div class="aigc-pane" data-aigc-pane="4">
+                  <div class="card">
+                    <div class="aigc-pane-head">
+                      <div>
+                        <span class="aigc-eyebrow">STEP 04 · VOICE CLONE &amp; WHISPER SYNC</span>
+                        <h2>音色选择矩阵</h2>
+                        <p class="muted">内置高质量神经旁白开箱即用，也可上传参考音频构建专属克隆音色库</p>
+                      </div>
+                    </div>
+
+                    <div class="aigc-block-label">内置神经旁白（edge-tts）</div>
+                    <div class="aigc-voice-matrix" id="aigcBuiltinVoices">
+                      <button type="button" class="aigc-voice-card active" data-builtin-voice="zh-CN-YunyangNeural">
+                        <div class="aigc-vc-head"><b>云扬 · 沉稳男声</b><span class="badge blue">推荐</span></div>
+                        <small>zh-CN-YunyangNeural · 商业寓言/深度解说</small>
+                      </button>
+                      <button type="button" class="aigc-voice-card" data-builtin-voice="zh-CN-XiaoxiaoNeural">
+                        <div class="aigc-vc-head"><b>晓晓 · 温暖女声</b><span class="badge">清晰</span></div>
+                        <small>zh-CN-XiaoxiaoNeural · 种草/科普/故事</small>
+                      </button>
+                      <button type="button" class="aigc-voice-card" data-builtin-voice="zh-CN-YunxiNeural">
+                        <div class="aigc-vc-head"><b>云希 · 青年解说</b><span class="badge">明快</span></div>
+                        <small>zh-CN-YunxiNeural · 节奏快切/脑洞盘点</small>
+                      </button>
+                    </div>
+
+                    <div class="aigc-block-label" style="margin-top:14px">已注册 / 克隆音色库（点击选中用于当前项目）</div>
+                    <div id="aigcVoiceList" class="aigc-voice-matrix"></div>
+                  </div>
+
+                  <div class="card">
+                    <div class="aigc-pane-head">
+                      <div>
+                        <h3>上传参考音频克隆新音色</h3>
+                        <p class="muted">优先调用 F5-TTS 零样本克隆，未安装时自动使用选定神经音色兜底</p>
+                      </div>
+                    </div>
+                    <label class="aigc-voice-dropzone" id="aigcVoiceDropzone" for="aigcVoiceFile">
+                      <span class="aigc-vd-ico">🎙️</span>
+                      <span class="aigc-vd-copy">
+                        <b id="aigcVoiceFileLabel">拖拽或点击选择参考音频（wav / mp3 / m4a / flac，≤ 30MB）</b>
+                        <small>建议 5~15 秒干净干声，无背景音乐可获得最佳克隆效果</small>
+                      </span>
+                      <input id="aigcVoiceFile" type="file" accept="audio/*" hidden>
+                    </label>
+                    <div class="aigc-param-grid" style="margin-top:12px">
+                      <label class="aigc-field span-2"><span>新音色名称</span><input id="aigcVoiceNameInput" class="input" placeholder="例如：阿鸣 · 沉稳男声克隆"></label>
+                      <label class="aigc-field span-2"><span>兜底神经音色</span>
+                        <select id="aigcNeuralVoice" class="select">
+                          <option value="zh-CN-YunyangNeural">zh-CN-YunyangNeural（云扬男声）</option>
+                          <option value="zh-CN-XiaoxiaoNeural">zh-CN-XiaoxiaoNeural（晓晓女声）</option>
+                          <option value="zh-CN-YunxiNeural">zh-CN-YunxiNeural（云希青年）</option>
+                        </select>
+                      </label>
+                      <label class="aigc-field span-4"><span>参考音频对应文字（F5-TTS 克隆对齐用，可选）</span><input id="aigcRefText" class="input" placeholder="输入参考音频里说的完整文字…"></label>
+                    </div>
+                    <div class="aigc-narration-bar">
+                      <div class="aigc-sync-badges">
+                        <span class="badge ok" id="aigcWhisperSyncTag">Whisper 真实字级时间戳对齐</span>
+                        <span class="badge">BGM -9dB / 0.18s 自动闪避</span>
+                      </div>
+                      <div class="row-gap">
+                        <button type="button" class="btn small" id="aigcUploadVoice">📤 上传 / 注册音色</button>
+                        <button type="button" class="btn primary small" id="aigcGenNarration">🎙️ 生成旁白 + Whisper 对齐</button>
+                      </div>
+                    </div>
+                    <div id="aigcNarrationAudioBox" class="aigc-narration-audio" hidden></div>
+                    <div class="aigc-step-foot">
+                      <button type="button" class="btn small" data-aigc-goto="3">← 上一步：分镜与时间轴</button>
+                      <button type="button" class="btn primary small" data-aigc-goto="5">下一步：2D 渲染与复刻 →</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- STEP 05 · 2D 动画输出与对标视频复刻 -->
+                <div class="aigc-pane" data-aigc-pane="5">
+                  <div class="aigc-output-grid">
+                    <div class="card aigc-action-card" id="aigcCardOriginal">
+                      <div class="aigc-ac-head">
+                        <span class="aigc-ac-ico primary">🎬</span>
+                        <div>
+                          <h3>标准 2D 动画合成出片</h3>
+                          <p class="muted">基于当前分镜墙、运镜转场与旁白混音输出成片</p>
+                        </div>
+                      </div>
+                      <div class="aigc-spec-list" id="aigcRenderSpecs">
+                        <span>编码：H.264 MP4</span>
+                        <span>音频：AAC 44.1kHz 立体声</span>
+                        <span>帧率：30 fps</span>
+                      </div>
+                      <button type="button" class="btn primary" id="aigcRender" style="width:100%">🎬 渲染 2D 动画成片</button>
+                    </div>
+
+                    <div class="card aigc-action-card" id="aigcCardReplicate">
+                      <div class="aigc-ac-head">
+                        <span class="aigc-ac-ico accent">🎯</span>
+                        <div>
+                          <h3>对标原片 1:1 节奏复刻</h3>
+                          <p class="muted">复用原片纯伴奏 + 10ms STFT 强拍吸附切镜 + 16 句短旁白</p>
+                        </div>
+                      </div>
+                      <div class="aigc-replicate-metrics" id="aigcReplicateMetrics">
+                        <span class="badge ok">no_vocals.wav 就绪</span>
+                        <span class="badge blue">10ms STFT 强拍吸附</span>
+                        <span class="badge" id="aigcBeatErrBadge">目标误差 ≤ 0.05s</span>
+                      </div>
+                      <button type="button" class="btn accent" id="aigcReplicate" style="width:100%">🎯 生成 1:1 强拍复刻脚本与卡点</button>
+                    </div>
+                  </div>
+
+                  <div class="card">
+                    <div class="aigc-pane-head">
+                      <div>
+                        <h3>渲染与生成任务队列</h3>
+                        <p class="muted">后台异步执行，实时回传进度与状态日志</p>
+                      </div>
+                      <span class="badge" id="aigcJobsCount">0 条记录</span>
+                    </div>
+                    <div id="aigcJobs" class="aigc-jobs"></div>
+                    <div class="aigc-step-foot">
+                      <button type="button" class="btn small" data-aigc-goto="4">← 上一步：音色与配音</button>
+                      <button type="button" class="btn small" data-aigc-goto="1">↺ 回到 Step 01 新灵感</button>
+                    </div>
+                  </div>
+                </div>
+
+              </div><!-- /aigc-stage-col -->
+
+              <!-- 右侧常驻：演播预览舞台与项目摘要检视台 -->
+              <aside class="aigc-stage-aside">
+                <!-- 项目摘要卡 -->
+                <div class="card aigc-summary-card">
+                  <div class="aigc-sum-head">
+                    <div class="min-w-0">
+                      <div class="aigc-sum-title" id="aigcSummaryTitle">未选择项目</div>
+                      <div class="aigc-sum-sub" id="aigcStageHint">阶段：—</div>
+                    </div>
+                    <span class="aigc-tpl-chip" id="aigcSummaryTplChip">黑金寓言</span>
+                  </div>
+                  <div class="aigc-kpi-mini">
+                    <div class="aigc-kpi-cell"><small>画幅</small><b id="aigcKpiAspect">16:9</b></div>
+                    <div class="aigc-kpi-cell"><small>总时长</small><b id="aigcKpiDuration">12.0s</b></div>
+                    <div class="aigc-kpi-cell"><small>分镜数</small><b id="aigcKpiShots">0 镜</b></div>
+                    <div class="aigc-kpi-cell"><small>脚本状态</small><b id="aigcKpiGate">自由</b></div>
+                  </div>
+                </div>
+
+                <!-- 演播预览监视器 -->
+                <div class="card aigc-monitor-card">
+                  <div class="aigc-monitor-head">
+                    <span class="aigc-monitor-title">📺 演播预览监视器</span>
+                    <span class="aigc-monitor-badge" id="aigcMonitorMode">待预演</span>
+                  </div>
+                  <div id="aigcRenderPreview" class="aigc-preview"></div>
+                  <div class="aigc-progress-box">
+                    <div class="aigc-progress-head">
+                      <span class="muted">引擎状态</span>
+                      <span id="aigcJobStatus" class="aigc-job-status-txt">空闲</span>
+                    </div>
+                    <div class="aigc-progress-track"><div class="aigc-progress-fill" id="aigcProgressFill" style="width:0%"></div></div>
+                  </div>
+                  <div class="aigc-monitor-actions">
+                    <a class="btn small primary" id="aigcDownloadMp4" href="#" download hidden>⬇️ 下载 MP4</a>
+                    <a class="btn small" id="aigcAsideWallLink" href="#" target="_blank" hidden>🖼️ 分镜墙</a>
+                    <button type="button" class="btn small" id="aigcAsideRefresh">↻ 刷新状态</button>
+                  </div>
+                </div>
+              </aside>
+            </div>
+          </div>
+
+          <!-- 分镜高清灯箱弹窗 -->
+          <div class="aigc-lightbox" id="aigcLightbox" hidden>
+            <div class="aigc-lb-dialog">
+              <div class="aigc-lb-head">
+                <div class="aigc-lb-title-wrap">
+                  <strong id="aigcLbTitle">SHOT #01</strong>
+                  <span class="badge" id="aigcLbTime">0.00s - 2.00s</span>
+                </div>
+                <div class="row-gap">
+                  <button type="button" class="btn small" id="aigcLbPrev">← 上一镜</button>
+                  <button type="button" class="btn small" id="aigcLbNext">下一镜 →</button>
+                  <button type="button" class="btn small accent" id="aigcLbRedraw">🔄 重绘本镜</button>
+                  <button type="button" class="btn small ghost" id="aigcLbClose">✕</button>
+                </div>
+              </div>
+              <div class="aigc-lb-media"><img id="aigcLbImg" src="" alt="分镜大图"></div>
+              <div class="aigc-lb-foot">
+                <div id="aigcLbText" class="aigc-lb-text"></div>
+                <div id="aigcLbCap" class="aigc-lb-cap"></div>
+              </div>
+            </div>
+          </div>
         </section>
       </main>
     </div>
   </div>
 
-  <script type="module" src="/app.js?v=20261221c"></script>
+  <script type="module" src="/app.js?v=20261231b"></script>
 </body>
 </html>

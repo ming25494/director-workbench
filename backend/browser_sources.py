@@ -10,6 +10,7 @@ No cookies are ever read or returned; only the page's own network responses and 
 """
 from __future__ import annotations
 
+import datetime
 import json
 import re
 import time
@@ -122,9 +123,9 @@ def _dom_script(provider: str) -> str:
     const img = card.querySelector ? card.querySelector('img') : (m.tagName === 'IMG' ? m : null);
     const title = titleOf(card);
     if (!title || title.length < 2) continue;
-    // 排除平台宣传/导航 banner（非榜单素材）
-    if (card.closest && card.closest('[class*=banner i],[class*=carousel i],[class*=swiper i]')) continue;
-    if (/快速建店|免费试用|官网|立即体验|了解更多|扫码下载|下载APP|登录注册|首页导航|重磅上线即创平台|Seedance/.test(title)) continue;
+    // 排除平台宣传/导航/页脚噪音（非榜单素材）
+    if (card.closest && card.closest('header,footer,nav,[class*=banner i],[class*=carousel i],[class*=swiper i],[class*=footer i],[class*=header i]')) continue;
+    if (/快速建店|免费试用|官网|立即体验|了解更多|扫码下载|下载APP|登录注册|首页导航|重磅上线即创平台|Seedance|商务合作|产品建议|联系客服|关于我们|用户协议|隐私政策|帮助中心|意见反馈|版权所有|ICP备|营业执照/.test(title)) continue;
     const poster = video?.poster || img?.currentSrc || img?.src || (m.tagName === 'IMG' ? (m.currentSrc || m.src) : '');
     const source = video?.currentSrc || video?.src || video?.querySelector?.('source')?.src || '';
     if (!poster && !source) continue;
@@ -207,7 +208,7 @@ _DOUYIN_SEARCH_NAVIGATE = r"""async (kw) => {
   for (let i = 0; i < 20; i++) {
     target = Array.from(document.querySelectorAll('input'))
       .filter(el => { const r = el.getBoundingClientRect(); return r.width > 80 && r.height > 16 && !el.disabled; })
-      .sort((a, b) => (/搜索你感兴趣/.test(a.placeholder || '') ? -1 : 1) - (/搜索你感兴趣/.test(b.placeholder || '') ? -1 : 1))[0];
+      .sort((a, b) => (/搜索|search/i.test((a.placeholder || '') + ' ' + (a.getAttribute('data-e2e') || '')) ? -1 : 1) - (/搜索|search/i.test((b.placeholder || '') + ' ' + (b.getAttribute('data-e2e') || '')) ? -1 : 1))[0];
     if (target) break;
     await new Promise(r => setTimeout(r, 300));
   }
@@ -427,7 +428,7 @@ def _first(d: dict, keys) -> str:
     return ""
 
 
-def _media_url(v) -> str:
+def _media_url(v, prefer_play: bool = False) -> str:
     if isinstance(v, str):
         s = v.strip()
         return s if s.startswith(("http://", "https://", "//", "/")) else ""
@@ -435,15 +436,25 @@ def _media_url(v) -> str:
         for k in ("url_list", "urlList", "urls", "play_addr", "playAddr", "cover_url", "coverUrl", "src", "url", "main_url"):
             got = v.get(k)
             if isinstance(got, list) and got:
-                found = _media_url(got[0])
+                if prefer_play:
+                    for item_u in got:
+                        cand = _media_url(item_u, prefer_play=True)
+                        if cand and "/aweme/v1/play/" in cand:
+                            return cand
+                found = _media_url(got[0], prefer_play=prefer_play)
                 if found:
                     return found
             elif got:
-                found = _media_url(got)
+                found = _media_url(got, prefer_play=prefer_play)
                 if found:
                     return found
     if isinstance(v, list) and v:
-        return _media_url(v[0])
+        if prefer_play:
+            for item_u in v:
+                cand = _media_url(item_u, prefer_play=True)
+                if cand and "/aweme/v1/play/" in cand:
+                    return cand
+        return _media_url(v[0], prefer_play=prefer_play)
     return ""
 
 
@@ -505,7 +516,7 @@ def _normalize(raw: dict, provider: str, source_url: str) -> dict | None:
                 break
     video = ""
     for key in _VIDEO_KEYS:
-        video = _media_url(flat.get(key))
+        video = _media_url(flat.get(key), prefer_play=True)
         if video:
             break
     video_obj = flat.get("video")
@@ -533,6 +544,38 @@ def _normalize(raw: dict, provider: str, source_url: str) -> dict | None:
     share = _first(flat, _SHARE_KEYS)
     if not heat and digg:
         heat = digg
+    author_obj = flat.get("author") if isinstance(flat.get("author"), dict) else (
+        flat.get("author_info") if isinstance(flat.get("author_info"), dict) else (
+            flat.get("user_info") if isinstance(flat.get("user_info"), dict) else {}
+        )
+    )
+    author_name = (
+        _first(author_obj, ("nickname", "name", "author_name", "unique_id", "screen_name"))
+        or _first(flat, ("accountName", "authorName", "author_name", "nickname", "blogger", "shopName", "shop_name", "creatorName"))
+        or (str(flat.get("author")).strip() if isinstance(flat.get("author"), str) else "")
+    )
+    author_id = (
+        _first(author_obj, ("sec_uid", "uid", "user_id", "id", "unique_id"))
+        or _first(flat, ("authorId", "author_id", "sec_uid", "uid", "accountId", "account_id"))
+    )
+    pub_raw = flat.get("publishedAt") or flat.get("create_time") or flat.get("createTime") or flat.get("publish_time") or flat.get("publishTime")
+    published_at = ""
+    if isinstance(pub_raw, (int, float)) and pub_raw > 1000000000:
+        try:
+            ts = int(pub_raw / 1000) if pub_raw > 100000000000 else int(pub_raw)
+            published_at = datetime.datetime.fromtimestamp(ts).strftime("%Y-%m-%dT%H:%M:%S")
+        except Exception:
+            published_at = ""
+    elif isinstance(pub_raw, str) and pub_raw.strip():
+        if pub_raw.strip().isdigit() and int(pub_raw.strip()) > 1000000000:
+            try:
+                num = int(pub_raw.strip())
+                ts = int(num / 1000) if num > 100000000000 else num
+                published_at = datetime.datetime.fromtimestamp(ts).strftime("%Y-%m-%dT%H:%M:%S")
+            except Exception:
+                published_at = ""
+        else:
+            published_at = pub_raw.strip()
     row = {
         "title": title[:500],
         "coverUrl": cover,
@@ -550,6 +593,10 @@ def _normalize(raw: dict, provider: str, source_url: str) -> dict | None:
         "qcPlay3s": _first(flat, _PLAY3_KEYS),
         "qcPlay5s": _first(flat, _PLAY5_KEYS),
         "duration": duration,
+        "publishedAt": published_at,
+        "author": author_name[:80],
+        "accountName": author_name[:80],
+        "authorId": author_id[:120],
         "sourceKey": _first(flat, ("sourceKey", "assetId", "sourceId", "materialId", "material_id", "id", "aweme_id", "item_id", "note_id")),
         "platform": PROVIDERS.get(provider, {}).get("platform", "douyin"),
         "sourceUrl": source_url,
@@ -649,7 +696,17 @@ def capture(provider: str, filters: dict | None = None) -> dict:
             pass
         raise ValueError("当前页面需要登录，已打开有头浏览器窗口，请扫码登录后重试")
     page_url = single_url if key == "custom" else str(state.get("url") or target.get("url") or "")
-    keywords = parse_keywords(filters.get("keyword"))
+    kw_raw = str(filters.get("keyword") or "").strip()
+    sub_kws = parse_keywords(filters.get("subcategory"))
+    cat_kws = parse_keywords(filters.get("category"))
+    sub_core = sub_kws[0] if sub_kws else ""
+    cat_core = cat_kws[0] if (cat_kws and cat_kws[0] not in ("全部", "自定义")) else ""
+    if kw_raw and sub_core and sub_core.lower() not in kw_raw.lower():
+        keywords = [f"{sub_core} {kw_raw}"] + parse_keywords(kw_raw)
+    elif kw_raw and cat_core and not sub_core and cat_core.lower() not in kw_raw.lower():
+        keywords = [f"{cat_core} {kw_raw}"] + parse_keywords(kw_raw)
+    else:
+        keywords = parse_keywords(kw_raw) or sub_kws or ([cat_core] if cat_core else [])
     keyword_search = {"ok": False, "keywords": keywords}
     search_expr = None
     if keywords and key != "custom":
@@ -744,10 +801,13 @@ def capture(provider: str, filters: dict | None = None) -> dict:
         return {"ok": True, "provider": key, "providerName": provider_name, "url": page_url,
                 "rows": [], "count": 0, "method": method, "reason": reason, "keywordSearch": keyword_search}
 
-    if key == "custom":
-        # 单网址可能夹带导航词/推荐词，只保留带视频链接或真实互动/投流指标的素材
-        metric_keys = ("diggCount", "commentCount", "collectCount", "shareCount", "qcCost", "heat", "qcPlay3s")
-        rows = [r for r in rows if r.get("videoUrl") or any(r.get(k) not in (None, "") for k in metric_keys)]
+    if method == "dom" or key == "custom":
+        # DOM 兜底或单网址可能夹带页脚/导航噪音，过滤纯文本噪音，优先保留带视频链接或真实互动/投流指标的素材
+        noise_re = re.compile(r"商务合作|产品建议|联系客服|关于我们|用户协议|隐私政策|帮助中心|意见反馈|版权所有|ICP备|营业执照|登录注册|首页导航")
+        metric_keys = ("diggCount", "commentCount", "collectCount", "shareCount", "qcCost", "heat", "qcPlay3s", "qcRoi")
+        cleaned = [r for r in rows if not noise_re.search(str(r.get("title") or ""))]
+        rich = [r for r in cleaned if r.get("videoUrl") or any(r.get(k) not in (None, "", 0) for k in metric_keys)]
+        rows = rich if (rich or key == "custom") else cleaned
     rows = _apply_filters(rows, filters, search_applied=bool(keyword_search.get("ok")))
     return {"ok": True, "provider": key, "providerName": provider_name, "url": page_url,
             "rows": rows[:100], "count": len(rows), "method": method,
@@ -783,4 +843,11 @@ def _apply_filters(rows: list[dict], filters: dict, search_applied: bool = False
         limit = max(1, min(500, int(filters.get("limit") or 100)))
     except (TypeError, ValueError):
         limit = 100
+    try:
+        distinct_accounts = max(0, min(500, int(filters.get("distinctAccounts") or 0)))
+    except (TypeError, ValueError):
+        distinct_accounts = 0
+    if distinct_accounts > 0:
+        from .hot_radar import diversify_by_accounts
+        rows = diversify_by_accounts(rows, distinct_accounts, limit)
     return rows[:limit]

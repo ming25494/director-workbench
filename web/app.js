@@ -45,24 +45,47 @@ function installSmartPicker(selectId, label, searchId='') {
 queueMicrotask(()=>{[['postSourceAssets','素材'],['remixAutoCloudAssets','云库素材'],['remixCloudAssets','云库素材'],['bwJobs','拆片源'],['crMultiJobs','拆片源']].forEach(([id,label])=>installSmartPicker(id,label));installSmartPicker('bwProducts','产品','bwProdSearch');installSmartPicker('crMultiProducts','产品','crMultiProdSearch');});
 
 const VIEW_META = {
+  home: ['0. 场景首页', '选择下方场景直接开始，右上角可随时切换极简/专业模式与三套主题'],
   radar: ['1. 热点素材榜', '抓取热点素材、人工筛选删除，并一键存入云端「热点素材库」'],
-  compliance: ['12. 合规与查重', '批量预筛 · 画面、口播与分镜节奏三维查重'],
-  home: ['✨ 场景首页', '选择下方场景直接开始，右上角可随时切换极简/专业模式与三套主题'],
   analytics: ['2. 爆款模板统计', '真实归档聚合 · 类目指数与 ROI · 框架占比'],
+  hub: ['3. 爆点库与导出', '爆点归档、结构复用与执行单导出'],
   jobs: ['4. 拆片任务池', '上传视频拆解，查看任务与逐镜产物'],
   reverse: ['5. 拆解与反推', '逐镜画面、爆点分析、人物与场景资产'],
   creative: ['6. 单视频爆款升级', '单条源素材与产品的深度改写'],
   studio: ['7. AI 创作画布', '节点资产生成与连线流转'],
   remix: ['8. 千川一键混剪', '选择千川账户、成片时长和视频条数，无需手选分镜，一键智能混剪成片'],
+  post: ['8. 千川一键混剪', '选择千川账户、成片时长和视频条数，无需手选分镜，一键智能混剪成片'],
   dedup: ['9. 去重与去水印', '本地 FFmpeg 多维视觉/音频/MD5 去重 · 预设与自定义去水印'],
   ecom: ['10. 电商主图与详情页', 'AI 优化产品卖点 → 人工确认 → 按平台风格批量生图'],
-  post: ['9. 千川一键混剪', '选择千川账户、成片时长和视频条数，无需手选分镜，一键智能混剪成片'],
-  batch: ['7. 多视频批量升级', '多素材 × 多产品批量裂变与灰度抽检'],
-  cloud: ['11. 云端视频库', '封面直显、真实投放指标与审片归档'],
-  hub: ['3. 爆点库与导出', '爆点归档、结构复用与执行单导出'],
-  products: ['产品 Brief', '可选：沉淀产品卖点、痛点与违禁词红线'],
-  api: ['API 配置', '一次保存永久沿用，全局通用（支持 Codex /responses 与标准 OpenAI 协议）'],
-  settings: ['引擎设置', '配置本地 8766 rea-video 引擎地址与产物目录'],
+  aigc: ['11. 脑洞片场', '想法 → 创意包 → 全局设定与脚本门禁 → 分镜预演与多轨时间轴 → 音色配音 → 2D 成片与复刻'],
+  cloud: ['12. 云端视频库', '封面直显、真实投放指标与审片归档'],
+  compliance: ['13. 合规与查重', '批量预筛 · 画面、口播与分镜节奏三维查重'],
+  products: ['14. 产品 Brief', '8768 货盘同步 · 真实保本 ROI · 竞品差评反击脚本'],
+  api: ['15. API与引擎设置', '一次保存永久沿用，全局通用（支持 Codex /responses 与标准 OpenAI 协议）'],
+  settings: ['15. API与引擎设置 · 引擎路径', '配置本地 8766 rea-video 引擎地址与产物目录'],
+  batch: ['多视频批量升级', '多素材 × 多产品批量裂变与灰度抽检'],
+};
+
+const VIEW_STAGE = {
+  home: '总览',
+  radar: '阶段一 · 找爆款',
+  analytics: '阶段一 · 找爆款',
+  hub: '阶段一 · 找爆款',
+  jobs: '阶段二 · 拆与写',
+  reverse: '阶段二 · 拆与写',
+  creative: '阶段二 · 拆与写',
+  studio: '阶段三 · 生与剪',
+  post: '阶段三 · 生与剪',
+  remix: '阶段三 · 生与剪',
+  dedup: '阶段三 · 生与剪',
+  ecom: '阶段三 · 生与剪',
+  aigc: '阶段三 · 生与剪',
+  batch: '阶段三 · 生与剪',
+  cloud: '阶段四 · 管与审',
+  compliance: '阶段四 · 管与审',
+  products: '系统配置',
+  api: '系统配置',
+  settings: '系统配置',
 };
 
 const state = {
@@ -163,8 +186,14 @@ function switchView(name) {
   const navTarget=name==='post'?'remix':name;
   document.querySelectorAll('.nav-item').forEach((b) => b.classList.toggle('active', b.dataset.view === navTarget || (name==='settings' && b.dataset.view==='api')));
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
+  const activeStage = document.querySelector('.nav-item.active')?.closest('.nav-stage');
+  if (activeStage) activeStage.classList.remove('collapsed');
   const [title, sub] = VIEW_META[name] || ['编导工作台', ''];
-  $('pageTitle').textContent = title;
+  const isSimple = document.documentElement.getAttribute('data-ui-mode') === 'simple';
+  const activeNavBtn = document.querySelector(`.nav-item[data-view="${navTarget}"]`);
+  const simpleTitle = isSimple ? activeNavBtn?.querySelector('.nav-simple')?.textContent?.trim() : '';
+  if ($('pageStagePill')) $('pageStagePill').textContent = VIEW_STAGE[name] || '工作台';
+  $('pageTitle').textContent = simpleTitle || title;
   $('pageSub').textContent = sub;
   if(name==='compliance'&&typeof renderComplianceAssetOptions==='function')renderComplianceAssetOptions();
   document.dispatchEvent(new CustomEvent('workbench:view',{detail:name}));
@@ -212,8 +241,8 @@ async function refreshAll() {
       api('/api/remix/batches').catch(() => ({ items: [], _error: true })),
       api('/api/canvases').catch(() => ({ items: [], _error: true })),
       api('/api/post/sources').catch(() => ({ items: [], _error: true })),
-      api('/api/hot-radar?period=7d&limit=20').catch(() => ({ items: [], total: 0, _error: true })),
-      api('/api/analytics/templates?'+new URLSearchParams({category:$('analyticsCategory')?.value||'',period:$('analyticsPeriod')?.value||'30d',accountId:$('analyticsAccount')?.value||'',aiTag:$('analyticsAiTag')?.value||''})).catch(() => ({ categoryTemplates: [], templates: [], _error: true })),
+      api('/api/hot-radar?period=all&limit=50').catch(() => ({ items: [], total: 0, _error: true })),
+      api('/api/analytics/templates?'+new URLSearchParams({category:$('analyticsCategory')?.value||'',period:$('analyticsPeriod')?.value||'30d',accountId:(state.cloudAccountId&&state.cloudAccountId!=='all'?state.cloudAccountId:''),aiTag:$('analyticsAiTag')?.value||'',sourceScope:$('analyticsSourceScope')?.value||'qianchuan'})).catch(() => ({ categoryTemplates: [], templates: [], _error: true })),
       api('/api/compliance/temp-assets').catch(() => ({ items: [], _error: true })),
       api('/api/post/edit-templates').catch(() => ({ items: [], _error: true })),
       api('/api/remix/source-usage').catch(() => ({ sources: [], unmapped: 0, _error: true })),
@@ -300,6 +329,13 @@ function renderHealth(h) {
   if ($('cntBatches')) $('cntBatches').textContent = String(state.batches.length);
   if ($('cntCloud')) $('cntCloud').textContent = String(state.cloudAssets.length);
   $('cntProducts').textContent = String(state.products.length);
+
+  if ($('homeCntTopics')) $('homeCntTopics').textContent = String(state.topics.length);
+  if ($('homeCntJobs')) $('homeCntJobs').textContent = String(state.jobs.length);
+  if ($('homeCntCreatives')) $('homeCntCreatives').textContent = String(state.creatives.length);
+  if ($('homeCntGens')) $('homeCntGens').textContent = String(state.generations.length);
+  if ($('homeCntCloud')) $('homeCntCloud').textContent = String(state.cloudAssets.length);
+  if ($('homeCntProducts')) $('homeCntProducts').textContent = String(state.products.length);
 }
 
 // ---------------- 1. 拆片任务池 ----------------
@@ -550,10 +586,10 @@ function renderBreakdownShots() {
     return [sh.labelZh || '实拍+AI穿插', 'warn'];
   };
 
-  $('bdShots').innerHTML = bd.shots.map((sh) => {
+  $('bdShots').innerHTML = bd.shots.map((sh, idx) => {
     const [modeLabel, modeCls] = shortShotTag(sh);
     return `
-      <article class="shot-card">
+      <article class="shot-card${idx === 0 ? ' selected' : ''}" data-shot-idx="${idx}">
         ${sh.thumbUrl ? `<img class="shot-img" src="${esc(sh.thumbUrl)}" alt="" loading="lazy">` : ''}
         <div class="shot-body">
           <div class="shot-top">
@@ -567,6 +603,38 @@ function renderBreakdownShots() {
       </article>
     `;
   }).join('');
+
+  const updatePreview = (idx) => {
+    const sh = bd.shots[idx];
+    if (!sh) return;
+    const [modeLabel, modeCls] = shortShotTag(sh);
+    if ($('bdPreviewBadge')) $('bdPreviewBadge').textContent = `#${sh.index} · ${sh.start}–${sh.end}s`;
+    if ($('bdPreviewMedia')) {
+      $('bdPreviewMedia').innerHTML = sh.thumbUrl
+        ? `<img src="${esc(sh.thumbUrl)}" alt="镜头 #${sh.index}">`
+        : '<div class="muted">该镜头暂无预览帧</div>';
+    }
+    if ($('bdPreviewInfo')) {
+      $('bdPreviewInfo').innerHTML = `
+        <div class="row-gap" style="margin-bottom:6px">
+          <span class="badge blue">镜头 #${sh.index}</span>
+          <span class="badge ${modeCls}">${esc(modeLabel)}</span>
+          <span class="muted">${sh.start}s – ${sh.end}s</span>
+        </div>
+        <div class="shot-kv"><b>字幕口播：</b>${esc(sh.subtitle || '—')}</div>
+        ${sh.overlay ? `<div class="shot-kv" style="margin-top:4px"><b>画面花字：</b>${esc(sh.overlay)}</div>` : ''}
+        ${sh.cameraNote ? `<div class="muted" style="margin-top:6px"><b>镜头备注：</b>${esc(sh.cameraNote)}</div>` : ''}
+      `;
+    }
+  };
+  if (bd.shots.length) updatePreview(0);
+  $('bdShots').querySelectorAll('[data-shot-idx]').forEach((card) => {
+    card.addEventListener('click', () => {
+      $('bdShots').querySelectorAll('.shot-card.selected').forEach((el) => el.classList.remove('selected'));
+      card.classList.add('selected');
+      updatePreview(Number(card.dataset.shotIdx));
+    });
+  });
 }
 
 function renderReversePack() {
@@ -639,7 +707,7 @@ function renderReversePack() {
     });
     state.currentReversePack = res.pack;
     await refreshAll();
-    toast(`已收入「4. 爆点库与导出」→ ${v.topicCategory}`);
+    toast(`已收入「3. 爆点库与导出」→ ${v.topicCategory}`);
   });
 
   $('rpViralBox').classList.add('viral-readonly');
@@ -937,6 +1005,71 @@ function renderReversePack() {
       copyText(txt, 'English StoryBook Prompt');
     });
   }
+  loadFiveDim(pack.jobId, pack.fiveDim, false);
+  const btnAnalyze = $('btnAnalyzeFiveDim');
+  if (btnAnalyze) btnAnalyze.onclick = () => loadFiveDim(pack.jobId, null, true);
+  const btnUpgrade = $('btnFiveDimUpgrade');
+  if (btnUpgrade) btnUpgrade.onclick = () => {
+    state.fiveDimConstraints = state.fiveDim || pack.fiveDim || null;
+    switchView('creative');
+    toast('已带入五维声景/运镜约束，可继续做爆款升级');
+  };
+}
+
+async function loadFiveDim(jobId, cached = null, force = false) {
+  if (!jobId) return;
+  const body = $('fiveDimDiagnosisBody');
+  const badge = $('fiveDimEngineBadge');
+  let data = (!force && cached && cached.fiveDimShots && cached.fiveDimShots.length) ? cached : null;
+  if (!data) {
+    if (body) body.textContent = '正在精拆原片声景与运镜（约数秒）…';
+    try {
+      data = await api(`/api/rea/analyze-5d/${encodeURIComponent(jobId)}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+      });
+    } catch (e) {
+      if (body) body.textContent = '五维精拆暂不可用：' + e.message;
+      return;
+    }
+  }
+  if (!data || !data.ok) {
+    if (body) body.textContent = (data && data.error) || '五维精拆未产出有效结果';
+    return;
+  }
+  state.fiveDim = data;
+  if (badge) badge.textContent = '引擎：' + (data.soundscapeProfile?.engine || 'offline');
+  const ss = data.soundscapeProfile || {};
+  const bgm = ss.bgmProfile || {};
+  const pacing = data.pacingSummary || {};
+  if (body) body.innerHTML = `
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px">
+      <span class="badge blue">${esc(data.diagnosis || '')}</span>
+      <span class="badge">底乐 ${bgm.hasContinuousBgm ? '连续' : '无'} · ${esc(bgm.avgLufs ?? '—')} LUFS</span>
+      <span class="badge">Ducking ${esc(bgm.recommendedDuckingDb ?? -10)} dB</span>
+      <span class="badge">人声段 ${(ss.vocalSegments || []).length} · 卡点 ${(ss.sfxCuePoints || []).length}</span>
+      <span class="badge">前3秒 ${pacing.first3sCuts ?? 0} 切 · 共 ${pacing.totalShots ?? 0} 镜</span>
+    </div>
+    <div><b>复刻混音策略：</b>${esc(ss.replicationAdvice || '—')}</div>
+  `;
+  const box = $('fiveDimBox');
+  if (!box) return;
+  const rows = (data.fiveDimShots || []).map((r) => {
+    const s5 = r.dimension5Soundscape || {};
+    return `<tr>
+      <td><b>#${r.shotIndex}</b><br>${esc(r.dimension1Timeline)}</td>
+      <td>${esc(r.dimension2Camera)}</td>
+      <td>${esc(r.dimension3Subject)}</td>
+      <td>${esc(r.dimension4Dialogue)}</td>
+      <td>BGM：${esc(s5.bgm)}<br>SFX：${esc(s5.sfx)}<br>Ducking：${esc(s5.duckingDb)} dB · ${esc(s5.vocal)}</td>
+    </tr>`;
+  }).join('');
+  box.innerHTML = `<div class="card">
+    <div class="card-head"><h2>📋 五维分镜表（0.1s 精度）</h2><span class="muted">① 时间轴 · ② 景别+运镜 · ③ 主体动作 · ④ 台词气口 · ⑤ 三层声景</span></div>
+    <div style="overflow-x:auto"><table class="table" style="min-width:900px;width:100%">
+      <thead><tr><th>① 时间轴</th><th>② 景别 + 运镜指令</th><th>③ 画面主体与动作</th><th>④ 台词 + 气口停顿</th><th>⑤ 三层声景（BGM/SFX/Ducking）</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="5" class="muted">暂无镜头数据</td></tr>'}</tbody>
+    </table></div>
+  </div>`;
 }
 
 // ---------------- 3. AI 爆款升级 ----------------
@@ -987,6 +1120,13 @@ function renderCreativeDetail() {
   const hits = cr.tabooHits || [];
   $('crTabooAlert').hidden = !hits.length;
   if (hits.length) $('crTabooAlert').textContent = `⚠️ 违禁词命中：` + hits.map((h) => `#${h.shot}「${h.word}」`).join('、');
+
+  const fdc = cr.fiveDimConstraints || (cr.sourceJobId === state.fiveDim?.jobId ? state.fiveDim : null);
+  const fdb = $('crFiveDimBanner');
+  if (fdb) {
+    fdb.hidden = !fdc;
+    if (fdc) fdb.innerHTML = `<b>🎚️ 已带入五维约束</b> · ${esc(fdc.diagnosis || '')} · 声景 Ducking ${esc(fdc.soundscapeProfile?.bgmProfile?.recommendedDuckingDb ?? -10)} dB · 共 ${(fdc.fiveDimShots || []).length} 镜五维分镜约束`;
+  }
 
   const cp = cr.concept || {};
   const gs = cr.globalSpec || {};
@@ -1062,7 +1202,7 @@ function renderCreativeDetail() {
   }));
 }
 
-// ---------------- 4. 爆点库与导出 ----------------
+// ---------------- 3. 爆点库与导出 ----------------
 function filteredArchivedTopics() {
   const category = state.topicFilter || '全部';
   const grade = String(state.topicGradeFilter || '全部').toUpperCase();
@@ -1139,7 +1279,7 @@ function renderTopicArchive() {
       '<p><b>留存驱动：</b>' + esc(topic.retentionDrivers || '—') + '</p>' +
       '<p><b>评论诱因：</b>' + esc(topic.commentBait || '—') + '</p>' +
       '<p><b>节奏概括：</b>' + esc(topic.pacingSummary || '—') + '</p>' + voiceover +
-      '<div class="row-gap"><button class="btn small" data-copy-topic-summary="' + id + '">复制分析摘要</button><button class="btn small" data-copy-topic-formula="' + id + '">复制母公式</button></div></div></details>' +
+      '<div class="row-gap"><button class="btn small" data-copy-topic-summary="' + id + '">复制分析摘要</button></div></div></details>' +
       '<div class="row-gap topic-card-actions"><button class="btn small" data-copy-topic-formula="' + id + '">📋 复制公式</button><button class="btn small" data-exp-topic="' + id + '">📤 导出</button><button class="btn primary small" data-cr-topic="' + id + '">🚀 套用做同款</button>' +
       '<details class="more-menu"><summary>⋯ 更多</summary><div class="more-menu-panel"><button class="btn small" data-open-topic="' + id + '">查看原片拆解</button><button class="btn small" data-handoff="topic-remix" data-job-id="' + id + '">套用混剪</button><button class="btn small" data-edit-topic-title="' + id + '">修改标题</button><button class="btn small danger ghost" data-del-topic="' + id + '">从爆点库移除</button></div></details></div></article>';
   }).join('');
@@ -1229,9 +1369,12 @@ function renderSheetSelect() {
 }
 
 async function loadSheets(creativeId) {
+  const copyBtn = $('btnCopySheet'), dlBtn = $('btnDownloadSheet');
   if (!creativeId) {
     state.currentSheets = null;
     state.currentFullMd = '';
+    if (copyBtn) copyBtn.disabled = true;
+    if (dlBtn) dlBtn.disabled = true;
     $('sheetTabooAlert').hidden = true;
     $('sheetPreview').textContent = '先在「6. 单视频爆款升级」生成方案，再在此选择执行单。';
     return;
@@ -1243,11 +1386,15 @@ async function loadSheets(creativeId) {
     ]);
     state.currentSheets = shRes.sheets;
     state.currentFullMd = expRes.markdown || '';
+    if (copyBtn) copyBtn.disabled = false;
+    if (dlBtn) dlBtn.disabled = false;
     const hits = shRes.sheets.tabooHits || [];
     $('sheetTabooAlert').hidden = !hits.length;
     if (hits.length) $('sheetTabooAlert').textContent = `⚠️ 违禁词命中：` + hits.map((h) => `#${h.shot}「${h.word}」`).join('、');
     renderSheetPreview();
   } catch (err) {
+    if (copyBtn) copyBtn.disabled = true;
+    if (dlBtn) dlBtn.disabled = true;
     toast('加载导出内容失败：' + err.message);
   }
 }
@@ -1286,7 +1433,57 @@ function renderProductSelects() {
       crEl.value = filtered[0].id;
     }
   }
+  const anEl = $('analyticsProduct');
+  if (anEl) {
+    const prev = anEl.value;
+    anEl.innerHTML = '<option value="">保本 ROI：全局设置</option>' + (state.products || []).map((p) =>
+      `<option value="${esc(p.id)}">${esc(p.name)} · 保本 ${p.breakevenRoi || p.breakEvenRoi || '—'}</option>`
+    ).join('');
+    if (prev && (state.products || []).some((p) => p.id === prev)) anEl.value = prev;
+  }
+  const promoEl = $('promoProduct');
+  if (promoEl) {
+    const prev = promoEl.value;
+    promoEl.innerHTML = '<option value="">选择产品 Brief（可不带图）</option>' + (state.products || []).map((p) =>
+      `<option value="${esc(p.id)}">${esc(p.name)} · 保本 ${p.breakevenRoi || '—'}</option>`
+    ).join('');
+    if (prev && (state.products || []).some((p) => p.id === prev)) promoEl.value = prev;
+  }
 }
+
+function bindPromoCard(root = document) {
+  const btn = root?.querySelector('#btnRenderPromo');
+  if (!btn || btn.dataset.promoBound) return;
+  btn.dataset.promoBound = '1';
+  btn.addEventListener('click', async () => {
+    const box = root.querySelector('#promoResult');
+    btn.disabled = true;
+    const old = btn.textContent;
+    btn.textContent = '渲染中…';
+    if (box) { box.hidden = true; box.innerHTML = ''; }
+    try {
+      const res = await api('/api/canvas/render-promo-card', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          productId: root.querySelector('#promoProduct')?.value || '',
+          template: root.querySelector('#promoTemplate')?.value || 'lab_contrast',
+          priceMechanism: root.querySelector('#promoPrice')?.value?.trim() || '',
+          sellingPoints: (root.querySelector('#promoPoints')?.value || '').split(/\n/).map(x => x.trim()).filter(Boolean),
+        }),
+      });
+      if (!res.ok) throw new Error(res.error || '渲染失败');
+      if (box) {
+        box.hidden = false;
+        box.innerHTML = `<b>✅ ${esc(res.templateLabel)} · ${esc(res.duration)}s · ${esc(res.engine)}</b><div style="margin-top:6px">保本 ROI ${esc(res.breakevenRoi)} · 配音 ${esc(res.voice?.engine || '—')}</div>` +
+          `<div class="media-frame" style="max-width:240px;margin-top:8px"><video controls preload="none" src="${esc(res.videoUrl)}"></video></div>` +
+          `<div class="row-gap" style="margin-top:8px"><a class="btn small primary" download href="${esc(res.videoUrl)}">下载测款 MP4</a></div>`;
+      }
+      toast('竖屏测款短片生成完成 · ' + res.templateLabel, 5000);
+    } catch (err) { toast('测款短片生成失败：' + err.message, 6000); }
+    finally { btn.disabled = false; btn.textContent = old; }
+  });
+}
+bindPromoCard(document);
 
 function renderProducts() {
   const wrap = $('productList');
@@ -1299,9 +1496,14 @@ function renderProducts() {
   wrap.innerHTML = list.map((p) => `
     <div class="list-row ${p.id === state.currentProductId ? 'active' : ''}" data-prod="${esc(p.id)}">
       <div class="t">${esc(p.name)}</div>
-      <div class="s">${esc([p.category, p.price].filter(Boolean).join(' · '))}</div>
+      <div class="s">${esc([p.roleLabel, p.category, p.price, p.breakevenRoi ? '保本 ROI ' + p.breakevenRoi : ''].filter(Boolean).join(' · '))}</div>
+      <button type="button" class="btn small ghost" data-prod-counter="${esc(p.id)}" title="把竞品差评痛点与保本线带入「6. 单视频爆款升级」">🧪 按差评痛点生成反击脚本</button>
     </div>
   `).join('');
+  wrap.querySelectorAll('[data-prod-counter]').forEach((btn) => btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openCounterScript(btn.dataset.prodCounter);
+  }));
   wrap.querySelectorAll('[data-prod]').forEach((el) => el.addEventListener('click', () => loadProductForm(el.dataset.prod)));
 }
 
@@ -1319,6 +1521,16 @@ function loadProductForm(id) {
   $('pPains').value = (p?.painPoints || []).join('\n');
   $('pSelling').value = (p?.sellingPoints || []).join('\n');
   $('pTaboos').value = (p?.taboos || []).join('\n');
+  const banner = $('p8768Banner');
+  if (banner) {
+    if (p?.source === '8768 选品与定价工作台') {
+      banner.hidden = false;
+      banner.innerHTML = `<b>📦 8768 货盘同步</b> · 角色 ${esc(p.roleLabel || '—')} · 目标售价 ${esc(p.price || '—')} · 毛利率 ${esc(p.marginRate ?? '—')}% · 真实保本 ROI <b>${esc(p.breakevenRoi ?? '—')}</b>` +
+        (p.competitorContrast?.length ? `<div style="margin-top:6px">${p.competitorContrast.slice(0, 3).map(r => `对手差评「${esc(r.painPoint)}」→ 我方「${esc(r.ourSellingPoint)}」`).join('<br>')}</div>` : '') +
+        `<div style="margin-top:8px"><button type="button" class="btn small primary" id="btnBriefCounter">🧪 按差评痛点生成反击脚本</button></div>`;
+      $('btnBriefCounter')?.addEventListener('click', () => openCounterScript(p.id));
+    } else banner.hidden = true;
+  }
   renderProducts();
 }
 
@@ -1551,8 +1763,8 @@ function activeRemixOrder() {
     return (order.length ? order : REMIX_FORMULAS.standard).filter(slot=>!state.remixDisabledSlots.includes(slot));
   }
   if (key.startsWith('topic:')) {
-    const t = state.topics.find(x => x.id === key.slice(6));
-    const words = (t?.title || '') + ' ' + (t?.topic || '') + ' ' + (t?.category || '');
+    const t = state.topics.find(x => String(x.jobId || x.id) === key.slice(6));
+    const words = (t?.title || '') + ' ' + (t?.topicCategory || t?.topic || '') + ' ' + (t?.reusableFormula || '');
     return (/测评|实验|认证|对比/.test(words) ? REMIX_FORMULAS.proof : /剧情|反转|快/.test(words) ? REMIX_FORMULAS.fast : REMIX_FORMULAS.standard).filter(slot=>!state.remixDisabledSlots.includes(slot));
   }
   return (REMIX_FORMULAS[key] || REMIX_FORMULAS.standard).filter(slot=>!state.remixDisabledSlots.includes(slot));
@@ -1603,7 +1815,7 @@ function renderRemix() {
     const prev = formula.value || 'standard';
     formula.innerHTML = '<optgroup label="标准拼剪结构"><option value="standard">标准转化：钩子 → 痛点 → 卖点 → 场景 → 背书 → 结尾</option><option value="fast">强钩子快转化：钩子 → 卖点 → 场景 → 结尾</option><option value="proof">实测背书：钩子 → 痛点 → 卖点 → 对比背书 → 结尾</option></optgroup>' +
       (state.creatives.length ? '<optgroup label="爆款升级方案">' + state.creatives.map(x=>'<option value="creative:'+esc(x.id)+'">🚀 '+esc(x.title || x.id)+'</option>').join('') + '</optgroup>' : '') +
-      (state.topics.length ? '<optgroup label="爆点库思路">' + state.topics.map(x=>'<option value="topic:'+esc(x.id)+'">🔥 '+esc(x.title || x.topic || x.id)+'</option>').join('') + '</optgroup>' : '');
+      (state.topics.length ? '<optgroup label="爆点库思路">' + state.topics.map(x=>'<option value="topic:'+esc(x.jobId || x.id)+'">🔥 '+esc(x.title || x.displayName || x.jobId || x.id)+'</option>').join('') + '</optgroup>' : '');
     if ([...formula.options].some(o=>o.value===prev)) formula.value=prev;
   }
   $('remixJob').innerHTML = (state.jobs || []).map(j => '<option value="'+esc(j.id)+'">'+esc(j.displayName || j.filename || j.id)+'</option>').join('');
@@ -1652,7 +1864,7 @@ function renderRemix() {
   updateRemixBatches($('remixBatches'), state.remixBatches.map(b => {
     const errText = (b.errors || []).map(x => x.error || '').filter(Boolean).join('；');
     const ctrl = (b.status === 'running' || b.status === 'paused') ? '<span class="row-gap" style="margin-left:8px">' + (b.status === 'paused' ? '<button class="btn small" data-remix-ctrl="resume" data-batch="'+esc(b.id)+'">▶ 继续</button>' : '<button class="btn small" data-remix-ctrl="pause" data-batch="'+esc(b.id)+'">⏸ 暂停</button>') + '<button class="btn small danger ghost" data-remix-ctrl="stop" data-batch="'+esc(b.id)+'">⏹ 停止</button></span>' : '';
-    return '<div class="card remix-batch-card" data-remix-key="batch-'+esc(b.id)+'"><div class="card-head"><b>'+esc(b.name)+'</b><span>'+esc(statusLabel(b.status))+(b.planningWarning?' · '+esc(b.planningWarning):'')+' · '+(b.done||0)+'/'+(b.total||0)+' 条</span>'+ctrl+'</div><div class="remix-progress-wrap"><progress value="'+(b.progress!=null?b.progress:((b.done||0)/(b.total||1)*100))+'" max="100" style="width:100%"></progress><span class="remix-progress-pct">'+(b.progress!=null?Math.round(b.progress):Math.round((b.done||0)/(b.total||1)*100))+'%</span></div>'+(b.stage?'<div class="muted" style="font-size:11px;margin-top:4px">'+esc(b.stage)+'</div>':'')+(b.instructionSource==='auto'?'<div style="font-size:11px;margin-top:6px;padding:6px 8px;background:#eef6ff;border-radius:6px;color:#1e40af"><b>🧠 AI 自动生成剪辑思路</b>（爆款模板统计 + 自优化学习档案，非人工填写）<div style="margin-top:3px;color:#334155">'+esc(b.instruction||'')+'</div></div>':'')+(errText?'<div class="muted" style="color:#dc2626;margin-top:8px;font-size:12px">'+esc(errText)+'</div>':'')+'<div class="tpl-grid remix-output-grid" data-remix-key="outputs">'+(b.items||[]).map(it=>{const key=b.id+'|'+it.mp4;const checked=state.remixSelected.has(key);const dur=Number(it.actualDuration||it.duration||0).toFixed(1);return '<article class="card remix-output" data-remix-key="'+esc(key)+'"><div class="row-gap" style="justify-content:space-between;margin-bottom:6px"><label class="chk" style="display:flex;flex-direction:row;align-items:center;gap:6px;font-size:12px;cursor:pointer"><input type="checkbox" data-remix-select="'+esc(key)+'" '+(checked?'checked':'')+'><b>成片 '+String(it.index).padStart(3,'0')+'</b></label>'+(it.addedToLocal?'<span class="badge ok">已入本地库</span>':'<span class="muted" style="font-size:12px">'+dur+'s '+esc(it.warning||'')+'</span>')+'</div><div class="media-frame"><video controls preload="none" src="/api/remix/file/'+encodeURIComponent(b.id)+'/'+encodeURIComponent(it.mp4)+'"></video></div><div class="row-gap" style="flex-wrap:wrap;margin-top:8px"><a class="btn small" download href="/api/remix/file/'+encodeURIComponent(b.id)+'/'+encodeURIComponent(it.mp4)+'">下载 MP4</a><a class="btn small" href="/api/remix/file/'+encodeURIComponent(b.id)+'/'+encodeURIComponent(it.srt)+'">SRT 字幕</a><a class="btn small" href="/api/remix/file/'+encodeURIComponent(b.id)+'/'+encodeURIComponent(it.draft)+'">剪映草稿</a>'+(it.addedToLocal?'':'<button class="btn small primary" data-remix-add-local="'+esc(key)+'">添加到本地库</button>')+'<button class="btn small danger ghost" data-remix-delete-one="'+esc(key)+'">删除</button></div></article>';}).join('')+'</div></div>';
+    return '<div class="card remix-batch-card" data-remix-key="batch-'+esc(b.id)+'"><div class="card-head"><b>'+esc(b.name)+'</b><span>'+esc(statusLabel(b.status))+(b.planningWarning?' · '+esc(b.planningWarning):'')+' · '+(b.done||0)+'/'+(b.total||0)+' 条</span>'+ctrl+'</div><div class="remix-progress-wrap"><progress value="'+(b.progress!=null?b.progress:((b.done||0)/(b.total||1)*100))+'" max="100" style="width:100%"></progress><span class="remix-progress-pct">'+(b.progress!=null?Math.round(b.progress):Math.round((b.done||0)/(b.total||1)*100))+'%</span></div>'+(b.stage?'<div class="muted" style="font-size:11px;margin-top:4px">'+esc(b.stage)+'</div>':'')+(b.instructionSource==='auto'?'<div style="font-size:11px;margin-top:6px;padding:6px 8px;background:#eef6ff;border-radius:6px;color:#1e40af"><b>🧠 AI 自动生成剪辑思路</b>（爆款模板统计 + 自优化学习档案，非人工填写）<div style="margin-top:3px;color:#334155">'+esc(b.instruction||'')+'</div></div>':'')+(errText?'<div class="muted" style="color:#dc2626;margin-top:8px;font-size:12px">'+esc(errText)+'</div>':'')+'<div class="tpl-grid remix-output-grid" data-remix-key="outputs">'+(b.items||[]).map(it=>{const key=b.id+'|'+it.mp4;const checked=state.remixSelected.has(key);const dur=Number(it.actualDuration||it.duration||0).toFixed(1);return '<article class="card remix-output" data-remix-key="'+esc(key)+'"><div class="row-gap" style="justify-content:space-between;margin-bottom:6px"><label class="chk" style="display:flex;flex-direction:row;align-items:center;gap:6px;font-size:12px;cursor:pointer"><input type="checkbox" data-remix-select="'+esc(key)+'" '+(checked?'checked':'')+'><b>成片 '+String(it.index).padStart(3,'0')+'</b></label>'+(it.deliveryMeta?'<button class="badge '+(it.deliveryMeta.readyToLaunch?'ok':'warn')+'" data-remix-qc="'+esc(key)+'" title="查看投前四维质检详情">🛡️ 质检 '+esc(it.deliveryMeta.qcTotalScore)+'分</button>':'<button class="badge" data-remix-qc="'+esc(key)+'" title="运行投前四维质检">🛡️ 投前质检</button>')+(it.addedToLocal?'<span class="badge ok">已入本地库</span>':'<span class="muted" style="font-size:12px">'+dur+'s '+esc(it.warning||'')+'</span>')+'</div><div class="media-frame"><video controls preload="none" src="/api/remix/file/'+encodeURIComponent(b.id)+'/'+encodeURIComponent(it.mp4)+'"></video></div><div class="remix-shot-track" data-remix-timeline="'+esc(key)+'" data-timeline-file="'+esc(it.timeline||'')+'"><span class="muted" style="font-size:11px">分镜轨道加载中…</span></div><div class="row-gap" style="flex-wrap:wrap;margin-top:8px"><a class="btn small" download href="/api/remix/file/'+encodeURIComponent(b.id)+'/'+encodeURIComponent(it.mp4)+'">下载 MP4</a><a class="btn small" href="/api/remix/file/'+encodeURIComponent(b.id)+'/'+encodeURIComponent(it.srt)+'">SRT 字幕</a><a class="btn small" href="/api/remix/file/'+encodeURIComponent(b.id)+'/'+encodeURIComponent(it.draft)+'">剪映草稿</a>'+(it.addedToLocal?'':'<button class="btn small primary" data-remix-add-local="'+esc(key)+'">添加到本地库</button>')+'<button class="btn small" data-remix-qc="'+esc(key)+'">🛡️ 质检详情</button><button class="btn small" data-remix-export-draft="'+esc(key)+'">🎬 导出剪映草稿包</button><button class="btn small" data-remix-head-swap="'+esc(b.id)+'">🩹 换头续命裂变</button><button class="btn small accent" data-remix-sim-launch="'+esc(key)+'" title="本地沙箱模拟投放，不会改动真实千川素材与计划">🚀 模拟一键上传千川</button><button class="btn small danger ghost" data-remix-delete-one="'+esc(key)+'">删除</button></div></article>';}).join('')+'</div></div>';
   }).join('') || '<div class="empty-box">在下方选好千川账户、时长与视频条数，点击「🥢 一键智能混剪」，进度与成片会显示在这里。</div>');
   const hasRunningRemix = (state.remixBatches || []).some(b => b.status === 'running' || b.status === 'paused');
   if (hasRunningRemix && !state._remixPollTimer) {
@@ -1664,6 +1876,33 @@ function renderRemix() {
     clearTimeout(state._remixPollTimer);
     state._remixPollTimer = null;
   }
+  loadRemixTimelines();
+}
+
+async function loadRemixTimelines() {
+  const nodes = [...document.querySelectorAll('[data-remix-timeline]')].filter(n => n.dataset.timelineFile);
+  await Promise.all(nodes.map(async (node) => {
+    const key = node.dataset.remixTimeline || '';
+    if (node.dataset.loaded === key) return;
+    const [batchId, mp4] = key.split('|');
+    try {
+      const res = await fetch('/api/remix/file/' + encodeURIComponent(batchId) + '/' + encodeURIComponent(node.dataset.timelineFile));
+      if (!res.ok) throw new Error('时间线文件不可用');
+      const tl = await res.json();
+      const segs = tl.segments || [];
+      const total = Number(tl.duration || segs.reduce((a, s) => a + Number(s.duration || 0), 0)) || 1;
+      if (!segs.length) { node.innerHTML = '<span class="muted" style="font-size:11px">暂无分镜轨道</span>'; return; }
+      node.innerHTML = '<div class="muted" style="font-size:11px;margin-bottom:4px">🎞️ 分镜轨道（点击单镜可局部换素材 / 改台词重配）</div><div class="remix-shot-blocks">' + segs.map((s, i) => {
+        const dur = Number(s.duration || 0);
+        const pct = Math.max(6, Math.round(dur / total * 100));
+        return '<button type="button" class="remix-shot-block" data-remix-shot="' + esc(key) + '" data-shot-index="' + i + '" style="flex:' + pct + ' 0 0" title="' + esc((s.voiceover || s.subtitle || '镜头 ' + (i + 1)).slice(0, 40)) + ' · ' + dur.toFixed(1) + 's"><b>#' + (i + 1) + '</b><span>' + dur.toFixed(1) + 's</span></button>';
+      }).join('') + '</div>';
+      node.dataset.loaded = key;
+      node._timeline = tl;
+    } catch (_) {
+      node.innerHTML = '<span class="muted" style="font-size:11px">该成片无分镜轨道（旧批次）</span>';
+    }
+  }));
 }
 
 function postAssetRows() {
@@ -1798,7 +2037,7 @@ document.addEventListener('change', async (e) => {
 document.addEventListener('input',e=>{if(e.target.matches('[data-post-field]')){const i=Number(e.target.dataset.postIndex),field=e.target.dataset.postField;if(state.postSegments[i])state.postSegments[i][field]=['inSec','outSec','duration'].includes(field)?Number(e.target.value||0):e.target.value;}});
 $('btnRemixImportJob')?.addEventListener('click',async()=>{try{const hint=$('remixJobSlot').value;const r=await api('/api/remix/clips/import-job',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jobId:$('remixJob').value,slot:hint==='auto'?'':hint})});toast('已切片入池 '+r.items.length+' 段');await refreshAll();}catch(e){toast(e.message,5000);}});
 $('btnRemixImportCloud')?.addEventListener('click',async()=>{try{const assetIds=[...$('remixCloudAssets').selectedOptions].map(o=>o.value);const r=await api('/api/remix/clips/import-cloud',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({assetIds,slot:$('remixImportSlot').value})});toast('已完成场景切片并入池 '+r.items.length+' 段');await refreshAll();}catch(e){toast(e.message,5000);}});
-$('btnRemixGenerate')?.addEventListener('click',async()=>{try{const slotClipIds={};REMIX_SLOTS.forEach(([slot])=>slotClipIds[slot]=[...document.querySelectorAll('[data-remix-slot="'+slot+'"]:checked')].map(x=>x.value));const slotsOrder=activeRemixOrder().filter(slot=>slotClipIds[slot]?.length);if(!slotsOrder.length)throw new Error('所选公式没有启用镜头槽位');const count=Number($('remixCount').value),cap=slotsOrder.reduce((n,slot)=>n*slotClipIds[slot].length,1);if(count>cap)throw new Error('当前可组合上限为 '+cap+' 条');const r=await api('/api/remix/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'筷子混剪',slotsOrder,slotClipIds,count,aspect:'9:16',dedupLevel:$('remixDedup').value,useSourceAudio:$('remixSourceAudio')?.checked!==false,muteOutput:$('remixMuteOutput')?.checked===true,useTts:$('remixTts').checked,voiceoverPool:$('remixVoice').value.split(/\n/).map(x=>x.trim()).filter(Boolean)})});toast('混剪批次已启动：'+r.batchId);await refreshAll();}catch(e){toast(e.message,5000);}});
+$('btnRemixGenerate')?.addEventListener('click',async()=>{try{const slotClipIds={};REMIX_SLOTS.forEach(([slot])=>slotClipIds[slot]=[...document.querySelectorAll('[data-remix-slot="'+slot+'"]:checked')].map(x=>x.value));const slotsOrder=activeRemixOrder().filter(slot=>slotClipIds[slot]?.length);if(!slotsOrder.length)throw new Error('所选公式没有启用镜头槽位');const count=Number($('remixCount').value),cap=slotsOrder.reduce((n,slot)=>n*slotClipIds[slot].length,1);if(count>cap)throw new Error('当前可组合上限为 '+cap+' 条');const r=await api('/api/remix/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'筷子混剪',slotsOrder,slotClipIds,count,aspect:'9:16',dedupLevel:$('remixDedup').value,useSourceAudio:$('remixVoiceLocked')?.checked===true?false:$('remixSourceAudio')?.checked!==false,muteOutput:$('remixMuteOutput')?.checked===true,useTts:$('remixVoiceLocked')?.checked===true?true:$('remixTts').checked,voiceLocked:$('remixVoiceLocked')?.checked===true,voice:$('remixVoiceName')?.value||'',duckingDb:-11,targetLufs:-16,voiceoverPool:$('remixVoice').value.split(/\n/).map(x=>x.trim()).filter(Boolean)})});toast('混剪批次已启动：'+r.batchId);await refreshAll();}catch(e){toast(e.message,5000);}});
 $('remixSourceAudio')?.addEventListener('change',e=>{const tts=$('remixTts');if(tts){if(e.target.checked){tts.checked=false;tts.disabled=true;}else{tts.disabled=false;}}});
 $('remixTts')?.addEventListener('change',e=>{const src=$('remixSourceAudio');if(e.target.checked&&src){src.checked=false;}});
 $('remixMuteOutput')?.addEventListener('change',e=>{const src=$('remixSourceAudio'),tts=$('remixTts');if(e.target.checked){if(src){src.checked=false;src.disabled=true;}if(tts){tts.checked=false;tts.disabled=true;}}else{if(src)src.disabled=false;if(tts&&!src?.checked)tts.disabled=false;}});
@@ -1815,7 +2054,7 @@ document.addEventListener('click',async e=>{
   const delBtn=e.target.closest('[data-remix-delete-one]');if(delBtn){const [batchId,mp4]=delBtn.dataset.remixDeleteOne.split('|');if(!confirm('确定删除这条混剪成片吗？'))return;try{const r=await api('/api/remix/outputs/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:[{batchId,mp4}]})});state.remixSelected.delete(batchId+'|'+mp4);state.remixLearning=r.learning||state.remixLearning;toast('已删除成片，并已下调对应素材权重');await refreshAll();}catch(err){toast(err.message,6000);}return;}
 });
 $('remixAutoDuration')?.addEventListener('change',()=>{const custom=$('remixAutoDurationCustom');if(custom)custom.hidden=$('remixAutoDuration').value!=='custom';});
-$('btnRemixAuto')?.addEventListener('click',async()=>{const b=$('btnRemixAuto');const qianchuanAccountId=$('remixSourceAccount')?.value||'';if(!qianchuanAccountId)return toast('请先选择千川素材账户');const countRaw=Number($('remixOneClickCount')?.value);if(!Number.isInteger(countRaw)||countRaw<1||countRaw>20)return toast('视频条数请填写 1 到 20 之间的整数');const htcRaw=Number($('remixHookTypeCount')?.value||3);const htc=Math.min(htcRaw,countRaw);if(htcRaw>countRaw)toast('开头类型数超过视频条数，已收敛为 '+htc+' 种（每条至多一种开头）');if($('remixHookTypeCount'))$('remixHookTypeCount').value=htc;const durationSelect=$('remixAutoDuration');const targetDuration=durationSelect?.value==='custom'?Number($('remixAutoDurationCustom')?.value):Number(durationSelect?.value||25);if(!Number.isFinite(targetDuration)||targetDuration<5||targetDuration>180)return toast('成片目标时长请填写 5–180 秒');b.disabled=true;b.textContent='正在分析账户素材并智能混剪…';try{const r=await api('/api/remix/generate-directory',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({qianchuanAccountId,targetDuration,count:countRaw,hookTypeCount:htc,maxOverlap:Number($('remixMaxOverlap')?.value||0.8),instruction:$('remixOneClickInstruction')?.value.trim()||'',useHighlight:$('remixUseHighlight')?.checked!==false,useSourceAudio:$('remixSourceAudio')?.checked!==false,muteOutput:$('remixMuteOutput')?.checked===true,useTts:$('remixTts')?.checked||false})});toast('目标 '+targetDuration+' 秒（±10 秒）· '+htc+' 种开头 · 混剪已启动（'+r.total+' 条）');await refreshAll();}catch(err){toast(err.message,6000);}finally{b.disabled=false;b.textContent='🥢 一键智能混剪';}});
+$('btnRemixAuto')?.addEventListener('click',async()=>{const b=$('btnRemixAuto');const qianchuanAccountId=$('remixSourceAccount')?.value||'';if(!qianchuanAccountId)return toast('请先选择千川素材账户');const countRaw=Number($('remixOneClickCount')?.value);if(!Number.isInteger(countRaw)||countRaw<1||countRaw>20)return toast('视频条数请填写 1 到 20 之间的整数');const htcRaw=Number($('remixHookTypeCount')?.value||3);const htc=Math.min(htcRaw,countRaw);if(htcRaw>countRaw)toast('开头类型数超过视频条数，已收敛为 '+htc+' 种（每条至多一种开头）');if($('remixHookTypeCount'))$('remixHookTypeCount').value=htc;const durationSelect=$('remixAutoDuration');const targetDuration=durationSelect?.value==='custom'?Number($('remixAutoDurationCustom')?.value):Number(durationSelect?.value||25);if(!Number.isFinite(targetDuration)||targetDuration<5||targetDuration>180)return toast('成片目标时长请填写 5–180 秒');b.disabled=true;b.textContent='正在分析账户素材并智能混剪…';try{const r=await api('/api/remix/generate-directory',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({qianchuanAccountId,targetDuration,count:countRaw,hookTypeCount:htc,maxOverlap:Number($('remixMaxOverlap')?.value||0.8),instruction:$('remixOneClickInstruction')?.value.trim()||'',useHighlight:$('remixUseHighlight')?.checked!==false,useSourceAudio:$('remixVoiceLocked')?.checked===true?false:$('remixSourceAudio')?.checked!==false,muteOutput:$('remixMuteOutput')?.checked===true,useTts:$('remixVoiceLocked')?.checked===true?true:($('remixTts')?.checked||false),voiceLocked:$('remixVoiceLocked')?.checked===true,voice:$('remixVoiceName')?.value||'',duckingDb:-11,targetLufs:-16})});toast('目标 '+targetDuration+' 秒（±10 秒）· '+htc+' 种开头 · 混剪已启动（'+r.total+' 条）');await refreshAll();}catch(err){toast(err.message,6000);}finally{b.disabled=false;b.textContent='🥢 一键智能混剪';}});
 $('btnPostImportFolder')?.addEventListener('click',async()=>{const b=$('btnPostImportFolder');b.disabled=true;b.textContent='导入素材中…';try{const r=await api('/api/post/sources/import-folder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({directory:$('postSourceDirectory').value.trim()})});state.postSources=r.items||[];renderPostStudio();toast('已导入 '+r.items.length+' 个素材');}catch(err){toast(err.message,6000);}finally{b.disabled=false;b.textContent='导入此目录素材';}});
 document.addEventListener('click',async e=>{
  const publish=e.target.closest('[data-remix-publish]');if(publish){const [batch,file]=publish.dataset.remixPublish.split('|');try{await api('/api/remix/publish/'+batch+'/'+file,{method:'POST'});toast('成片已推送云端审片');await refreshAll();}catch(err){toast(err.message,5000);}return;}
@@ -1910,6 +2149,31 @@ async function syncMinggeProducts(btn) {
 }
 $('btnSyncMinggeCr')?.addEventListener('click', () => syncMinggeProducts($('btnSyncMinggeCr')));
 $('btnSyncMinggeProd')?.addEventListener('click', () => syncMinggeProducts($('btnSyncMinggeProd')));
+$('btnSync8768Prod')?.addEventListener('click', async () => {
+  const btn = $('btnSync8768Prod');
+  btn.disabled = true;
+  const old = btn.textContent;
+  btn.textContent = '同步中…';
+  try {
+    const res = await api('/api/briefs/sync-from-8768', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    state.products = res.items || state.products;
+    renderProducts();
+    renderProductSelects();
+    toast(`8768 货盘同步成功：${res.imported} 条 Brief · ${res.competitorCount} 个竞品差评对照`, 5000);
+  } catch (err) { toast('8768 同步失败：' + err.message, 6000); }
+  finally { btn.disabled = false; btn.textContent = old; }
+});
+function openCounterScript(prodId) {
+  const p = (state.products || []).find(x => x.id === prodId);
+  if (!p) return toast('产品 Brief 不存在');
+  const rows = p.competitorContrast || [];
+  const lines = [p.counterScript || `【差评反击 · ${p.name}】`, ...rows.slice(0, 3).map(r => `对手差评「${r.painPoint}」→ 我方「${r.ourSellingPoint}」`)];
+  if ($('crProduct')) $('crProduct').value = p.id;
+  if ($('crTheme')) $('crTheme').value = `差评反击 · ${p.name}`;
+  if ($('crDirection')) $('crDirection').value = [...new Set(lines)].join('\n') + (p.breakevenRoi ? `\n保本 ROI ${p.breakevenRoi}` : '');
+  switchView('creative');
+  toast('已把差评痛点与保本线带入「6. 单视频爆款升级」', 5000);
+}
 $('crProductSearch')?.addEventListener('input', () => renderProductSelects());
 $('crProduct')?.addEventListener('change', () => { const filter = $('creativeProductFilter'); if (filter && $('crProduct').value) filter.value = $('crProduct').value; renderCreativesList(); });
 $('creativeProductFilter')?.addEventListener('change', renderCreativesList);
@@ -2072,13 +2336,22 @@ $('btnSaveCreative').addEventListener('click', async () => {
   renderCreativeDetail();
   toast('已保存');
 });
+function switchHubTab(tabKey) {
+  const key = tabKey === 'sheets' ? 'sheets' : 'topics';
+  document.querySelectorAll('#hubMainTabs [data-hub-tab]').forEach((b) => b.classList.toggle('active', b.dataset.hubTab === key));
+  if ($('hubTabTopics')) $('hubTabTopics').hidden = key !== 'topics';
+  if ($('sheetExportPanel')) $('sheetExportPanel').hidden = key !== 'sheets';
+}
+$('hubMainTabs')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-hub-tab]');
+  if (btn) switchHubTab(btn.dataset.hubTab);
+});
 $('btnCreativeToSheets').addEventListener('click', async () => {
   if (!state.currentCreative?.id) return;
   $('sheetScriptSelect').value = state.currentCreative.id;
   await loadSheets(state.currentCreative.id);
   switchView('hub');
-  $('sheetExportPanel').open = true;
-  $('sheetExportPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  switchHubTab('sheets');
 });
 $('btnDeleteCreative').addEventListener('click', async () => {
   if (!state.currentCreative?.id || !confirm('确定删除这条方案吗？')) return;
@@ -2089,7 +2362,7 @@ $('btnDeleteCreative').addEventListener('click', async () => {
   toast('已删除');
 });
 
-// 4. 爆点库与导出
+// 3. 爆点库与导出
 $('sheetScriptSelect').addEventListener('change', (e) => loadSheets(e.target.value));
 document.querySelectorAll('#sheetTabs .tab').forEach((t) => t.addEventListener('click', () => {
   document.querySelectorAll('#sheetTabs .tab').forEach((x) => x.classList.remove('active'));
@@ -2097,8 +2370,12 @@ document.querySelectorAll('#sheetTabs .tab').forEach((t) => t.addEventListener('
   state.currentSheetKind = t.dataset.sheet;
   renderSheetPreview();
 }));
-$('btnCopySheet').addEventListener('click', () => copyText($('sheetPreview').textContent, '当前导出内容'));
+$('btnCopySheet').addEventListener('click', () => {
+  if (!state.currentSheets) return toast('请先选择一条爆款升级方案');
+  copyText($('sheetPreview').textContent, '当前导出内容');
+});
 $('btnDownloadSheet').addEventListener('click', () => {
+  if (!state.currentSheets) return toast('请先选择一条爆款升级方案');
   const txt = $('sheetPreview').textContent || '';
   if (txt) downloadMd(txt, `编导导出_${state.currentSheetKind}_${new Date().toISOString().slice(0, 10)}.md`);
 });
@@ -2881,10 +3158,6 @@ function renderCloudAccounts() {
   });
   if (globalSel) state.cloudAccountId = globalSel.value;
   else if (sel) state.cloudAccountId = sel.value;
-  const analyticsSel = $('analyticsAccount');
-  if (analyticsSel && state.cloudAccountId && state.cloudAccountId !== 'all' && [...analyticsSel.options].some((o) => o.value === state.cloudAccountId)) {
-    analyticsSel.value = state.cloudAccountId;
-  }
   ['postStorageAccount','remixStorageAccount','remixSourceAccount'].forEach(id=>{
     const el=$(id);
     if(!el)return;
@@ -3289,9 +3562,6 @@ function setGlobalQianchuanAccount(accountId, { autoSyncIfEmpty = true } = {}) {
   state.cloudPage = 1;
   if ($('globalQcAccount')) $('globalQcAccount').value = state.cloudAccountId;
   if ($('cloudAccountSelect')) $('cloudAccountSelect').value = state.cloudAccountId;
-  if ($('analyticsAccount')) {
-    $('analyticsAccount').value = state.cloudAccountId === 'all' ? '' : state.cloudAccountId;
-  }
   ['remixSourceAccount', 'remixStorageAccount', 'postStorageAccount'].forEach((id) => {
     const el = $(id);
     if (el && state.cloudAccountId !== 'all' && [...el.options].some((o) => o.value === state.cloudAccountId)) {
@@ -3699,6 +3969,7 @@ function applyUiMode(mode, { navigateHome = false } = {}) {
   if (btn) btn.textContent = m === 'simple' ? '🛠️ 切专业模式' : '✨ 切极简模式';
   const activeNav = document.querySelector('.nav-item.active');
   if (m === 'simple' && (navigateHome || activeNav?.dataset.proOnly === '1')) switchView('home');
+  else if (activeNav?.dataset.view) switchView(activeNav.dataset.view);
 }
 applyUiTheme(localStorage.getItem('director.ui.theme') || 'light');
 applyUiMode(localStorage.getItem('director.ui.mode') || 'pro', { navigateHome: true });
@@ -3711,10 +3982,16 @@ $('btnUiModeToggle')?.addEventListener('click', () => {
   const cur = document.documentElement.getAttribute('data-ui-mode') || 'pro';
   const next = cur === 'simple' ? 'pro' : 'simple';
   applyUiMode(next, { navigateHome: next === 'simple' });
-  toast(next === 'simple' ? '✨ 已切换到极简模式（6 大场景总览）' : '🛠️ 已切换到专业模式（完整 12 板块）');
+  toast(next === 'simple' ? '✨ 已切换到极简模式（7 大场景总览）' : '🛠️ 已切换到专业模式（完整 15 板块）');
 });
 document.querySelectorAll('#view-home [data-go-view]').forEach((card) => {
   card.addEventListener('click', () => switchView(card.dataset.goView));
+});
+document.querySelectorAll('#mainNav [data-toggle-stage]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const stage = btn.closest('.nav-stage');
+    if (stage) stage.classList.toggle('collapsed');
+  });
 });
 
 // ---------------- 10. 去重与去水印（支持批量多视频 + 首帧可视化拖拽框选水印） ----------------
@@ -4000,53 +4277,82 @@ canvasStudio = initCanvasStudio({
   getSelectedSource: getSelectedStudioSourceData,
   refreshAll,
 });
+bindPromoCard(document.getElementById('view-studio'));
 refreshAll();
 
 // Real-data discovery and transparent template metrics.
 function metric(value, digits=2) { return value == null || value === '' ? '—' : Number(value).toFixed(digits); }
+function openRadarPreviewModal(item) {
+  const modal = $('radarPreviewModal'), video = $('radarPreviewVideo'), titleEl = $('radarPreviewTitle');
+  if (!modal || !video) return;
+  const src = item?.videoUrl || '';
+  if (!src) return toast('该素材缺少可播放的视频地址，请先点「⋯ 更多 → 🔗 补充视频直链」');
+  const proxySrc = '/api/media-source/' + encodeURIComponent(item.id);
+  if (titleEl) titleEl.textContent = item.title || item.id || '视频预览';
+  video.dataset.proxied = '';
+  video.onerror = () => {
+    if (!video.dataset.proxied) { video.dataset.proxied = '1'; video.src = proxySrc; video.load(); }
+  };
+  video.poster = item.thumbUrl || item.coverUrl || ('/api/media-thumb/' + encodeURIComponent(item.id));
+  video.src = src;
+  modal.hidden = false;
+  video.play().catch(() => {});
+}
+function closeRadarPreviewModal() {
+  const modal = $('radarPreviewModal'), video = $('radarPreviewVideo');
+  if (!modal || !video) return;
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+  modal.hidden = true;
+}
+$('btnRadarPreviewClose')?.addEventListener('click', closeRadarPreviewModal);
+$('radarPreviewModal')?.addEventListener('click', (e) => { if (e.target === $('radarPreviewModal')) closeRadarPreviewModal(); });
+
 function renderRadar(){
   const wrap=$('radarRows'); if(!wrap)return;
   state.radarSelected = state.radarSelected || new Set();
-  $('radarStatus').textContent=(state.radarStatus?.message||'当前仅保留抖音 / 千川 / 考古加 / 蝉妈妈 4 个板块。')+' · 共 '+(state.radarStatus?.total||0)+' 条（达爆款要求 '+(state.radarStatus?.viralCount||0)+' 条）';
+  const distinctCnt = state.radarStatus?.distinctAccountCount ?? 0;
+  $('radarStatus').textContent=(state.radarStatus?.message||'当前支持抖音 / 千川 / 考古加 / 蝉妈妈抓拍与免登录抖音公开热榜。')+' · 共 '+(state.radarStatus?.total||0)+' 条 · 当前覆盖 '+distinctCnt+' 个不同账号（达爆款要求 '+(state.radarStatus?.viralCount||0)+' 条）';
   wrap.innerHTML=state.radarItems.map((x,i)=>{
-    const proxySrc='/api/media-source/'+encodeURIComponent(x.id);
     const viralTag=x.isViral?'<span class="badge ok">🔥 爆款</span>':'<span class="badge">'+(esc((x.viralReasons||[])[0]||'未达标'))+'</span>';
     const reasonText=(x.viralReasons||[]).join(' · ');
     const hasCost = x.qcCost != null && Number(x.qcCost) > 0;
-    const rate3s = x.play3sRate != null ? metric(x.play3sRate, 1) + '%' : (x.duration != null ? metric(x.duration, 1) + 's' : '—');
+    const rawP3 = x.qcPlay3s ?? x.play3sRate;
+    const p3Pct = rawP3 != null && rawP3 !== '' ? (Number(rawP3) <= 1 ? Number(rawP3) * 100 : Number(rawP3)) : null;
+    const rate3s = p3Pct != null ? metric(p3Pct, 1) + '%' : (x.duration != null ? metric(x.duration, 1) + 's' : '—');
     const metricPairs = hasCost
       ? [
           ['💰 消耗', Number(x.qcCost).toLocaleString()],
           ['👍 点赞', x.diggCount != null ? Number(x.diggCount).toLocaleString() : '—'],
           ['⭐ 收藏', x.collectCount != null ? Number(x.collectCount).toLocaleString() : '—'],
-          [x.play3sRate != null ? '⚡ 3s完播' : '💬 评论', x.play3sRate != null ? rate3s : (x.commentCount != null ? Number(x.commentCount).toLocaleString() : '—')],
+          [p3Pct != null ? '⚡ 3s完播' : '💬 评论', p3Pct != null ? rate3s : (x.commentCount != null ? Number(x.commentCount).toLocaleString() : '—')],
         ]
       : [
           ['👍 点赞', x.diggCount != null ? Number(x.diggCount).toLocaleString() : '—'],
           ['💬 评论', x.commentCount != null ? Number(x.commentCount).toLocaleString() : '—'],
           ['⭐ 收藏', x.collectCount != null ? Number(x.collectCount).toLocaleString() : '—'],
-          [x.play3sRate != null ? '⚡ 3s完播' : '⏱️ 时长', rate3s],
+          [p3Pct != null ? '⚡ 3s完播' : '⏱️ 时长', rate3s],
         ];
     const metricsGrid = metricPairs.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
-    const mediaHtml=x.videoUrl
-      ?'<video controls preload="none" poster="'+esc(x.thumbUrl||x.coverUrl||'/api/media-thumb/'+encodeURIComponent(x.id))+'" src="'+esc(x.videoUrl)+'" onerror="if(!this.dataset.proxied){this.dataset.proxied=\'1\';this.src=\''+proxySrc+'\';}else{this.outerHTML=\'<div class=muted style=padding:10px;text-align:center;font-size:11px>暂无预览</div>\';}"></video>'
-      :((x.thumbUrl||x.coverUrl)?'<img loading="lazy" src="'+esc(x.thumbUrl||x.coverUrl)+'" alt="素材封面">':'<span class="muted" style="font-size:11px">暂无封面</span>');
-    return '<article class="card radar-card-b"><div class="radar-b-top"><div class="radar-b-thumb">'+mediaHtml+'</div><div class="radar-b-info"><div class="radar-b-head"><label class="chk" style="display:flex;align-items:center;gap:5px;min-width:0;flex:1"><input type="checkbox" data-radar-select="'+esc(x.id)+'" '+(state.radarSelected.has(String(x.id))?'checked':'')+'><b class="radar-b-title" title="'+esc(x.title||x.id)+'">#'+(i+1)+' '+esc(x.title||x.id)+'</b></label></div><div class="row-gap" style="gap:4px;flex-wrap:wrap;margin:4px 0">'+viralTag+'<span class="badge '+(x.alreadyInLibrary?'':'blue')+'">'+(x.alreadyInLibrary?'库内已有':'🆕 新')+'</span><span class="muted" style="font-size:11px">'+esc(x.dataSource||x.platform)+'</span></div><div class="cloud-metrics-4">'+metricsGrid+'</div></div></div>'+(reasonText?'<div class="muted ellipsis" style="font-size:11px" title="'+esc(reasonText)+'">'+esc(reasonText)+'</div>':'')+'<div class="radar-b-acts"><button class="btn small primary" data-radar="analyze" data-index="'+i+'">🎬 拆解</button><button class="btn small" data-radar="upgrade" data-index="'+i+'">🚀 升级</button><button class="btn small" data-radar="add-cloud" data-index="'+i+'">'+(x.alreadyInLibrary?'✅ 已入库':'📥 加素材库')+'</button><button class="btn small" data-radar="dedup" data-index="'+i+'">🪄 去重</button><button class="btn small danger ghost" data-radar="delete" data-index="'+i+'">🗑️ 删除</button><button class="btn small ghost" data-radar="supplement" data-index="'+i+'" title="补充视频直链">🔗</button></div></article>';
-  }).join('')||'<div class="empty-box">暂无符合条件的素材。可点上方「全部素材」切换筛选，或点「🧲 去爆款素材抓取」采集新素材。</div>';
+    const hasVideo = Boolean(String(x.videoUrl || '').trim());
+    const coverSrc = x.thumbUrl || x.coverUrl || (hasVideo ? '/api/media-thumb/' + encodeURIComponent(x.id) : '');
+    const mediaHtml = (coverSrc
+      ? '<img loading="lazy" src="'+esc(coverSrc)+'" alt="素材封面" onerror="this.style.display=\'none\'">'
+      : '<span class="muted" style="font-size:11px">暂无封面</span>')
+      + (hasVideo ? '<button type="button" class="radar-thumb-play" data-radar-preview="'+i+'" title="点击弹窗预览视频">▶</button>' : '');
+    const noVideoAttr = hasVideo ? '' : ' disabled title="缺少视频地址，请先点「⋯ 更多 → 🔗 补充视频直链」"';
+    const inLibAttr = x.alreadyInLibrary ? ' disabled' : noVideoAttr;
+    const inTopicAttr = x.alreadyInTopics ? ' disabled' : '';
+    const pubDate = String(x.publishedAt || x.observedAt || x.importedAt || x.createdAt || '').slice(0, 10);
+    const authorLabel = String(x.accountName || x.author || '').trim();
+    return '<article class="card radar-card-b"><div class="radar-b-top"><div class="radar-b-thumb">'+mediaHtml+'</div><div class="radar-b-info"><div class="radar-b-head"><label class="chk" style="display:flex;align-items:center;gap:5px;min-width:0;flex:1"><input type="checkbox" data-radar-select="'+esc(x.id)+'" '+(state.radarSelected.has(String(x.id))?'checked':'')+'><b class="radar-b-title" title="'+esc(x.title||x.id)+'">#'+(i+1)+' '+esc(x.title||x.id)+'</b></label></div><div class="row-gap" style="gap:4px;flex-wrap:wrap;margin:4px 0">'+viralTag+(authorLabel?'<span class="badge" title="账号：'+esc(authorLabel)+'">👤 '+esc(authorLabel.slice(0,14))+'</span>':'')+'<span class="badge '+(x.alreadyInLibrary?'':'blue')+'">'+(x.alreadyInLibrary?'库内已有':'🆕 新')+'</span>'+(pubDate?'<span class="muted" style="font-size:11px">📅 '+esc(pubDate)+'</span>':'')+'<span class="muted" style="font-size:11px">'+esc(x.dataSource||x.platform)+'</span></div><div class="cloud-metrics-4">'+metricsGrid+'</div></div></div>'+(reasonText?'<div class="muted ellipsis" style="font-size:11px" title="'+esc(reasonText)+'">'+esc(reasonText)+'</div>':'')+'<div class="radar-b-acts"><button class="btn small primary" data-radar="analyze" data-index="'+i+'"'+noVideoAttr+'>🎬 拆解</button><button class="btn small" data-radar="add-topic" data-index="'+i+'"'+inTopicAttr+'>'+(x.alreadyInTopics?'★ 已存爆点':'★ 存爆点')+'</button><details class="more-menu"><summary class="btn small">⋯ 更多</summary><div class="more-menu-panel"><button class="btn small" data-radar="upgrade" data-index="'+i+'"'+noVideoAttr+'>🚀 升级脚本</button><button class="btn small" data-radar="add-cloud" data-index="'+i+'"'+inLibAttr+'>'+(x.alreadyInLibrary?'✅ 已入库':'📥 加素材库')+'</button><button class="btn small" data-radar="dedup" data-index="'+i+'"'+noVideoAttr+'>🪄 去重与去水印</button><button class="btn small" data-radar="supplement" data-index="'+i+'">🔗 补充视频直链</button><button class="btn small danger ghost" data-radar="delete" data-index="'+i+'">🗑️ 删除</button></div></details></div></article>';
+  }).join('')||'<div class="empty-box">暂无符合条件的素材。可调整上方「类目 / 品类词 / 发布日期 / 数量」筛选，或点「🔥 抓抖音公开热榜」/「🚀 抓取当前板块」采集新素材。</div>';
   wrap.querySelectorAll('[data-radar-select]').forEach((box)=>box.addEventListener('change',()=>{
     const id=String(box.dataset.radarSelect);
     if(box.checked)state.radarSelected.add(id);else state.radarSelected.delete(id);
   }));
 }
-$('radarQuickChips')?.addEventListener('click',(e)=>{
-  const btn=e.target.closest('[data-radar-chip]'); if(!btn)return;
-  const mode=btn.dataset.radarChip;
-  $('radarQuickChips').querySelectorAll('[data-radar-chip]').forEach((b)=>b.classList.toggle('primary',b===btn));
-  if($('radarViralOnly'))$('radarViralOnly').checked=(mode==='viral');
-  if($('radarOnlyNew'))$('radarOnlyNew').checked=(mode==='new');
-  if($('radarHasVideo'))$('radarHasVideo').checked=(mode==='video');
-  loadRadar();
-});
 $('radarSelectAll')?.addEventListener('change',()=>{
   state.radarSelected = state.radarSelected || new Set();
   const checked=$('radarSelectAll').checked;
@@ -4056,23 +4362,21 @@ $('radarSelectAll')?.addEventListener('change',()=>{
     if(checked)state.radarSelected.add(id);else state.radarSelected.delete(id);
   });
 });
-$('btnRadarGoCapture')?.addEventListener('click',()=>switchView('radar-capture'));
-$('btnCaptureGoRadar')?.addEventListener('click',()=>switchView('radar'));
 $('btnRadarBatchSave')?.addEventListener('click',async()=>{
   const ids=[...(state.radarSelected||[])];
   if(!ids.length)return toast('请先勾选要添加到素材库的热点素材');
   const btn=$('btnRadarBatchSave'); btn.disabled=true; btn.textContent='添加中…';
-  let okN=0;
+  let okN=0, failN=0;
   try{
     for(const id of ids){
-      await api('/api/hot-radar/add-cloud',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})}).then(()=>{okN++;}).catch(()=>{});
+      await api('/api/hot-radar/add-cloud',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})}).then(()=>{okN++;}).catch(()=>{failN++;});
     }
     state.radarSelected.clear();
     if($('radarSelectAll'))$('radarSelectAll').checked=false;
     await refreshAll();
     await loadRadar();
-    toast(`✅ 已添加 ${okN}/${ids.length} 条热点素材到云端素材库`);
-  }finally{btn.disabled=false;btn.textContent='📥 添加到素材库';}
+    toast(`✅ 已添加 ${okN}/${ids.length} 条热点素材到云端素材库` + (failN ? `（${failN} 条因缺视频地址跳过）` : ''));
+  }finally{btn.disabled=false;btn.textContent='📥 添加到热点素材库';}
 });
 $('btnRadarBatchDelete')?.addEventListener('click',async()=>{
   const ids=[...(state.radarSelected||[])];
@@ -4088,44 +4392,46 @@ $('btnRadarBatchDelete')?.addEventListener('click',async()=>{
   }catch(e){toast(e.message,5000);}
   finally{btn.disabled=false;btn.textContent='🗑️ 删除选中';}
 });
-const RADAR_SUBCATEGORIES={'家居日用':['保鲜袋/锁鲜袋','真空压缩袋','收纳整理','免打孔挂钩','厨卫清洁','晾晒衣架','拖把工具','居家百货'],'滋补保健':['传统滋补','养生茶饮','益生菌','胶原蛋白','营养膳食','轻食代餐'],'美妆个护':['面部护肤','身体洗护','洗脸巾','彩妆香氛','口腔护理'],'食品饮料':['休闲零食','肉蛋生鲜','冲饮咖啡','茶饮乳品','粮油调味'],'3C数码':['厨房小电','生活家电','个护小电','手机配件','电脑办公'],'服饰鞋包':['男装','女装','内衣家居服','鞋靴','箱包配饰'],'母婴宠物':['婴童食品','童装童鞋','母婴用品','宠物食品','宠物用品'],'运动户外':['运动服饰','健身器材','露营出行','户外装备'],'汽车用品':['车载电器','汽车内饰','汽车清洁'],'图书文教':['图书音像','文具教具','教育用品'],'珠宝配饰':['珠宝首饰','钟表眼镜','时尚配饰'],'鲜花园艺':['鲜花绿植','园艺工具']};
+const RADAR_SUBCATEGORIES={'家居日用':['保鲜袋/锁鲜袋','厨房收纳','真空压缩袋','收纳整理','清洁工具','免打孔挂钩','厨卫清洁','晾晒衣架','拖把工具','居家百货'],'滋补保健':['传统滋补','养生茶饮','益生菌','胶原蛋白','营养膳食','轻食代餐'],'美妆个护':['面部护肤','身体洗护','洗脸巾','彩妆香氛','口腔护理'],'食品饮料':['休闲零食','肉蛋生鲜','冲饮咖啡','茶饮乳品','粮油调味'],'3C数码':['厨房小电','生活家电','个护小电','手机配件','电脑办公'],'服饰鞋包':['男装','女装','内衣家居服','鞋靴','箱包配饰'],'母婴宠物':['婴童食品','童装童鞋','母婴用品','宠物食品','宠物用品'],'运动户外':['运动服饰','健身器材','露营出行','户外装备'],'汽车用品':['车载电器','汽车内饰','汽车清洁'],'图书文教':['图书音像','文具教具','教育用品'],'珠宝配饰':['珠宝首饰','钟表眼镜','时尚配饰'],'鲜花园艺':['鲜花绿植','园艺工具']};
 function syncRadarSubcategories(){
-  [['radarCategory','radarSubcategory'],['radarFilterCategory','radarFilterSubcategory']].forEach(([catId,subId])=>{
-    const s=$(subId);if(!s)return;
-    const prior=s.value,items=RADAR_SUBCATEGORIES[$(catId)?.value]||[];
-    s.innerHTML='<option value="">全部细类</option>'+items.map(x=>'<option>'+esc(x)+'</option>').join('');
-    if(items.includes(prior))s.value=prior;
-  });
+  const s=$('radarSubcategory'); if(!s)return;
+  const prior=s.value, items=RADAR_SUBCATEGORIES[$('radarCategory')?.value]||[];
+  s.innerHTML='<option value="">全部二级类目</option>'+items.map(x=>'<option>'+esc(x)+'</option>').join('');
+  if(items.includes(prior))s.value=prior;
 }
 function applyRadarTaxonomy(categories){
   if(!categories||typeof categories!=='object')return;
   Object.assign(RADAR_SUBCATEGORIES,categories);
   const names=Object.keys(categories);
-  ['radarCategory','radarFilterCategory'].forEach(id=>{
-    const cat=$(id);if(!cat)return;
+  const cat=$('radarCategory');
+  if(cat){
     const prior=cat.value;
-    cat.innerHTML='<option value="">全部类目</option>'+names.map(n=>'<option>'+esc(n)+'</option>').join('');
+    cat.innerHTML='<option value="">全部一级类目</option>'+names.map(n=>'<option>'+esc(n)+'</option>').join('');
     if(names.includes(prior))cat.value=prior;
-  });
+  }
   syncRadarSubcategories();
 }
+let radarLoadSeq = 0;
 async function loadRadar(){
+  const reqSeq = ++radarLoadSeq;
   try{
-    const limitEl=$('radarFilterLimit')||$('radarLimit');
-    const customEl=$('radarFilterLimitCustom')||$('radarLimitCustom');
+    const limitEl=$('radarLimit');
+    const customEl=$('radarLimitCustom');
     const limit=limitEl?.value==='custom'?(customEl?.value||50):(limitEl?.value||50);
+    const daEl=$('radarDistinctAccounts');
+    const daCustomEl=$('radarDistinctAccountsCustom');
+    const distinctAccounts=daEl?.value==='custom'?(daCustomEl?.value||0):(daEl?.value||0);
     const q=new URLSearchParams({
-      category:$('radarFilterCategory')?.value??'',
-      subcategory:$('radarFilterSubcategory')?.value??'',
+      category:$('radarCategory')?.value??'',
+      subcategory:$('radarSubcategory')?.value??'',
       platform:'douyin',
-      onlyNew:$('radarOnlyNew')?.checked?'1':'0',
-      viralOnly:$('radarViralOnly')?.checked?'1':'0',
-      hasVideo:$('radarHasVideo')?.checked?'1':'0',
-      period:$('radarFilterPeriod')?.value||'7d',
+      period:$('radarPeriod')?.value||'all',
       limit,
-      keyword:$('radarFilterKeyword')?.value??'',
+      distinctAccounts,
+      keyword:$('radarKeyword')?.value??'',
     });
     const r=await api('/api/hot-radar?'+q);
+    if(reqSeq!==radarLoadSeq)return;
     state.radarItems=r.items||[];
     state.radarStatus=r;
     applyRadarTaxonomy(r.categories);
@@ -4134,52 +4440,76 @@ async function loadRadar(){
 }
 function renderAnalytics(){ renderDashboard(state.analyticsData,{state,esc,metric}); }
 
-async function loadAnalytics(){try{state.analyticsData=await api('/api/analytics/templates?'+new URLSearchParams({category:$('analyticsCategory').value,period:$('analyticsPeriod').value,accountId:$('analyticsAccount')?.value||'',aiTag:$('analyticsAiTag')?.value||''}));renderAnalytics();}catch(e){toast(e.message);}}
+async function loadAnalytics(){
+  try{
+    const accountId=state.cloudAccountId&&state.cloudAccountId!=='all'?state.cloudAccountId:'';
+    state.analyticsData=await api('/api/analytics/templates?'+new URLSearchParams({
+      category:$('analyticsCategory')?.value||'',
+      period:$('analyticsPeriod')?.value||'30d',
+      accountId,
+      aiTag:$('analyticsAiTag')?.value||'',
+      sourceScope:$('analyticsSourceScope')?.value||'qianchuan',
+      productId:$('analyticsProduct')?.value||'',
+    }));
+    renderAnalytics();
+  }catch(e){toast(e.message);}
+}
 
-['radarCategory'].forEach(id=>$(id)?.addEventListener('change',syncRadarSubcategories));
-['radarFilterCategory','radarFilterSubcategory','radarPlatform','radarOnlyNew','radarViralOnly','radarHasVideo','radarFilterPeriod','radarFilterLimit'].forEach(id=>$(id)?.addEventListener('change',()=>{if(id==='radarFilterCategory')syncRadarSubcategories();loadRadar();}));
-document.getElementById('radarLimit')?.addEventListener('change',e=>{const input=$('radarLimitCustom');if(!input)return;input.hidden=e.target.value!=='custom';if(!input.hidden)input.focus();});
-document.getElementById('radarFilterLimit')?.addEventListener('change',e=>{const input=$('radarFilterLimitCustom');if(!input)return;input.hidden=e.target.value!=='custom';if(!input.hidden)input.focus();});
-$('radarFilterLimitCustom')?.addEventListener('input',loadRadar);
-$('radarFilterKeyword')?.addEventListener('keydown',e=>{if(e.key==='Enter')loadRadar();});
+$('radarCategory')?.addEventListener('change',()=>{syncRadarSubcategories();loadRadar();});
+['radarSubcategory','radarPeriod','radarPlatform'].forEach(id=>$(id)?.addEventListener('change',loadRadar));
+$('radarLimit')?.addEventListener('change',e=>{
+  const input=$('radarLimitCustom');
+  const isCustom=e.target.value==='custom';
+  if(input){input.hidden=!isCustom;if(isCustom)input.focus();}
+  if(!isCustom || (input && input.value.trim())) loadRadar();
+});
+$('radarLimitCustom')?.addEventListener('input',loadRadar);
+$('radarDistinctAccounts')?.addEventListener('change',e=>{
+  const input=$('radarDistinctAccountsCustom');
+  const isCustom=e.target.value==='custom';
+  if(input){input.hidden=!isCustom;if(isCustom)input.focus();}
+  if(!isCustom || (input && input.value.trim())) loadRadar();
+});
+$('radarDistinctAccountsCustom')?.addEventListener('input',loadRadar);
+$('radarKeyword')?.addEventListener('keydown',e=>{if(e.key==='Enter')loadRadar();});
 $('btnRadarFilterSearch')?.addEventListener('click',loadRadar);
 $('btnRadarFilterReset')?.addEventListener('click',()=>{
-  if($('radarFilterKeyword'))$('radarFilterKeyword').value='';
-  if($('radarFilterCategory'))$('radarFilterCategory').value='';
-  if($('radarFilterSubcategory'))$('radarFilterSubcategory').value='';
-  if($('radarFilterPeriod'))$('radarFilterPeriod').value='7d';
-  if($('radarFilterLimit'))$('radarFilterLimit').value='50';
-  if($('radarFilterLimitCustom')){$('radarFilterLimitCustom').value='';$('radarFilterLimitCustom').hidden=true;}
-  if($('radarViralOnly'))$('radarViralOnly').checked=false;
-  if($('radarOnlyNew'))$('radarOnlyNew').checked=false;
-  if($('radarHasVideo'))$('radarHasVideo').checked=false;
-  $('radarQuickChips')?.querySelectorAll('[data-radar-chip]').forEach(b=>b.classList.toggle('primary',b.dataset.radarChip==='all'));
+  if($('radarCategory'))$('radarCategory').value='';
+  if($('radarSubcategory'))$('radarSubcategory').value='';
+  if($('radarKeyword'))$('radarKeyword').value='';
+  if($('radarPeriod'))$('radarPeriod').value='all';
+  if($('radarLimit'))$('radarLimit').value='50';
+  if($('radarLimitCustom')){$('radarLimitCustom').value='';$('radarLimitCustom').hidden=true;}
+  if($('radarDistinctAccounts'))$('radarDistinctAccounts').value='0';
+  if($('radarDistinctAccountsCustom')){$('radarDistinctAccountsCustom').value='';$('radarDistinctAccountsCustom').hidden=true;}
   syncRadarSubcategories();
   loadRadar();
-});
-$('btnRadarKeywordFind')?.addEventListener('click',async()=>{
-  const kw=$('radarKeyword')?.value.trim()||'';
-  if(!kw)return toast('请先填写三级品类词');
-  if($('radarFilterKeyword'))$('radarFilterKeyword').value=kw;
-  switchView('radar');
-  await loadRadar();
-  toast('已按三级品类词「'+kw+'」查找：'+((state.radarStatus?.items||[]).length)+' 条匹配');
 });
 const RADAR_STATE_LABEL={browser_off:'调试浏览器未启动',page_closed:'未打开平台榜单页',login_required:'需要登录',ready:'已就绪可抓',unknown:'状态未确认'};
 const RADAR_STATE_COLOR={browser_off:'#d93025',page_closed:'#e8912d',login_required:'#e8912d',ready:'#1a7f37',unknown:'#8a94a6'};
 async function loadRadarBrowserStatus(){const el=$('radarBrowserStatus');if(!el)return;try{const r=await api('/api/hot-radar/browser-status');const stateMap={logged_in:'已登录',login_required:'需要登录',unknown:'状态未确认',closed:'未打开'};const overall=r.overall||(r.available?'unknown':'browser_off');let html='<span style="color:'+(RADAR_STATE_COLOR[overall]||'#8a94a6')+';font-weight:600">● '+(RADAR_STATE_LABEL[overall]||overall)+'</span>';if(r.available){const providers=r.providers||[];html+='<div style="margin-top:4px">'+providers.map(x=>x.name.split('（')[0]+'：'+(stateMap[x.state]||x.state)+(x.onRanking?' · 榜单页':'')).join(' &nbsp;·&nbsp; ')+'</div>';}else{html+='<div style="margin-top:4px">'+(r.message||'')+'</div>';}el.innerHTML=html;}catch(e){el.textContent=e.message;}}
 $('btnRadarBrowserStatus')?.addEventListener('click',loadRadarBrowserStatus);
-async function loadRadarLoginState(){const box=$('radarLoginState'),meta=$('radarLoginMeta');if(!box)return;try{const r=await api('/api/hot-radar/login-state');const ps=r.providers||[];box.innerHTML=ps.map(p=>{const color=p.remembered?'#1a7f37':(p.tier==='paid'?'#8a94a6':'#e8912d');const tierTag=p.tier==='paid'?'<small style="color:#6b7280">[付费]</small>':'<small style="color:#2563eb">[免费]</small>';const label=p.remembered?'✅ 已记住登录':(p.tier==='paid'?'⏸ 付费后续再登':'⏳ 待扫码登录');return '<span class="preset-chip" style="font-size:12px;border:1px solid '+color+';padding:4px 8px">'+tierTag+' '+esc(p.name.split('（')[0])+' <b style="color:'+color+'">'+label+'</b></span>';}).join('')||'<span class="muted">暂无平台状态</span>';const freePending=ps.filter(p=>p.tier!=='paid'&&!p.remembered).length;if(meta)meta.textContent=(freePending===0?'✅ 全部免费抖音榜单已记住登录':'还有 '+freePending+' 个免费抖音榜单待扫码：点右侧「一键打开抖音榜单登录」一次性扫码')+' · 配置目录：'+r.profile+(r.cookieUpdatedAt?(' · Cookie 更新：'+r.cookieUpdatedAt):'');}catch(e){if(meta)meta.textContent=e.message;}}
-$('btnRadarLoginAll')?.addEventListener('click',async()=>{const b=$('btnRadarLoginAll');b.disabled=true;try{const r=await api('/api/hot-radar/login-all',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});toast(r.message,8000);await loadRadarLoginState();await loadRadarBrowserStatus();}catch(e){toast(e.message,6000);}finally{b.disabled=false;}});
+async function loadRadarLoginState(){const box=$('radarLoginState'),meta=$('radarLoginMeta');if(!box)return;try{const r=await api('/api/hot-radar/login-state');const ps=r.providers||[];box.innerHTML=ps.map(p=>{const color=p.remembered?'#1a7f37':(p.tier==='paid'?'#8a94a6':'#e8912d');const tierTag=p.tier==='paid'?'<small style="color:#6b7280">[付费]</small>':'<small style="color:#2563eb">[免费]</small>';const label=p.remembered?'✅ 已记住登录':(p.tier==='paid'?'⏸ 付费后续再登':'⏳ 待扫码登录');return '<span class="preset-chip" style="font-size:12px;border:1px solid '+color+';padding:4px 8px">'+tierTag+' '+esc(p.name.split('（')[0])+' <b style="color:'+color+'">'+label+'</b></span>';}).join('')||'<span class="muted">暂无平台状态</span>';const freePending=ps.filter(p=>p.tier!=='paid'&&!p.remembered).length;if(meta)meta.textContent=(freePending===0?'✅ 全部免费抖音榜单已记住登录':'还有 '+freePending+' 个免费抖音榜单待扫码：点顶部「🔑 登录」扫码登录')+' · 配置目录：'+r.profile+(r.cookieUpdatedAt?(' · Cookie 更新：'+r.cookieUpdatedAt):'');}catch(e){if(meta)meta.textContent=e.message;}}
 document.addEventListener('workbench:view',e=>{if(e.detail==='radar'){loadRadarLoginState().catch(()=>{});}});
 loadRadarLoginState().catch(()=>{});
-$('btnRadarBrowserEnsure')?.addEventListener('click',async()=>{const b=$('btnRadarBrowserEnsure');b.disabled=true;try{const r=await api('/api/hot-radar/browser-ensure',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});toast(r.started?'调试浏览器已启动，请在打开的窗口扫码登录一次':'调试浏览器已在运行');await loadRadarBrowserStatus();}catch(e){toast(e.message,6000);}finally{b.disabled=false;}});
-$('btnRadarBrowserOpen')?.addEventListener('click',async()=>{try{const provider=$('radarBrowserProvider').value;const r=await api('/api/hot-radar/browser-open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider})});toast('已打开'+r.name+'榜单页，首次使用请扫码登录');await loadRadarBrowserStatus();}catch(e){toast(e.message,5000);}});
-$('btnRadarBrowserCapture')?.addEventListener('click',async()=>{const b=$('btnRadarBrowserCapture');b.disabled=true;try{const provider=$('radarBrowserProvider').value;const payload={provider,category:$('radarCategory')?.value,subcategory:$('radarSubcategory')?.value,period:$('radarPeriod')?.value,limit:$('radarLimit')?.value==='custom'?$('radarLimitCustom')?.value:$('radarLimit')?.value,keyword:$('radarKeyword')?.value};const r=await api('/api/hot-radar/browser-capture',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});toast(r.message||('已采集 '+r.captured+' 条'));await loadRadar();await loadRadarBrowserStatus();}catch(e){toast(e.message,6000);}finally{b.disabled=false;}});
 $('btnAnalyticsRefresh')?.addEventListener('click',loadAnalytics);
+$('analyticsProduct')?.addEventListener('change',loadAnalytics);
+$('btnBackfillFormulas')?.addEventListener('click', async () => {
+  const btn = $('btnBackfillFormulas');
+  btn.disabled = true;
+  try {
+    const r = await api('/api/cloud/backfill-formulas', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ limit: Number($('backfillLimit')?.value || 20) }),
+    });
+    toast(`已补齐 ${r.updatedCount} 条母公式，剩余 ${r.remainingWithoutFormula} 条待补齐`);
+    await refreshAll();
+  } catch (e) { toast('母公式补齐失败：' + e.message); }
+  finally { btn.disabled = false; }
+});
 $('btnAnalyticsSyncQc')?.addEventListener('click',async()=>{
   const btn=$('btnAnalyticsSyncQc');
-  const accountId=$('analyticsAccount')?.value||(state.cloudAccountId&&state.cloudAccountId!=='all'?state.cloudAccountId:'1870961139812364');
+  const accountId=(state.cloudAccountId&&state.cloudAccountId!=='all'?state.cloudAccountId:'1870961139812364');
   const rawPeriod=$('analyticsPeriod')?.value||'30d';
   const period=rawPeriod==='all'?'30d':rawPeriod;
   btn.disabled=true;const oldText=btn.textContent;btn.textContent='同步千川中…';
@@ -4191,12 +4521,13 @@ $('btnAnalyticsSyncQc')?.addEventListener('click',async()=>{
   }catch(e){toast(e.message,5000);}
   finally{btn.disabled=false;btn.textContent=oldText;}
 });
-['analyticsCategory','analyticsPeriod','analyticsAccount','analyticsAiTag'].forEach(id=>$(id)?.addEventListener('change',loadAnalytics));
+['analyticsSourceScope','analyticsCategory','analyticsPeriod','analyticsAiTag'].forEach(id=>$(id)?.addEventListener('change',loadAnalytics));
 $('btnCleanCache')?.addEventListener('click',async()=>{try{const r=await api('/api/analytics/clean-cache',{method:'POST'});toast(r.message+' 已释放 '+r.freedMB+' MB',6000);await loadAnalytics();}catch(e){toast(e.message);}});
 document.addEventListener('click',async e=>{
- const use=e.target.closest('[data-template-use]');if(use){const t=state.analyticsData.templates[Number(use.dataset.index)];if(t.sourceJobId&&[...$('crSourceJob').options].some(o=>o.value===t.sourceJobId)){$('crSourceJob').value=t.sourceJobId;$('crSourceJob').dispatchEvent(new Event('change',{bubbles:true}));}if(use.dataset.templateUse==='remix'){if($('remixInstruction'))$('remixInstruction').value=t.formula;if($('remixOneClickInstruction'))$('remixOneClickInstruction').value='参考爆款模板：'+t.formula+'（均耗 ¥'+(t.costAvg||0)+'）';switchView('remix');toast('已带入爆款模板到一键混剪：'+t.formula,4500);}else{const field=$('crDirection')||$('crExtraDirection');if(field)field.value=t.formula;switchView('creative');toast('已选择模板：'+t.formula,5000);}return;}
- const b=e.target.closest('[data-radar]');if(!b)return;const x=state.radarItems[Number(b.dataset.index)];b.disabled=true;
- try{if(b.dataset.radar==='add-cloud'){const res=await api('/api/hot-radar/add-cloud',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:x.id})});await refreshAll();await loadRadar();toast(res?.item?.localSaved?'✅ 已下载并添加到素材库':'✅ 已添加到云端素材库');}else if(b.dataset.radar==='delete'){if(!confirm('确认从热点素材榜删除「'+(x.title||x.id)+'」？（已保存到素材库的副本不受影响）'))return;await api('/api/hot-radar/'+encodeURIComponent(x.id),{method:'DELETE'});state.radarSelected?.delete(String(x.id));await loadRadar();toast('🗑️ 已从热点素材榜删除');}else if(b.dataset.radar==='dedup'){const res=await api('/api/hot-radar/add-cloud',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:x.id})});await refreshAll();if(res?.item?.id&&$('dedupAssetSelect')){$('dedupAssetSelect').value=res.item.id;$('dedupAssetSelect').dispatchEvent(new Event('change'));}switchView('dedup');toast('已载入「去重与去水印」：'+(x.title||x.id),4500);}else if(b.dataset.radar==='supplement'){const url=prompt('请输入该素材的有效视频直链（http(s)://...）：',x.videoUrl||'');if(!url||!url.trim())return;await api('/api/hot-radar/supplement-link',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:x.id,videoUrl:url.trim()})});await loadRadar();toast('已补充视频链接');}else await handoffController.goAsset(x,b.dataset.radar);}catch(err){toast(err.message,6500);}finally{b.disabled=false;}
+ const prevBtn=e.target.closest('[data-radar-preview]');if(prevBtn){const x=state.radarItems[Number(prevBtn.dataset.radarPreview)];if(x)openRadarPreviewModal(x);return;}
+ const use=e.target.closest('[data-template-use]');if(use){const t=state.analyticsData.templates[Number(use.dataset.index)];if(!t)return;if(t.sourceJobId&&[...$('crSourceJob').options].some(o=>o.value===t.sourceJobId)){$('crSourceJob').value=t.sourceJobId;$('crSourceJob').dispatchEvent(new Event('change',{bubbles:true}));}if(use.dataset.templateUse==='remix'){if($('remixInstruction'))$('remixInstruction').value=t.formula;if($('remixOneClickInstruction'))$('remixOneClickInstruction').value='参考爆款模板：'+t.formula+'（均耗 ¥'+(t.costAvg||0)+'）';switchView('remix');toast('已带入爆款模板到一键混剪：'+t.formula,4500);}else{const themeEl=$('crTheme');if(themeEl)themeEl.value='参考爆款模板：'+t.formula+'（均耗 ¥'+(t.costAvg||0)+'）';const dirEl=$('crDirection');if(dirEl)dirEl.value=t.formula;switchView('creative');themeEl?.focus();toast('已带入爆款模板到「单视频爆款升级」主输入框：'+t.formula,5000);}return;}
+ const b=e.target.closest('[data-radar]');if(!b)return;const x=state.radarItems[Number(b.dataset.index)];if(!x)return;b.disabled=true;
+ try{if(b.dataset.radar==='add-cloud'){const res=await api('/api/hot-radar/add-cloud',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:x.id})});await refreshAll();await loadRadar();toast(res?.item?.localSaved?'✅ 已下载并添加到素材库':'✅ 已添加到云端素材库');}else if(b.dataset.radar==='add-topic'){await api('/api/hot-radar/add-topic',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:x.id})});await refreshAll();await loadRadar();toast('★ 已收藏到「3. 爆点库与导出」');}else if(b.dataset.radar==='delete'){if(!confirm('确认从热点素材榜删除「'+(x.title||x.id)+'」？（已保存到素材库的副本不受影响）'))return;await api('/api/hot-radar/'+encodeURIComponent(x.id),{method:'DELETE'});state.radarSelected?.delete(String(x.id));await loadRadar();toast('🗑️ 已从热点素材榜删除');}else if(b.dataset.radar==='dedup'){const res=await api('/api/hot-radar/add-cloud',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:x.id})});await refreshAll();if(res?.item?.id&&$('dedupAssetSelect')){$('dedupAssetSelect').value=res.item.id;$('dedupAssetSelect').dispatchEvent(new Event('change'));}switchView('dedup');toast('已载入「去重与去水印」：'+(x.title||x.id),4500);}else if(b.dataset.radar==='supplement'){const url=prompt('请输入该素材的有效视频直链（http(s)://...）：',x.videoUrl||'');if(!url||!url.trim())return;await api('/api/hot-radar/supplement-link',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:x.id,videoUrl:url.trim()})});await loadRadar();toast('已补充视频链接');}else await handoffController.goAsset(x,b.dataset.radar);}catch(err){toast(err.message,6500);}finally{b.disabled=false;}
 });
 // Preserve references to video URLs while releasing inactive buffers.
 function releaseHiddenVideos(){document.querySelectorAll('.view:not(.active) video').forEach(v=>{if(v.getAttribute('src')){v.dataset.deferredSrc=v.getAttribute('src');v.pause();v.removeAttribute('src');v.load();}});document.querySelectorAll('.view.active video[data-deferred-src]').forEach(v=>{v.src=v.dataset.deferredSrc;delete v.dataset.deferredSrc;v.preload='none';});}
@@ -4281,4 +4612,1999 @@ const handoffController = initHandoff({state,api,esc,toast,switchView,refreshAll
       } catch (e) {}
     });
   }
+})();
+
+// ===== 功能一：热点素材榜「🧠 一键提炼共性」（多账号爆款雷达对比） =====
+(() => {
+  let lastCommonality = null;
+
+  function pickRadarIdsForCommonality() {
+    const selected = [...(state.radarSelected || [])].filter(Boolean);
+    if (selected.length) return selected;
+    const list = state.radarItems || [];
+    const picked = [];
+    const seenAcc = new Set();
+    const rest = [];
+    for (const it of list) {
+      const acc = String(it.authorId || it.accountName || it.author || '').trim().toLowerCase();
+      if (acc && !seenAcc.has(acc)) {
+        seenAcc.add(acc);
+        picked.push(String(it.id));
+        if (picked.length >= 10) break;
+      } else {
+        rest.push(String(it.id));
+      }
+    }
+    if (picked.length < 5) {
+      for (const id of rest) {
+        if (picked.length >= Math.min(10, list.length)) break;
+        picked.push(id);
+      }
+    }
+    return picked;
+  }
+
+  function renderCommonalityPanel(data) {
+    const panel = $('radarCommonalityPanel');
+    if (!panel) return;
+    if (!data) {
+      panel.hidden = true;
+      panel.innerHTML = '';
+      return;
+    }
+    lastCommonality = data;
+    const modeLabel = data.mode === 'llm'
+      ? ('AI 提炼 · ' + esc(data.model || 'LLM'))
+      : '本地关键词提炼（兜底）';
+    const accChips = (data.accounts || []).map(a => '<span class="badge" style="font-size:11px">@' + esc(a) + '</span>').join('');
+    const painHtml = (data.painPointScripts || []).map((txt, idx) =>
+      '<div class="commonality-item">' +
+        '<span><b>' + (idx + 1) + '.</b> ' + esc(txt) + '</span>' +
+        '<button type="button" class="btn small ghost" data-copy-pain="' + idx + '" style="flex:0 0 auto;padding:2px 8px">📋 复制</button>' +
+      '</div>'
+    ).join('') || '<div class="muted">暂无痛点话术</div>';
+    const hookHtml = (data.visualHooks || []).map((txt, idx) =>
+      '<div class="commonality-item"><span><b>' + (idx + 1) + '.</b> ' + esc(txt) + '</span></div>'
+    ).join('') || '<div class="muted">暂无画面动作建议</div>';
+
+    panel.innerHTML =
+      '<div class="radar-commonality-head">' +
+        '<div class="row-gap" style="align-items:center;gap:8px;flex-wrap:wrap">' +
+          '<b style="font-size:14px">🧠 多账号爆款共性提炼</b>' +
+          '<span class="badge blue">对比 ' + Number(data.distinctAccountCount || 0) + ' 个不同账号 · ' + Number(data.itemCount || 0) + ' 条爆款</span>' +
+          '<span class="badge">' + modeLabel + '</span>' +
+        '</div>' +
+        '<button type="button" class="btn small ghost" id="btnCommonalityClose">✕ 收起</button>' +
+      '</div>' +
+      (accChips ? '<div class="commonality-accounts">' + accChips + '</div>' : '') +
+      '<div class="commonality-grid">' +
+        '<div class="commonality-box"><h4>💬 共同高频痛点话术（可直接复制）</h4><div class="commonality-list">' + painHtml + '</div></div>' +
+        '<div class="commonality-box"><h4>🎬 共同必中画面动作 / 视觉钩子</h4><div class="commonality-list">' + hookHtml + '</div></div>' +
+      '</div>' +
+      '<div class="commonality-summary">' +
+        '<div><b>📌 共性总结：</b>' + esc(data.summary || '') + '</div>' +
+        '<div style="margin-top:6px"><b>⚡ 可复用开场建议：</b>' + esc(data.openingSuggestion || '') + '</div>' +
+        (data.reusableFormula ? '<div style="margin-top:6px"><b>🧩 爆款结构公式：</b>' + esc(data.reusableFormula) + '</div>' : '') +
+      '</div>' +
+      '<div class="commonality-actions">' +
+        '<button type="button" class="btn small" id="btnCommonalitySaveTopic">★ 存入爆点库</button>' +
+        '<button type="button" class="btn small primary" id="btnCommonalityToRemix">✂️ 送入千川混剪</button>' +
+      '</div>';
+    panel.hidden = false;
+  }
+
+  $('btnRadarExtractCommonality')?.addEventListener('click', async () => {
+    const btn = $('btnRadarExtractCommonality');
+    const ids = pickRadarIdsForCommonality();
+    if (!ids.length && !(state.radarItems || []).length) {
+      return toast('当前热点素材榜暂无数据，请先抓取或筛选素材', 4500);
+    }
+    btn.disabled = true;
+    const oldText = btn.textContent;
+    btn.textContent = '🧠 提炼共性中…';
+    try {
+      const filters = {
+        category: $('radarCategory')?.value || '',
+        subcategory: $('radarSubcategory')?.value || '',
+        period: $('radarPeriod')?.value || 'all',
+        keyword: $('radarKeyword')?.value || '',
+        platform: 'douyin',
+      };
+      const res = await api('/api/hot-radar/extract-commonality', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids, filters }),
+      });
+      renderCommonalityPanel(res);
+      toast('✅ 已提炼 ' + (res.distinctAccountCount || 0) + ' 个不同账号 · ' + (res.itemCount || 0) + ' 条爆款共性', 4500);
+    } catch (err) {
+      toast('共性提炼失败：' + err.message, 6000);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = oldText;
+    }
+  });
+
+  $('radarCommonalityPanel')?.addEventListener('click', async (e) => {
+    if (e.target.closest('#btnCommonalityClose')) {
+      renderCommonalityPanel(null);
+      return;
+    }
+    const copyBtn = e.target.closest('[data-copy-pain]');
+    if (copyBtn && lastCommonality) {
+      const txt = (lastCommonality.painPointScripts || [])[Number(copyBtn.dataset.copyPain)] || '';
+      if (txt) {
+        try {
+          if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(txt);
+          toast('📋 已复制痛点话术：' + txt.slice(0, 28) + (txt.length > 28 ? '…' : ''));
+        } catch (_) {
+          toast('已选中话术：' + txt.slice(0, 40));
+        }
+      }
+      return;
+    }
+    if (e.target.closest('#btnCommonalitySaveTopic') && lastCommonality) {
+      const btn = e.target.closest('#btnCommonalitySaveTopic');
+      btn.disabled = true;
+      try {
+        await api('/api/hot-radar/save-commonality-topic', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(lastCommonality),
+        });
+        await refreshAll();
+        toast('★ 已将多账号共性存入「3. 爆点库与导出」', 4500);
+      } catch (err) {
+        toast('存入爆点库失败：' + err.message, 5000);
+      } finally {
+        btn.disabled = false;
+      }
+      return;
+    }
+    if (e.target.closest('#btnCommonalityToRemix') && lastCommonality) {
+      const instr = lastCommonality.remixInstruction || (
+        '【多账号爆款共性】' + (lastCommonality.openingSuggestion || '') +
+        '｜痛点：' + (lastCommonality.painPointScripts || []).join(' / ') +
+        '｜画面：' + (lastCommonality.visualHooks || []).join('；')
+      );
+      const box = $('remixOneClickInstruction');
+      if (box) {
+        box.value = instr;
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      if ($('remixInstruction')) $('remixInstruction').value = instr;
+      switchView('remix');
+      setTimeout(() => box?.focus(), 60);
+      toast('✂️ 已将多账号爆款共性送入「8. 千川一键混剪」思路框', 4500);
+    }
+  });
+})();
+
+// ===== 功能二：千川一键混剪「🚀 模拟一键上传千川投放」（绝对安全沙箱） =====
+(() => {
+  function getCurrentTopbarQcAccount() {
+    const sel = $('globalQcAccount');
+    const opt = sel && sel.selectedOptions && sel.selectedOptions[0];
+    const id = sel?.value && sel.value !== 'all' ? sel.value : '';
+    let name = opt ? String(opt.textContent || '').trim() : '';
+    if (!id || !name || name.includes('全部')) {
+      const remixSel = $('remixSourceAccount');
+      const rOpt = remixSel && remixSel.selectedOptions && remixSel.selectedOptions[0];
+      if (remixSel?.value) {
+        return { id: remixSel.value, name: String(rOpt?.textContent || remixSel.value).trim() };
+      }
+      const firstAcc = (state.qcAccounts || [])[0];
+      if (firstAcc) return { id: String(firstAcc.id || ''), name: String(firstAcc.name || firstAcc.id || '默认沙箱账户') };
+      return { id: 'sim_sandbox_account', name: '默认沙箱模拟账户' };
+    }
+    return { id, name };
+  }
+
+  function makeSimPlanName() {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const stamp = '' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes());
+    const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+    return 'SIM-TPL-' + stamp + '-' + rand;
+  }
+
+  function renderSimHistory(items) {
+    const list = Array.isArray(items) ? items : [];
+    const html = list.map(it =>
+      '<div class="sim-history-item">' +
+        '<div>' +
+          '<b>' + esc(it.planName || it.receiptId) + '</b> ' +
+          '<span class="badge ok" style="font-size:10.5px">沙箱草稿</span> ' +
+          '<span class="muted" style="font-size:11px">回执：<code>' + esc(it.receiptId || it.id) + '</code></span>' +
+          '<div class="muted" style="font-size:11px;margin-top:2px">' +
+            '成片：' + esc(it.videoName || it.mp4 || '-') +
+            ' · 账户：' + esc(it.accountName || '-') +
+            ' · 目标：' + esc(it.objectiveLabel || it.objective || '成交') +
+            ' · 日预算 ¥' + Number(it.dailyBudget || 0).toFixed(0) +
+            ' · 出价/ROI ' + Number(it.targetRoi || 0).toFixed(2) +
+          '</div>' +
+        '</div>' +
+        '<div class="muted" style="font-size:11px;text-align:right">' +
+          '<div>' + esc((it.createdAt || '').replace('T', ' ')) + '</div>' +
+          '<div>素材ID：<code>' + esc(it.simMaterialId || '-') + '</code></div>' +
+        '</div>' +
+      '</div>'
+    ).join('') || '<div class="muted" style="font-size:12px">暂无模拟投放记录</div>';
+
+    const modalList = $('simHistoryList');
+    if (modalList) modalList.innerHTML = html;
+    const cnt = $('simHistoryCount');
+    if (cnt) cnt.textContent = list.length + ' 条';
+
+    const inlineWrap = $('remixSimHistorySection');
+    const inlineList = $('remixSimHistoryInline');
+    if (inlineList) inlineList.innerHTML = html;
+    if (inlineWrap) inlineWrap.hidden = list.length === 0;
+  }
+
+  async function loadSimLaunches() {
+    try {
+      const res = await api('/api/remix/simulate-qianchuan-launches?limit=20');
+      renderSimHistory(res.items || []);
+    } catch (_) {}
+  }
+
+  function openSimModal(opts = {}) {
+    const modal = $('remixSimModal');
+    if (!modal) return;
+    const acc = getCurrentTopbarQcAccount();
+    let batchId = opts.batchId || '';
+    let mp4 = opts.mp4 || '';
+    let videoName = opts.videoName || mp4 || '';
+
+    if (!videoName) {
+      const sel = _selectedRemixItems();
+      if (sel.length) {
+        batchId = sel[0].batchId;
+        mp4 = sel[0].mp4;
+        videoName = sel[0].mp4;
+      } else {
+        const firstBatch = (state.remixBatches || []).find(b => (b.items || []).length);
+        if (firstBatch) {
+          batchId = firstBatch.id;
+          mp4 = firstBatch.items[0].mp4;
+          videoName = firstBatch.items[0].mp4;
+        } else {
+          videoName = '混剪成片_沙箱预览_001.mp4';
+        }
+      }
+    }
+
+    if ($('simBatchId')) $('simBatchId').value = batchId;
+    if ($('simMp4Name')) $('simMp4Name').value = mp4;
+    if ($('simVideoName')) $('simVideoName').value = videoName;
+    if ($('simAccountId')) $('simAccountId').value = acc.id;
+    if ($('simAccountName')) $('simAccountName').value = acc.name;
+    if ($('simPlanName')) $('simPlanName').value = makeSimPlanName();
+    if ($('simResultArea')) $('simResultArea').hidden = true;
+    modal.hidden = false;
+    loadSimLaunches();
+  }
+
+  function closeSimModal() {
+    const modal = $('remixSimModal');
+    if (modal) modal.hidden = true;
+  }
+
+  $('btnRemixSimLaunch')?.addEventListener('click', () => openSimModal());
+  $('btnSimModalClose')?.addEventListener('click', closeSimModal);
+  $('btnSimCancel')?.addEventListener('click', closeSimModal);
+  $('btnRemixSimHistoryRefresh')?.addEventListener('click', loadSimLaunches);
+  $('remixSimModal')?.addEventListener('click', (e) => {
+    if (e.target === $('remixSimModal')) closeSimModal();
+  });
+
+  function _ensureFissionModal() {
+    let modal = $('headSwapFissionModal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'headSwapFissionModal';
+      modal.className = 'radar-preview-modal';
+      modal.hidden = true;
+      modal.innerHTML = `<div class="sim-modal-dialog card" style="max-width:820px">
+        <div class="card-head" style="margin-bottom:10px"><b>🩹 老爆款「锁后段·换前3秒」裂变工坊</b><button type="button" class="btn small ghost" id="btnFissionClose">✕ 关闭</button></div>
+        <div class="truth-banner" style="margin-bottom:10px">锁死母片 <b>3.0s ~ 结尾</b> 的核心演示与逼单段原封不动，仅替换前 3 秒钩子；离线批量生成 3~5 条新片并自动运行投前四维质检。</div>
+        <div class="sim-form-grid">
+          <label><span>高转化母片</span><select id="fissionMother" class="select"></select></label>
+          <label><span>锁定后段起点（秒）</span><input id="fissionLockSec" class="input" type="number" min="1" max="5" step="0.5" value="3"></label>
+        </div>
+        <div class="row-gap" style="margin-top:12px"><button type="button" class="btn primary small" id="btnFissionRun">🩹 批量生成换头新片</button><span class="muted" style="font-size:11px">自动匹配爆点库 / 热点库不同钩子，零线上请求</span></div>
+        <div id="fissionResult" style="margin-top:12px"></div>
+      </div>`;
+      document.body.appendChild(modal);
+      $('btnFissionClose').onclick = () => { modal.hidden = true; };
+      modal.addEventListener('click', (e) => { if (e.target === modal) modal.hidden = true; });
+    }
+    const sel = $('fissionMother');
+    if (sel && !sel.options.length) {
+      const opts = [];
+      (state.remixBatches || []).forEach(b => (b.items || []).forEach(it =>
+        opts.push({ value: b.id + '|' + it.mp4, label: b.name + ' · 成片 ' + String(it.index).padStart(3, '0') + ' (' + Number(it.actualDuration || it.duration || 0).toFixed(1) + 's)' })));
+      sel.innerHTML = opts.map(o => '<option value="' + esc(o.value) + '">' + esc(o.label) + '</option>').join('');
+    }
+    return modal;
+  }
+
+  async function openHeadSwapModal(batchId, mp4) {
+    const modal = _ensureFissionModal();
+    const key = (batchId && mp4) ? batchId + '|' + mp4 : '';
+    const sel = $('fissionMother');
+    if (key && [...sel.options].some(o => o.value === key)) sel.value = key;
+    $('fissionResult').innerHTML = '';
+    modal.hidden = false;
+  }
+
+  $('btnFissionRun')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    const key = $('fissionMother')?.value || '';
+    const [batchId, mp4] = key.split('|');
+    if (!batchId || !mp4) return toast('请先选择一条母片');
+    btn.disabled = true;
+    const old = btn.textContent;
+    btn.textContent = '批量裂变中…';
+    try {
+      const res = await api('/api/remix/head-swap-fission', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ batchId, mp4, lockSec: Number($('fissionLockSec')?.value || 3) }),
+      });
+      if (!res.ok) throw new Error(res.error || '裂变失败');
+      $('fissionResult').innerHTML = '<div class="truth-banner ok">✅ ' + esc(res.strategy) + ' · 生成 ' + res.variantCount + ' 条换头新片</div>' +
+        '<div class="tpl-grid" style="margin-top:10px">' + (res.variants || []).map(v =>
+          '<div class="card" style="padding:8px"><b>变体 #' + v.index + ' · ' + esc(v.hookCategory) + '</b>' +
+          '<span class="badge ' + (v.readyToLaunch ? 'ok' : 'warn') + '" style="margin-left:6px">🛡️ 质检 ' + esc(v.qcTotalScore) + ' 分</span>' +
+          '<div class="media-frame" style="margin-top:6px"><video controls preload="none" src="' + esc(v.videoUrl) + '"></video></div>' +
+          '<a class="btn small" download href="' + esc(v.videoUrl) + '">下载 MP4</a></div>').join('') + '</div>';
+      toast('换头续命裂变完成：' + res.variantCount + ' 条新片');
+    } catch (err) { toast('换头裂变失败：' + err.message, 6000); }
+    finally { btn.disabled = false; btn.textContent = old; }
+  });
+
+  async function exportJianyingDraft(ctx) {
+    const res = await api('/api/export/jianying-draft', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(ctx || {}),
+    });
+    if (!res.ok) throw new Error(res.error || '草稿导出失败');
+    const a = document.createElement('a');
+    a.href = res.zipUrl;
+    a.download = res.zipName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    const tracks = (res.tracks || []).map(t => `${t.name}(${t.type})=${t.segments}`).join(' · ');
+    toast('🎬 剪映草稿包已生成：' + tracks, 6000);
+    return res;
+  }
+
+  async function openShotEditModal(key, clipIndex, tl) {
+    const [batchId, mp4] = String(key || '').split('|');
+    if (!batchId || !mp4) return;
+    let modal = $('shotEditModal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'shotEditModal';
+      modal.className = 'radar-preview-modal';
+      modal.hidden = true;
+      modal.innerHTML = `<div class="sim-modal-dialog card" style="max-width:680px">
+        <div class="card-head" style="margin-bottom:10px"><b id="shotEditTitle">✏️ 单镜局部微调</b><button type="button" class="btn small ghost" id="btnShotEditClose">✕ 关闭</button></div>
+        <div id="shotEditInfo" class="muted" style="font-size:12px;margin-bottom:10px"></div>
+        <div class="sim-form-grid">
+          <label><span>🔄 换候选素材（云端库）</span><select id="shotEditAsset" class="select"></select></label>
+          <label><span>✏️ 改这句台词重配（留空则不重配）</span><input id="shotEditText" class="input" placeholder="输入新的单句口播文案"></label>
+        </div>
+        <div class="row-gap" style="margin-top:12px"><button type="button" class="btn primary small" id="btnShotEditRun">保存该镜并重合成</button><span class="muted" style="font-size:11px">仅重合成该镜，不推倒全片</span></div>
+        <div id="shotEditResult" style="margin-top:12px"></div>
+      </div>`;
+      document.body.appendChild(modal);
+      $('btnShotEditClose').onclick = () => { modal.hidden = true; };
+      modal.addEventListener('click', (e) => { if (e.target === modal) modal.hidden = true; });
+    }
+    const seg = (tl?.segments || [])[clipIndex] || {};
+    $('shotEditTitle').textContent = `✏️ 单镜局部微调 · 镜头 #${clipIndex + 1}`;
+    $('shotEditInfo').textContent = `时间 ${Number(seg.timelineStart || 0).toFixed(1)}s · 时长 ${Number(seg.duration || 0).toFixed(1)}s · 原句：${seg.voiceover || seg.subtitle || '（无台词）'}`;
+    $('shotEditText').value = '';
+    const assetSel = $('shotEditAsset');
+    const videos = (state.cloudAssets || []).filter(a => ['video', 'image'].includes(a.mediaKind || a.kind));
+    assetSel.innerHTML = '<option value="">保持原素材</option>' + videos.map(a => '<option value="' + esc(a.id) + '">' + esc((a.vault === 'qianchuan' ? '千川' : '本地') + ' · ' + (a.title || a.id)) + '</option>').join('');
+    $('shotEditResult').innerHTML = '';
+    $('btnShotEditRun').onclick = async () => {
+      const btn = $('btnShotEditRun');
+      btn.disabled = true;
+      try {
+        const res = await api('/api/remix/' + encodeURIComponent(batchId) + '/replace-clip', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            batchId, mp4, clipIndex,
+            replacementPath: assetSel.value || '',
+            newText: $('shotEditText').value.trim(),
+            voice: $('remixVoiceName')?.value || 'zh-CN-XiaoxiaoNeural',
+            duckingDb: -11,
+          }),
+        });
+        if (!res.ok) throw new Error(res.error || '局部重合成失败');
+        $('shotEditResult').innerHTML = '<div class="truth-banner ok">✅ 单镜已替换 · 新时长 ' + esc(res.newDurationSec) + 's · 质检 ' + esc(res.qcTotalScore) + ' 分</div>' +
+          '<div class="media-frame" style="margin-top:8px"><video controls src="' + esc(res.patchedVideoUrl) + '"></video></div>' +
+          '<a class="btn small" download href="' + esc(res.patchedVideoUrl) + '">下载局部重合成片</a>';
+        toast('单镜微调完成 · 质检 ' + res.qcTotalScore + ' 分');
+      } catch (err) { toast('单镜微调失败：' + err.message, 6000); }
+      finally { btn.disabled = false; }
+    };
+    modal.hidden = false;
+  }
+
+  $('btnExportDraftSelected')?.addEventListener('click', async () => {
+    const item = _selectedRemixItems()[0];
+    if (!item) return toast('请先勾选一条混剪成片');
+    try { await exportJianyingDraft(item); }
+    catch (err) { toast('剪映草稿包导出失败：' + err.message, 6000); }
+  });
+  $('btnHeadSwapFissionOpen')?.addEventListener('click', async () => {
+    const item = _selectedRemixItems()[0] || (state.remixBatches || []).find(b => (b.items || []).length)
+      && (() => { const b = (state.remixBatches || []).find(x => (x.items || []).length); return { batchId: b.id, mp4: b.items[0].mp4 }; })();
+    await openHeadSwapModal(item?.batchId || '', item?.mp4 || '');
+  });
+  $('btnExportSheetDraft')?.addEventListener('click', async () => {
+    const cr = state.currentCreative || state.creatives?.[0] || {};
+    const titles = [...document.querySelectorAll('#sheetPreview')].map(x => (x.textContent || '').trim()).join('\n');
+    const subtitles = titles.split(/\n+/).map(x => x.replace(/^[\s#*\-•\d.、]+/, '').trim()).filter(x => x.length >= 4 && x.length <= 60).slice(0, 20)
+      .map((text, i) => ({ start: i * 3.0, end: i * 3.0 + 2.6, text }));
+    try { await exportJianyingDraft({ name: cr.title || cr.id || '二创执行单', title: cr.title || '', subtitles }); }
+    catch (err) { toast('剪映草稿包导出失败：' + err.message, 6000); }
+  });
+
+  document.addEventListener('click', async (e) => {
+    const shotBtn = e.target.closest('[data-remix-shot]');
+    if (shotBtn) {
+      const key = String(shotBtn.dataset.remixShot || '');
+      const node = shotBtn.closest('[data-remix-timeline]');
+      await openShotEditModal(key, Number(shotBtn.dataset.shotIndex || 0), node?._timeline || {});
+      return;
+    }
+    const btn = e.target.closest('[data-remix-sim-launch]');
+    if (btn) {
+      const [batchId, mp4] = String(btn.dataset.remixSimLaunch || '').split('|');
+      openSimModal({ batchId, mp4, videoName: mp4 });
+      return;
+    }
+    const qcBtn = e.target.closest('[data-remix-qc]');
+    if (qcBtn) {
+      const [batchId, mp4] = String(qcBtn.dataset.remixQc || '').split('|');
+      qcBtn.disabled = true;
+      try {
+        const res = await api('/api/qc-preflight/check', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ batchId, mp4 }),
+        });
+        showQcDrawer(res, { batchId, mp4 });
+      } catch (err) { toast('投前质检失败：' + err.message); }
+      finally { qcBtn.disabled = false; }
+      return;
+    }
+    const expBtn = e.target.closest('[data-remix-export-draft]');
+    if (expBtn) {
+      const [batchId, mp4] = String(expBtn.dataset.remixExportDraft || '').split('|');
+      expBtn.disabled = true;
+      try { await exportJianyingDraft({ batchId, mp4 }); }
+      catch (err) { toast('剪映草稿包导出失败：' + err.message); }
+      finally { expBtn.disabled = false; }
+      return;
+    }
+    const hsBtn = e.target.closest('[data-remix-head-swap]');
+    if (hsBtn) {
+      await openHeadSwapModal(String(hsBtn.dataset.remixHeadSwap || ''));
+    }
+  });
+
+function showQcDrawer(res, ctx) {
+  let drawer = $('qcPreflightDrawer');
+  if (!drawer) {
+    drawer = document.createElement('div');
+    drawer.id = 'qcPreflightDrawer';
+    drawer.style.cssText = 'position:fixed;right:0;top:52px;bottom:0;width:420px;max-width:92vw;z-index:9999;background:#fff;border-left:1px solid #dbe2ea;box-shadow:-8px 0 28px rgba(15,23,42,.18);padding:16px;overflow:auto;display:none';
+    document.body.appendChild(drawer);
+  }
+  const dims = res.deliveryMeta?.dimensions || {};
+  const rows = [
+    ['compliance', '合规违禁词', res.compliance],
+    ['hook3s', '前3秒钩子', res.hook3s],
+    ['safeZone', '9:16 安全区', res.safeZone],
+    ['dedup', '帧哈希去重', res.dedup],
+  ].map(([key, label, d]) => `<tr><td><b>${esc(label)}</b></td><td>${esc(d?.score ?? '—')} 分</td><td>${d?.pass ? '✅ 通过' : '⚠️ 待优化'}</td></tr>`).join('');
+  const advice = [
+    ...(res.compliance?.suggestions || []).map((x) => '合规替换：' + x),
+    ...(res.hook3s?.issues || []),
+    ...(res.safeZone?.violations || []).map((v) => v.reason + `（X=${v.x}, Y=${v.y}）`),
+    res.dedup?.suggestion || '',
+  ].filter(Boolean).slice(0, 10).map((x) => `<li>${esc(x)}</li>`).join('');
+  drawer.innerHTML = `<div class="card-head" style="margin-bottom:10px"><h2>🛡️ 投前四维质检详情</h2><button class="btn small" id="btnCloseQcDrawer">关闭</button></div>
+    <div class="truth-banner ${res.readyToLaunch ? 'ok' : 'warn'}"><b>${res.readyToLaunch ? '✅ 可进入沙箱模拟投放' : '⚠️ 建议先优化再投'}</b><span class="badge blue">总分 ${res.qcTotalScore} / 100</span><div>离线质检 · 0 次线上请求 · 沙箱对接就绪</div></div>
+    <table class="table" style="width:100%;margin-top:10px"><thead><tr><th>维度</th><th>得分</th><th>结论</th></tr></thead><tbody>${rows}</tbody></table>
+    <h3 style="margin-top:12px">优化建议</h3><ul style="padding-left:18px;font-size:12px;line-height:1.7">${advice || '<li>四维均达标，可直接使用</li>'}</ul>
+    <div class="row-gap" style="margin-top:14px"><button class="btn primary small" id="btnQcToSim">🚀 带入沙箱模拟投放</button></div>`;
+  drawer.style.display = 'block';
+  $('btnCloseQcDrawer').onclick = () => { drawer.style.display = 'none'; };
+  $('btnQcToSim').onclick = () => { drawer.style.display = 'none'; openSimModal({ batchId: ctx.batchId, mp4: ctx.mp4, videoName: ctx.mp4 }); };
+}
+
+  $('btnSimConfirmLaunch')?.addEventListener('click', async () => {
+    const btn = $('btnSimConfirmLaunch');
+    const resultArea = $('simResultArea');
+    const stepsBox = $('simStepsBox');
+    const receiptBox = $('simReceiptBox');
+    const videoName = ($('simVideoName')?.value || '').trim() || '混剪成片_沙箱预览.mp4';
+    const accountId = ($('simAccountId')?.value || '').trim();
+    const accountName = ($('simAccountName')?.value || '').trim();
+    const objective = $('simObjective')?.value || 'conversion';
+    const dailyBudget = Number($('simDailyBudget')?.value || 500);
+    const targetRoi = Number($('simTargetRoi')?.value || 2.5);
+    const planName = ($('simPlanName')?.value || '').trim() || makeSimPlanName();
+    const batchId = ($('simBatchId')?.value || '').trim();
+    const mp4 = ($('simMp4Name')?.value || '').trim();
+
+    btn.disabled = true;
+    const oldText = btn.textContent;
+    btn.textContent = '模拟投放执行中…';
+    if (resultArea) resultArea.hidden = false;
+    if (receiptBox) receiptBox.innerHTML = '';
+    if (stepsBox) {
+      stepsBox.innerHTML =
+        '<div class="sim-step-row pending">⏳ ① 本地成片规格校验中…</div>' +
+        '<div class="sim-step-row pending">⏳ ② 模拟推送千川素材库（等待中）</div>' +
+        '<div class="sim-step-row pending">⏳ ③ 模拟生成草稿计划（等待中）</div>';
+    }
+
+    try {
+      const res = await api('/api/remix/simulate-qianchuan-upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          batchId,
+          mp4,
+          videoName,
+          accountId,
+          accountName,
+          objective,
+          dailyBudget,
+          targetRoi,
+          planName,
+        }),
+      });
+      const steps = res.steps || [];
+      if (stepsBox) {
+        stepsBox.innerHTML = steps.map(s =>
+          '<div class="sim-step-row done"><span>✅</span><div><b>' + esc(s.title) + '</b><div class="muted" style="font-size:11.5px">' + esc(s.detail) + '</div></div></div>'
+        ).join('');
+      }
+      const rec = res.record || {};
+      if (receiptBox) {
+        receiptBox.innerHTML =
+          '<div><b>🎉 沙箱模拟投放完成（0 次线上接口调用）</b></div>' +
+          '<div>模拟回执 ID：<code>' + esc(res.receiptId || rec.receiptId) + '</code> · 模拟素材 ID：<code>' + esc(rec.simMaterialId || '-') + '</code> · 模拟计划 ID：<code>' + esc(rec.simPlanId || '-') + '</code></div>' +
+          '<div class="muted" style="margin-top:3px">🛡️ ' + esc(res.safetyNotice || '沙箱模拟 · 不会改动真实千川素材与计划') + ' · 已持久化至本地 data/qc_sim_launches.json</div>';
+      }
+      renderSimHistory(res.history || []);
+      if ($('simPlanName')) $('simPlanName').value = makeSimPlanName();
+      toast('🚀 沙箱模拟投放完成 · 回执 ' + (res.receiptId || ''), 5000);
+    } catch (err) {
+      if (stepsBox) stepsBox.innerHTML = '<div class="sim-step-row" style="color:#dc2626">❌ 模拟投放失败：' + esc(err.message) + '</div>';
+      toast('模拟投放失败：' + err.message, 5000);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = oldText;
+    }
+  });
+
+  document.addEventListener('workbench:view', (e) => {
+    if (e.detail === 'remix') loadSimLaunches();
+  });
+  loadSimLaunches();
+})();
+
+// ---------------- 11. 脑洞片场（Gentelella 控制舱 + OpenFilm 五步专业动画演播台） ----------------
+(() => {
+  const FIELDS = [
+    ['创意概念', 'concept', '💡'],
+    ['视觉风格', 'visualStyle', '🎨'],
+    ['角色设定', 'characters', '🧑'],
+    ['场景道具', 'scenes', '🏛️'],
+    ['镜头语言', 'camera', '🎥'],
+    ['字幕花字', 'captions', '✨'],
+    ['声音设计', 'sound', '🔊'],
+    ['负面提示词', 'negative', '🚫'],
+  ];
+  const TEMPLATE_META = {
+    black_gold_fable: { name: '黑金寓言', sub: '高对比鎏金', colors: ['#08090C', '#D4AF37', '#8C6A1F'] },
+    flat_2d: { name: '2D 扁平卡点', sub: '明快拼色', colors: ['#111827', '#38BDF8', '#F472B6'] },
+    data_viz: { name: '数据可视化', sub: '柱状 / 折线', colors: ['#0A0F1E', '#22D3EE', '#F43F5E'] },
+    minimal_grid: { name: '极简网格', sub: '杂志留白', colors: ['#F5F3EE', '#111827', '#DC2626'] },
+    cyber_neon: { name: '赛博霓虹', sub: '扫描线故障', colors: ['#060714', '#00F0FF', '#FF2E93'] },
+    editorial_collage: { name: '杂志拼贴', sub: '撕纸色块', colors: ['#F0EAD6', '#E63946', '#1D3557'] },
+    retro_film: { name: '胶片复古', sub: '暗角颗粒', colors: ['#1C1410', '#E9B872', '#9C6644'] },
+    ink_wash: { name: '国潮水墨', sub: '留白朱砂', colors: ['#F4F1E8', '#B5342F', '#2B2B2B'] },
+  };
+  const MOTIONS = ['push', 'pull', 'pan', 'whip', 'pulse', 'shake', 'drift', 'impact'];
+  const TRANSITIONS = ['cut', 'fade', 'wipeleft', 'slideleft', 'flash', 'iris'];
+
+  const A = {
+    project: null,
+    projects: [],
+    voices: [],
+    templates: Object.keys(TEMPLATE_META),
+    deps: null,
+    step: 1,
+    mode: 'original',
+    selectedShotIdx: null,
+    slideIdx: 0,
+    lbIdx: 0,
+    selectedVoiceId: '',
+    flow: 'director',
+    projectQuery: '',
+    producingJob: null,
+    get currentId() { return this.project?.id || ''; },
+  };
+  const a$ = (id) => document.getElementById(id);
+
+  function setFlow(flow) {
+    A.flow = flow === 'advanced' ? 'advanced' : 'director';
+    const root = a$('view-aigc');
+    root?.classList.toggle('aigc-mode-director', A.flow === 'director');
+    root?.classList.toggle('aigc-mode-advanced', A.flow === 'advanced');
+    const btn = a$('aigcToggleAdvanced');
+    if (btn) btn.textContent = A.flow === 'director' ? '⚙️ 高级五步' : '🎯 导演模式';
+    if (A.flow === 'director') {
+      setStep(1);
+      setDirectorStep(A.project ? (A.project.awaitScriptApproval ? 2 : 3) : 1);
+    }
+    if (A.project) aigcRenderReview(A.project);
+  }
+
+  function setDirectorStep(n) {
+    const step = Math.min(3, Math.max(1, Number(n) || 1));
+    document.querySelectorAll('#aigcDirectorNav [data-dir-step]').forEach(btn => {
+      const s = Number(btn.dataset.dirStep);
+      btn.classList.toggle('active', s === step);
+      btn.classList.toggle('is-done', s < step);
+    });
+  }
+
+  function setStep(stepNum) {
+    const n = Math.min(5, Math.max(1, Number(stepNum) || 1));
+    A.step = n;
+    document.querySelectorAll('#aigcStepper [data-aigc-step]').forEach(btn => {
+      btn.classList.toggle('active', Number(btn.dataset.aigcStep) === n);
+    });
+    document.querySelectorAll('#view-aigc [data-aigc-pane]').forEach(pane => {
+      pane.classList.toggle('active', Number(pane.dataset.aigcPane) === n);
+    });
+  }
+
+  function setMode(mode) {
+    A.mode = mode === 'replicate' ? 'replicate' : 'original';
+    document.querySelectorAll('#aigcModeSeg [data-aigc-mode]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.aigcMode === A.mode);
+    });
+    a$('aigcCardOriginal')?.classList.toggle('is-focus', A.mode === 'original');
+    a$('aigcCardReplicate')?.classList.toggle('is-focus', A.mode === 'replicate');
+  }
+
+  function syncAspectUI(aspect) {
+    const val = aspect === '9:16' ? '9:16' : '16:9';
+    if (a$('aigcAspect')) a$('aigcAspect').value = val;
+    document.querySelectorAll('#aigcAspectCards [data-aspect]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.aspect === val);
+    });
+    if (a$('aigcKpiAspect')) a$('aigcKpiAspect').textContent = val;
+  }
+
+  function renderTemplateCards(activeKey) {
+    const select = a$('aigcTemplate');
+    const grid = a$('aigcTemplateCards');
+    const keys = Array.isArray(A.templates) && A.templates.length ? A.templates : Object.keys(TEMPLATE_META);
+    if (select) {
+      select.innerHTML = keys.map(k => {
+        const meta = TEMPLATE_META[k] || { name: k, sub: '2D 模板' };
+        return `<option value="${esc(k)}">${esc(meta.name)}（${esc(meta.sub)}）</option>`;
+      }).join('');
+      if (activeKey && keys.includes(activeKey)) select.value = activeKey;
+    }
+    const cur = activeKey || select?.value || 'black_gold_fable';
+    if (grid) {
+      grid.innerHTML = keys.map(k => {
+        const meta = TEMPLATE_META[k] || { name: k, sub: '2D 模板', colors: ['#111827', '#3b82f6', '#64748b'] };
+        return `<button type="button" class="aigc-tpl-card ${cur === k ? 'active' : ''}" data-tpl-key="${esc(k)}">
+          <div class="aigc-tpl-swatches">${meta.colors.map(c => `<span class="aigc-swatch-dot" style="background:${c}"></span>`).join('')}</div>
+          <b>${esc(meta.name)}</b>
+          <small>${esc(meta.sub)}</small>
+        </button>`;
+      }).join('');
+    }
+    const meta = TEMPLATE_META[cur] || { name: cur };
+    if (a$('aigcSummaryTplChip')) a$('aigcSummaryTplChip').textContent = meta.name;
+  }
+
+  function aigcRenderPackage(pkg = {}) {
+    const box = a$('aigcPackageGrid');
+    if (!box) return;
+    box.innerHTML = FIELDS.map(([cn, en, ico]) => {
+      const val = pkg[en] || '';
+      return `<div class="aigc-pkg-card">
+        <div class="aigc-pkg-head">
+          <span class="aigc-pkg-title"><span class="aigc-pkg-ico">${ico}</span>${cn}</span>
+          <span class="aigc-pkg-count" data-pkg-cnt="${en}">${val.length} 字</span>
+        </div>
+        <textarea class="aigc-pkg-input" rows="2" data-aigc-pkg="${en}" placeholder="输入${cn}…">${esc(val)}</textarea>
+      </div>`;
+    }).join('');
+  }
+
+  function aigcReadPackage() {
+    const pkg = {};
+    a$('aigcPackageGrid')?.querySelectorAll('[data-aigc-pkg]').forEach(el => { pkg[el.dataset.aigcPkg] = el.value.trim(); });
+    return pkg;
+  }
+
+  function aigcRenderTimeline(items = []) {
+    const body = a$('aigcTimelineBody');
+    if (!body) return;
+    if (!items.length) {
+      body.innerHTML = '<tr><td colspan="10" class="muted" style="text-align:center;padding:18px">暂无分镜/字幕行，点击「＋ 加镜头」开始编排</td></tr>';
+      return;
+    }
+    body.innerHTML = items.map((el, i) => {
+      const motionVal = (el.params || {}).motion || 'push';
+      const transVal = (el.params || {}).transition || 'cut';
+      const mList = MOTIONS.includes(motionVal) ? MOTIONS : [...MOTIONS, motionVal];
+      const tList = TRANSITIONS.includes(transVal) ? TRANSITIONS : [...TRANSITIONS, transVal];
+      return `<tr data-aigc-row="${i}">
+        <td><span class="aigc-row-badge">#${String(i + 1).padStart(2, '0')}</span></td>
+        <td><select class="select small" data-f="type"><option value="shot" ${el.type === 'shot' ? 'selected' : ''}>镜头</option><option value="subtitle" ${el.type === 'subtitle' ? 'selected' : ''}>字幕</option><option value="sfx" ${el.type === 'sfx' ? 'selected' : ''}>音效</option><option value="visual" ${el.type === 'visual' ? 'selected' : ''}>画面</option></select></td>
+        <td><input class="input small" type="number" step="0.05" data-f="start" value="${Number(el.start || 0)}" style="width:66px"></td>
+        <td><input class="input small" type="number" step="0.05" data-f="end" value="${Number(el.end || 0)}" style="width:66px"></td>
+        <td><input class="input small" data-f="text" value="${esc(el.text || '')}" style="min-width:170px"></td>
+        <td><input class="input small" data-f="caption" value="${esc(el.caption || '')}" style="min-width:130px"></td>
+        <td><input class="input small" data-f="template" value="${esc(el.template || '')}" style="width:108px"></td>
+        <td><select class="select small" data-f="motion">${mList.map(m => `<option value="${esc(m)}" ${motionVal === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></td>
+        <td><select class="select small" data-f="transition">${tList.map(t => `<option value="${esc(t)}" ${transVal === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></td>
+        <td><div class="row-gap" style="flex-wrap:nowrap;gap:4px"><button type="button" class="btn small" data-aigc-redraw="${i + 1}" title="单镜重绘">重绘</button><button type="button" class="btn small danger" data-aigc-del="${i}" title="删除本行">✕</button></div></td>
+      </tr>`;
+    }).join('');
+  }
+
+  function aigcReadTimeline() {
+    const rows = [...(a$('aigcTimelineBody')?.querySelectorAll('tr[data-aigc-row]') || [])];
+    return rows.map((tr, i) => {
+      const get = (f) => tr.querySelector(`[data-f="${f}"]`)?.value || '';
+      const old = A.project?.timeline?.[i]?.params || {};
+      return {
+        id: `el_${String(i + 1).padStart(2, '0')}`,
+        type: get('type') || 'shot',
+        start: Number(get('start') || 0),
+        end: Number(get('end') || 0),
+        text: get('text'),
+        caption: get('caption'),
+        template: get('template'),
+        params: { ...old, motion: get('motion') || 'push', transition: get('transition') || 'cut', seed: i + 1 },
+      };
+    });
+  }
+
+  function aigcReadGlobal() {
+    const aspect = a$('aigcAspect')?.value || '16:9';
+    return {
+      aspect,
+      width: aspect === '9:16' ? 720 : 1280,
+      height: aspect === '9:16' ? 1280 : 720,
+      duration: Number(a$('aigcDuration')?.value || 12),
+      fps: Number(a$('aigcFps')?.value || 30),
+      template: a$('aigcTemplate')?.value || 'black_gold_fable',
+      style: a$('aigcStyle')?.value || '',
+      palette: a$('aigcPalette')?.value || '',
+      bgm: a$('aigcBgm')?.value || '',
+      voice: a$('aigcVoiceName')?.value || 'zh-CN-YunyangNeural',
+      subtitleStyle: a$('aigcSubtitleStyle')?.value || '',
+      narration: a$('aigcNarrationText')?.value || '',
+    };
+  }
+
+  function renderMultiTrack(p) {
+    const box = a$('aigcMultiTrack');
+    if (!box) return;
+    const tl = p?.timeline || [];
+    const shots = tl.filter(e => e.type === 'shot' || e.type === 'visual');
+    const subs = tl.filter(e => e.type === 'subtitle');
+    const maxEnd = Math.max(
+      Number(p?.settings?.duration || 0),
+      ...tl.map(e => Number(e.end || 0)),
+      1
+    );
+    if (a$('aigcTrackSummary')) {
+      a$('aigcTrackSummary').textContent = `${shots.length} 镜 · ${subs.length} 字幕 · ${maxEnd.toFixed(1)}s`;
+    }
+    const tickCount = 6;
+    const ticks = Array.from({ length: tickCount + 1 }, (_, i) => {
+      const pct = (i / tickCount) * 100;
+      const sec = (maxEnd * i / tickCount).toFixed(1);
+      return `<span class="aigc-mt-tick" style="left:${pct}%">${sec}s</span>`;
+    }).join('');
+
+    const shotClips = shots.map((sh, i) => {
+      const st = Math.max(0, Number(sh.start || 0));
+      const en = Math.max(st + 0.1, Number(sh.end || st + 1));
+      const left = (st / maxEnd) * 100;
+      const width = Math.max(2.2, ((en - st) / maxEnd) * 100);
+      const sel = A.selectedShotIdx === i ? 'is-selected' : '';
+      return `<button type="button" class="aigc-mt-clip shot ${i % 2 ? 'alt' : ''} ${sel}" data-mt-shot="${i}" style="left:${left.toFixed(2)}%;width:${Math.min(100 - left, width).toFixed(2)}%" title="SHOT #${String(i + 1).padStart(2, '0')} (${st.toFixed(2)}s - ${en.toFixed(2)}s) ${esc(sh.text || '')}">#${String(i + 1).padStart(2, '0')}</button>`;
+    }).join('');
+
+    const subClips = subs.map((sb, i) => {
+      const st = Math.max(0, Number(sb.start || 0));
+      const en = Math.max(st + 0.1, Number(sb.end || st + 1));
+      const left = (st / maxEnd) * 100;
+      const width = Math.max(2, ((en - st) / maxEnd) * 100);
+      return `<div class="aigc-mt-clip sub" style="left:${left.toFixed(2)}%;width:${Math.min(100 - left, width).toFixed(2)}%" title="${st.toFixed(2)}s-${en.toFixed(2)}s ${esc(sb.text || sb.caption || '')}">${esc(sb.text || sb.caption || `字幕 ${i + 1}`)}</div>`;
+    }).join('');
+
+    const beatPins = shots.slice(1).map(sh => {
+      const pct = (Math.max(0, Number(sh.start || 0)) / maxEnd) * 100;
+      return `<span class="aigc-mt-beat-pin" style="left:${pct.toFixed(2)}%" title="强拍切点 ${Number(sh.start || 0).toFixed(2)}s"></span>`;
+    }).join('');
+
+    box.innerHTML = `
+      <div class="aigc-mt-ruler">${ticks}</div>
+      <div class="aigc-mt-row">
+        <span class="aigc-mt-label">🎬 画面分镜</span>
+        <div class="aigc-mt-lane">${shotClips || '<span class="muted" style="font-size:11px;padding:6px 10px;display:inline-block">暂无分镜轨道</span>'}</div>
+      </div>
+      <div class="aigc-mt-row">
+        <span class="aigc-mt-label">💬 旁白字幕</span>
+        <div class="aigc-mt-lane">${subClips || '<span class="muted" style="font-size:11px;padding:6px 10px;display:inline-block">Step 04 生成旁白后自动写入 Whisper 字幕轨</span>'}</div>
+      </div>
+      <div class="aigc-mt-row">
+        <span class="aigc-mt-label">🎵 强拍锚点</span>
+        <div class="aigc-mt-lane bgm"><div class="aigc-mt-bgm-wave"></div>${beatPins}</div>
+      </div>`;
+  }
+
+  function renderShotInspector() {
+    const box = a$('aigcShotInspector');
+    if (!box || !A.project) return;
+    const shots = (A.project.timeline || []).filter(e => e.type === 'shot' || e.type === 'visual');
+    if (A.selectedShotIdx == null || !shots[A.selectedShotIdx]) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+    const idx = A.selectedShotIdx;
+    const sh = shots[idx];
+    const motionVal = (sh.params || {}).motion || 'push';
+    const transVal = (sh.params || {}).transition || 'cut';
+    const mList = MOTIONS.includes(motionVal) ? MOTIONS : [...MOTIONS, motionVal];
+    const tList = TRANSITIONS.includes(transVal) ? TRANSITIONS : [...TRANSITIONS, transVal];
+    box.hidden = false;
+    box.innerHTML = `
+      <div class="aigc-ins-head">
+        <b>🎯 正在精调 · SHOT #${String(idx + 1).padStart(2, '0')}（${Number(sh.start || 0).toFixed(2)}s – ${Number(sh.end || 0).toFixed(2)}s）</b>
+        <div class="row-gap">
+          <button type="button" class="btn small primary" id="aigcInsSaveRedraw">💾 保存并重绘本镜</button>
+          <button type="button" class="btn small ghost" id="aigcInsClose">收起</button>
+        </div>
+      </div>
+      <div class="aigc-ins-grid">
+        <label class="aigc-field" style="grid-column:span 2"><span>画面 / 旁白内容</span><input class="input small" id="aigcInsText" value="${esc(sh.text || '')}"></label>
+        <label class="aigc-field" style="grid-column:span 2"><span>字幕花字</span><input class="input small" id="aigcInsCap" value="${esc(sh.caption || '')}"></label>
+        <label class="aigc-field"><span>起始(s)</span><input class="input small" type="number" step="0.05" id="aigcInsStart" value="${Number(sh.start || 0)}"></label>
+        <label class="aigc-field"><span>结束(s)</span><input class="input small" type="number" step="0.05" id="aigcInsEnd" value="${Number(sh.end || 0)}"></label>
+        <label class="aigc-field"><span>运镜方式</span><select class="select small" id="aigcInsMotion">${mList.map(m => `<option value="${esc(m)}" ${motionVal === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></label>
+        <label class="aigc-field"><span>转场效果</span><select class="select small" id="aigcInsTrans">${tList.map(t => `<option value="${esc(t)}" ${transVal === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+      </div>`;
+    a$('aigcInsClose')?.addEventListener('click', () => {
+      A.selectedShotIdx = null;
+      highlightSelectedShot();
+      renderShotInspector();
+    });
+    a$('aigcInsSaveRedraw')?.addEventListener('click', async () => {
+      sh.text = a$('aigcInsText')?.value || '';
+      sh.caption = a$('aigcInsCap')?.value || '';
+      sh.start = Number(a$('aigcInsStart')?.value || 0);
+      sh.end = Number(a$('aigcInsEnd')?.value || 0);
+      sh.params = { ...(sh.params || {}), motion: a$('aigcInsMotion')?.value || 'push', transition: a$('aigcInsTrans')?.value || 'cut' };
+      aigcRenderTimeline(A.project.timeline || []);
+      await aigcSaveProject({ timeline: A.project.timeline });
+      await triggerSingleRedraw(idx + 1, sh);
+    });
+  }
+
+  function highlightSelectedShot() {
+    document.querySelectorAll('#aigcMultiTrack [data-mt-shot]').forEach(el => {
+      el.classList.toggle('is-selected', Number(el.dataset.mtShot) === A.selectedShotIdx);
+    });
+    document.querySelectorAll('#aigcStoryboardWall .aigc-shot').forEach((el, i) => {
+      el.classList.toggle('is-selected', i === A.selectedShotIdx);
+    });
+  }
+
+  function renderMonitor(p) {
+    const prev = a$('aigcRenderPreview');
+    if (!prev) return;
+    const isPortrait = (p?.settings?.aspect || '16:9') === '9:16';
+    const vpClass = isPortrait ? 'aigc-viewport is-portrait' : 'aigc-viewport is-landscape';
+    const dlBtn = a$('aigcDownloadMp4');
+    const modeBadge = a$('aigcMonitorMode');
+    const frames = p?.storyboard || [];
+
+    if (p?.render?.url) {
+      if (modeBadge) { modeBadge.textContent = '成片已就绪'; modeBadge.className = 'aigc-monitor-badge live'; }
+      if (dlBtn) { dlBtn.hidden = false; dlBtn.href = p.render.url; dlBtn.download = `${p.id || 'aigc'}_2d.mp4`; }
+      const streams = p.render.ffprobe?.streams || [];
+      const vStream = streams.find(s => s.codec_type === 'video');
+      const aStream = streams.find(s => s.codec_type === 'audio');
+      const chips = [];
+      if (vStream) {
+        if (vStream.codec_name) chips.push(String(vStream.codec_name).toUpperCase());
+        if (vStream.width && vStream.height) chips.push(`${vStream.width}×${vStream.height}`);
+        if (vStream.r_frame_rate) {
+          const [n, d] = String(vStream.r_frame_rate).split('/').map(Number);
+          chips.push(`${d ? Math.round(n / d) : vStream.r_frame_rate} fps`);
+        }
+      }
+      if (aStream) {
+        if (aStream.codec_name) chips.push(String(aStream.codec_name).toUpperCase());
+        if (aStream.sample_rate) chips.push(`${(Number(aStream.sample_rate) / 1000).toFixed(1)}kHz`);
+        if (aStream.channels) chips.push(`${aStream.channels}ch`);
+      }
+      prev.innerHTML = `
+        <div class="${vpClass}">
+          <video controls preload="metadata" src="${esc(p.render.url)}"></video>
+        </div>
+        ${chips.length ? `<div class="aigc-media-specs">${chips.map(c => `<span>${esc(c)}</span>`).join('')}</div>` : ''}`;
+      return;
+    }
+
+    if (dlBtn) dlBtn.hidden = true;
+    if (frames.length) {
+      if (modeBadge) { modeBadge.textContent = `分镜轮播 · ${frames.length} 镜`; modeBadge.className = 'aigc-monitor-badge'; }
+      A.slideIdx = ((A.slideIdx % frames.length) + frames.length) % frames.length;
+      const cur = frames[A.slideIdx];
+      prev.innerHTML = `
+        <div class="${vpClass}">
+          <img src="${esc(cur.url)}" alt="SHOT ${cur.index}" data-lb-open="${A.slideIdx}" style="cursor:zoom-in">
+          <span class="aigc-shot-num">#${String(cur.index).padStart(2, '0')}</span>
+          <span class="aigc-shot-tc">${Number(cur.start || 0).toFixed(2)}s – ${Number(cur.end || 0).toFixed(2)}s</span>
+        </div>
+        <div class="aigc-slide-controls">
+          <button type="button" class="btn small" id="aigcSlidePrev">← 上一镜</button>
+          <span>第 ${A.slideIdx + 1} / ${frames.length} 镜</span>
+          <button type="button" class="btn small" id="aigcSlideNext">下一镜 →</button>
+        </div>
+        <div class="aigc-slide-caption">${esc(cur.text || cur.caption || '点击大图可进入高清审片灯箱')}</div>`;
+      a$('aigcSlidePrev')?.addEventListener('click', () => { A.slideIdx -= 1; renderMonitor(A.project); });
+      a$('aigcSlideNext')?.addEventListener('click', () => { A.slideIdx += 1; renderMonitor(A.project); });
+      return;
+    }
+
+    if (modeBadge) { modeBadge.textContent = '待预演'; modeBadge.className = 'aigc-monitor-badge'; }
+    prev.innerHTML = `
+      <div class="${vpClass}">
+        <div class="aigc-empty-stage">
+          <span>🎬</span>
+          <b>演播预览区就绪</b>
+          <small>在左侧完成「分镜预演」或「2D 渲染」后，<br>成片播放器与分镜轮播将在此实时呈现</small>
+        </div>
+      </div>`;
+  }
+
+  function updateStepperBadges(p) {
+    if (!p) return;
+    const hasPkg = !!(p.package && Object.values(p.package).some(Boolean));
+    const gate = !!p.awaitScriptApproval;
+    const approved = p.scriptApproval?.status === 'approved';
+    const hasWall = (p.storyboard || []).length > 0;
+    const hasAudio = !!p.narration?.url;
+    const hasRender = !!p.render?.url;
+
+    const states = {
+      1: { done: hasPkg, locked: false },
+      2: { done: approved || ((p.timeline || []).length > 0 && !gate), locked: false },
+      3: { done: hasWall, locked: gate },
+      4: { done: hasAudio, locked: false },
+      5: { done: hasRender, locked: gate },
+    };
+    document.querySelectorAll('#aigcStepper [data-aigc-step]').forEach(btn => {
+      const s = Number(btn.dataset.aigcStep);
+      const st = states[s] || {};
+      btn.classList.toggle('is-done', !!st.done);
+      btn.classList.toggle('is-locked', !!st.locked);
+      const badge = btn.querySelector('[data-step-badge]');
+      if (badge) {
+        if (st.locked) badge.textContent = '🔒';
+        else if (st.done) badge.textContent = '✓';
+        else badge.textContent = String(s).padStart(2, '0');
+      }
+    });
+  }
+
+  function openLightbox(idx) {
+    const frames = A.project?.storyboard || [];
+    if (!frames.length) return;
+    A.lbIdx = ((idx % frames.length) + frames.length) % frames.length;
+    const f = frames[A.lbIdx];
+    if (a$('aigcLbTitle')) a$('aigcLbTitle').textContent = `SHOT #${String(f.index).padStart(2, '0')}（${A.lbIdx + 1} / ${frames.length}）`;
+    if (a$('aigcLbTime')) a$('aigcLbTime').textContent = `${Number(f.start || 0).toFixed(2)}s – ${Number(f.end || 0).toFixed(2)}s`;
+    if (a$('aigcLbImg')) a$('aigcLbImg').src = f.url;
+    if (a$('aigcLbText')) a$('aigcLbText').textContent = f.text || '—';
+    if (a$('aigcLbCap')) a$('aigcLbCap').textContent = f.caption ? `字幕花字：${f.caption}` : '';
+    if (a$('aigcLightbox')) a$('aigcLightbox').hidden = false;
+  }
+
+  function closeLightbox() {
+    if (a$('aigcLightbox')) a$('aigcLightbox').hidden = true;
+  }
+
+  function aigcRenderProject(p) {
+    A.project = p;
+    if (!p) return;
+    if (a$('aigcIdea')) a$('aigcIdea').value = p.idea || '';
+    aigcRenderPackage(p.package || {});
+
+    const s = p.settings || {};
+    syncAspectUI(s.aspect || '16:9');
+    if (a$('aigcDuration')) a$('aigcDuration').value = s.duration ?? 12;
+    if (a$('aigcFps')) a$('aigcFps').value = s.fps ?? 30;
+    renderTemplateCards(s.template || 'black_gold_fable');
+    if (a$('aigcStyle')) a$('aigcStyle').value = s.style || '';
+    if (a$('aigcPalette')) a$('aigcPalette').value = s.palette || '';
+    if (a$('aigcBgm')) a$('aigcBgm').value = s.bgm || '';
+    if (a$('aigcVoiceName')) a$('aigcVoiceName').value = s.voice || 'zh-CN-YunyangNeural';
+    if (a$('aigcSubtitleStyle')) a$('aigcSubtitleStyle').value = s.subtitleStyle || '';
+    if (a$('aigcNarrationText')) a$('aigcNarrationText').value = s.narration || '';
+    if (a$('aigcDuckingReadonly')) a$('aigcDuckingReadonly').value = `${s.duckingDb ?? -9} dB / ${s.duckingFade ?? 0.18}s`;
+
+    setMode(p.beatSync ? 'replicate' : 'original');
+    aigcRenderTimeline(p.timeline || []);
+
+    // 分镜墙
+    const frames = p.storyboard || [];
+    const wall = a$('aigcStoryboardWall');
+    if (wall) {
+      wall.classList.toggle('is-portrait', (s.aspect || '16:9') === '9:16');
+      wall.innerHTML = frames.length ? frames.map((f, idx) => `
+        <article class="aigc-shot ${A.selectedShotIdx === idx ? 'is-selected' : ''}" data-shot-card="${idx}">
+          <div class="aigc-shot-thumb" data-lb-open="${idx}">
+            <img src="${esc(f.url)}" alt="SHOT ${f.index}" loading="lazy">
+            <span class="aigc-shot-num">#${String(f.index).padStart(2, '0')}</span>
+            <span class="aigc-shot-tc">${Number(f.start || 0).toFixed(2)}s – ${Number(f.end || 0).toFixed(2)}s</span>
+          </div>
+          <div class="aigc-shot-body">
+            <div class="aigc-shot-desc" title="${esc(f.text || '')}">${esc(f.text || f.caption || '—')}</div>
+            <div class="aigc-shot-actions">
+              <button type="button" class="btn small ghost" data-lb-open="${idx}">🔍 大图预览</button>
+              <button type="button" class="btn small" data-aigc-redraw="${f.index}">🔄 单镜重绘</button>
+            </div>
+          </div>
+        </article>`).join('') : '<div class="empty-box" style="grid-column:1/-1;text-align:center;padding:28px">尚未生成分镜图，点击右上角「🎨 生成 / 刷新分镜图」先预演每一镜画面。</div>';
+    }
+
+    const wallUrl = `/api/aigc/projects/${encodeURIComponent(p.id)}/wall`;
+    const link = a$('aigcWallLink');
+    if (link) { link.hidden = !frames.length; link.href = wallUrl; }
+    const asideLink = a$('aigcAsideWallLink');
+    if (asideLink) { asideLink.hidden = !frames.length; asideLink.href = wallUrl; }
+
+    // 脚本门禁横幅与审核列表
+    const gate = !!p.awaitScriptApproval;
+    const sa = p.scriptApproval || {};
+    const banner = a$('aigcGateBanner');
+    if (banner) {
+      banner.classList.toggle('is-locked', gate);
+      banner.classList.toggle('is-approved', !gate && sa.status === 'approved');
+    }
+    if (a$('aigcGateIcon')) a$('aigcGateIcon').textContent = gate ? '⚠️' : (sa.status === 'approved' ? '✅' : '✓');
+    if (a$('aigcGateTitle')) a$('aigcGateTitle').textContent = gate
+      ? '脚本待核对（分镜与渲染门禁生效）'
+      : (sa.status === 'approved' ? '脚本已定稿（已解锁分镜与成片渲染）' : '脚本状态：自由创作模式');
+    if (a$('aigcGateDesc')) a$('aigcGateDesc').textContent = gate
+      ? '请核对下方逐句旁白，确认无误后点击右侧按钮解除门禁并进入分镜预演'
+      : (sa.status === 'approved'
+        ? `已核对 ${(sa.lines || []).length} 句脚本${sa.approvedAt ? ' · 定稿于 ' + sa.approvedAt : ''}`
+        : '支持随时增删改时间轴镜头并直接生成分镜预演');
+    if (a$('aigcApproveScript')) a$('aigcApproveScript').hidden = !gate;
+    if (a$('aigcStep3LockNotice')) a$('aigcStep3LockNotice').hidden = !gate;
+
+    const rev = a$('aigcScriptReview');
+    if (rev) {
+      rev.hidden = !(gate || (sa.lines && sa.lines.length));
+      rev.innerHTML = (sa.lines || []).length
+        ? `<b>${gate ? '📋 待核对逐句脚本（共 ' + sa.lines.length + ' 句）' : '✅ 已定稿逐句脚本（共 ' + sa.lines.length + ' 句）'}</b>
+           <ol>${sa.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ol>`
+        : '';
+    }
+
+    // 强拍与复刻信息
+    const beat = a$('aigcBeatInfo');
+    if (beat) {
+      beat.textContent = p.beatSync
+        ? `强拍 ${p.beatSync.peakCount} 个 · ${p.beatSync.shotCount} 镜 · 最大卡点误差 ${Number(p.beatSync.maxCutError || 0).toFixed(2)}s · -9dB/0.18s Ducking`
+        : '出片前先逐镜审片，支持单镜重绘与高清灯箱大图预览';
+    }
+    if (a$('aigcBeatErrBadge')) {
+      if (p.beatSync) {
+        const err = Number(p.beatSync.maxCutError || 0);
+        a$('aigcBeatErrBadge').textContent = `实测最大误差 ${err.toFixed(2)}s ${err <= 0.05 ? '≤ 0.05s ✓' : ''}`;
+        a$('aigcBeatErrBadge').className = err <= 0.05 ? 'badge ok' : 'badge warn';
+      } else {
+        a$('aigcBeatErrBadge').textContent = '目标卡点误差 ≤ 0.05s';
+        a$('aigcBeatErrBadge').className = 'badge';
+      }
+    }
+
+    // Step 04 配音产物预览
+    const narBox = a$('aigcNarrationAudioBox');
+    if (narBox) {
+      if (p.narration?.url) {
+        narBox.hidden = false;
+        narBox.innerHTML = `
+          <div><b>🎧 已生成旁白混音</b> <span class="muted">${esc(p.narration.voiceName || '')} · ${(p.narration.subtitles || []).length} 条 Whisper 字幕</span></div>
+          <audio controls src="${esc(p.narration.url)}"></audio>`;
+      } else {
+        narBox.hidden = true;
+      }
+    }
+
+    // Step 05 规格标签
+    const specsBox = a$('aigcRenderSpecs');
+    if (specsBox) {
+      const resTxt = (s.aspect || '16:9') === '9:16' ? '720×1280 竖屏' : '1280×720 横屏';
+      const shotCount = (p.timeline || []).filter(e => e.type === 'shot' || e.type === 'visual').length;
+      specsBox.innerHTML = `<span>H.264 ${resTxt}</span><span>${s.fps || 30} fps</span><span>AAC 44.1kHz</span><span>${shotCount} 镜</span>`;
+    }
+
+    // 摘要 KPI & 标题
+    const shotTotal = frames.length || (p.timeline || []).filter(e => e.type === 'shot' || e.type === 'visual').length;
+    if (a$('aigcSummaryTitle')) a$('aigcSummaryTitle').textContent = p.name || p.idea || p.id;
+    if (a$('aigcStageHint')) a$('aigcStageHint').textContent = `阶段：${p.stage || 'package'} · ${p.id}`;
+    if (a$('aigcKpiDuration')) a$('aigcKpiDuration').textContent = `${Number(s.duration || 0).toFixed(1)}s`;
+    if (a$('aigcKpiShots')) a$('aigcKpiShots').textContent = `${shotTotal} 镜`;
+    if (a$('aigcKpiGate')) a$('aigcKpiGate').textContent = gate ? '待核对' : (sa.status === 'approved' ? '已定稿' : '自由');
+    if (a$('aigcSourceHint')) {
+      a$('aigcSourceHint').textContent = p.llmMeta?.model
+        ? `${p.llmMeta.model} · ${p.source === 'llm' ? 'LLM 在线' : '本地生成'}`
+        : '准备就绪';
+    }
+
+    // 折叠 JSON 快照（默认收起，不霸占主界面）
+    if (a$('aigcJsonSnapshot')) {
+      a$('aigcJsonSnapshot').textContent = JSON.stringify({
+        id: p.id, name: p.name, settings: p.settings, package: p.package, timeline: p.timeline,
+      }, null, 2);
+    }
+
+    // 同步内置音色选中态
+    document.querySelectorAll('#aigcBuiltinVoices [data-builtin-voice]').forEach(btn => {
+      btn.classList.toggle('active', !A.selectedVoiceId && btn.dataset.builtinVoice === (s.voice || 'zh-CN-YunyangNeural'));
+    });
+
+    renderMultiTrack(p);
+    renderShotInspector();
+    renderMonitor(p);
+    updateStepperBadges(p);
+    aigcRenderVoiceList();
+    aigcRenderReview(p);
+  }
+
+  function aigcRenderVoiceList() {
+    const box = a$('aigcVoiceList');
+    if (!box) return;
+    box.innerHTML = A.voices.length ? A.voices.map(v => {
+      const sel = A.selectedVoiceId === v.id ? 'is-selected' : '';
+      return `<div class="aigc-voice-card ${sel}" data-voice-id="${esc(v.id)}">
+        <div class="aigc-vc-head">
+          <b>${esc(v.name)}</b>
+          <span class="badge ${v.engine === 'f5-tts' ? 'ok' : 'blue'}">${v.engine === 'f5-tts' ? 'F5-TTS 克隆' : 'edge-tts 兜底'}</span>
+        </div>
+        <small>${esc(v.neuralVoice || 'zh-CN-YunyangNeural')}${v.duration ? ` · 参考时长 ${Number(v.duration).toFixed(1)}s` : ''}</small>
+        ${v.referencePath ? `<audio controls src="/api/aigc/file/voices/${encodeURIComponent(v.referencePath.split('/').pop())}"></audio>` : ''}
+      </div>`;
+    }).join('') : '<div class="muted" style="grid-column:1/-1;font-size:12px;padding:6px 0">暂无自定义克隆音色，当前将自动使用上方选中的内置神经旁白。</div>';
+  }
+
+  function aigcRenderJobs(jobs = []) {
+    const box = a$('aigcJobs');
+    if (a$('aigcJobsCount')) a$('aigcJobsCount').textContent = `${jobs.length} 条记录`;
+    if (!box) return;
+    box.innerHTML = jobs.slice(0, 12).map(j => {
+      const stClass = j.status === 'done' ? 'ok' : (j.status === 'failed' ? 'warn' : 'blue');
+      const errFull = j.error ? String(j.error) : '';
+      const errShort = errFull.length > 72 ? errFull.slice(0, 72) + '…' : errFull;
+      return `<div class="aigc-job-row">
+        <div class="aigc-job-left">
+          <span class="badge ${stClass}">${esc(j.status)} ${j.progress ?? 0}%</span>
+          <b>${esc(j.jobType || j.kind)}</b>
+          <span class="muted">${esc(j.message || '')}</span>
+          ${errFull ? `<span class="badge warn" title="${esc(errFull)}" style="max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">❌ ${esc(errShort)}</span>` : ''}
+        </div>
+        <code>${esc(j.id)}</code>
+      </div>`;
+    }).join('') || '<p class="muted">暂无渲染与生成任务记录</p>';
+  }
+
+  function aigcReviewSource(p) {
+    const shots = (p?.timeline || []).filter(e => e.type === 'shot' || e.type === 'visual');
+    const metas = (p?.scriptApproval || {}).shots || [];
+    return shots.map((sh, i) => {
+      const m = metas[i] || {};
+      return {
+        visual: sh.visual || m.visual || sh.text || '',
+        narration: sh.text || m.narration || '',
+        caption: sh.caption || m.caption || '',
+        shotType: sh.shotType || m.shotType || (sh.params || {}).tag || '中景',
+        motion: (sh.params || {}).motion || m.motion || 'push',
+        transition: (sh.params || {}).transition || m.transition || 'cut',
+        start: Number(sh.start || 0),
+        end: Number(sh.end || 0),
+        prompt: sh.prompt || m.prompt || '',
+      };
+    });
+  }
+
+  function aigcRenderReview(p) {
+    const card = a$('aigcReviewCard');
+    const prod = a$('aigcProductionCard');
+    if (!card || !prod || !p) return;
+    const sa = p.scriptApproval || {};
+    const pending = !!p.awaitScriptApproval || sa.status === 'pending';
+    const hasReview = pending || (Array.isArray(sa.lines) && sa.lines.length > 0) || !!p.autoMode;
+    card.hidden = !hasReview;
+    if (hasReview) {
+      const meta = p.settings || {};
+      const tplName = (TEMPLATE_META[meta.template] || {}).name || meta.template || '自动选择';
+      if (a$('aigcReviewSummary')) {
+        a$('aigcReviewSummary').textContent = `${sa.intentSummary || p.idea || ''} · 方向：${p.direction || sa.direction || '自定义'} · ${Number(meta.duration || 0).toFixed(1)}s · ${meta.aspect || '9:16'} · ${tplName} · ${meta.voice || '自动音色'}。核对下方逐镜画面、台词与花字后再开始制作。`;
+      }
+      if (a$('aigcReviewGateBadge')) {
+        a$('aigcReviewGateBadge').textContent = pending ? '🔒 待你确认' : '✅ 已定稿';
+        a$('aigcReviewGateBadge').className = pending ? 'badge warn' : 'badge ok';
+      }
+      const checks = a$('aigcIntentCheck');
+      if (checks) {
+        checks.innerHTML = [
+          `<span class="aigc-intent-chip">原意：${esc(sa.intentSummary || p.idea || '')}</span>`,
+          ...(sa.intentCheck || []).map(c => `<span class="aigc-intent-chip">${c.covered === false ? '⚠️' : '✓'} ${esc(c.point || '')}</span>`),
+        ].join('');
+      }
+      const rows = aigcReviewSource(p);
+      const body = a$('aigcReviewShots');
+      if (body) {
+        body.innerHTML = rows.map((r, i) => `
+          <tr data-ri="${i}">
+            <td><span class="aigc-row-badge">#${String(i + 1).padStart(2, '0')}</span>
+              <input type="hidden" data-rf="start" value="${r.start}"><input type="hidden" data-rf="end" value="${r.end}"></td>
+            <td class="muted">${Math.max(0, r.end - r.start).toFixed(2)}s</td>
+            <td data-col="shot">
+              <select class="select small" data-rf="shotType">${['特写', '近景', '中景', '全景', '分屏', '落版'].map(x => `<option value="${x}" ${r.shotType === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+              <select class="select small" data-rf="motion">${['push', 'pull', 'pan', 'whip', 'pulse', 'shake', 'drift'].map(x => `<option value="${x}" ${r.motion === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+              <select class="select small" data-rf="transition">${['cut', 'fade', 'wipeleft', 'slideleft', 'flash'].map(x => `<option value="${x}" ${r.transition === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+            </td>
+            <td data-col="visual"><textarea class="textarea small" rows="2" data-rf="visual">${esc(r.visual)}</textarea></td>
+            <td data-col="narration"><textarea class="textarea small" rows="2" data-rf="narration">${esc(r.narration)}</textarea></td>
+            <td data-col="caption"><textarea class="textarea small" rows="2" data-rf="caption">${esc(r.caption)}</textarea></td>
+            <td><button type="button" class="btn small" data-aigc-rewrite-shot="${i + 1}" title="让 AI 只重写这一镜">✨ AI 重写</button></td>
+          </tr>`).join('') || '<tr><td colspan="7" class="muted" style="text-align:center;padding:16px">暂无分镜，请重新润色</td></tr>';
+      }
+      if (a$('aigcApproveAndProduce')) a$('aigcApproveAndProduce').textContent = pending ? '✅ 确认脚本，开始全自动制作视频' : '🎬 重新确认并按定稿重做视频';
+    }
+    const showProd = !!(p.render?.url) || !!A.productionActive;
+    prod.hidden = !showProd;
+    if (showProd) {
+      const dl = a$('aigcProductionDownload');
+      const badge = a$('aigcProductionBadge');
+      const fill = a$('aigcProductionFill');
+      const desc = a$('aigcProductionDesc');
+      if (p.render?.url) {
+        if (badge) { badge.textContent = '✅ 成片已就绪'; badge.className = 'badge ok'; }
+        if (fill) fill.style.width = '100%';
+        if (dl) { dl.hidden = false; dl.href = p.render.url; dl.download = `${p.id}_2d.mp4`; }
+        const vs = (p.render.ffprobe?.streams || []).find(s => s.codec_type === 'video');
+        if (desc) desc.textContent = `成片完成 · ${vs?.width || '?'}×${vs?.height || '?'} · ${Number(p.render.result?.duration || 0).toFixed(1)}s · ${p.render.result?.shots || 0} 镜 · Audio-First 配音排轴`;
+      } else {
+        if (badge) { badge.textContent = '⏳ 全自动制作中'; badge.className = 'badge blue'; }
+        if (dl) dl.hidden = true;
+        if (desc) desc.textContent = 'Audio-First 逐句配音测时 → 反推精确时间轴 → 生成分镜画面 → 合成 MP4，无需再点下一步';
+      }
+    }
+  }
+
+  function aigcReadReviewPayload() {
+    const rows = [...(a$('aigcReviewShots')?.querySelectorAll('tr[data-ri]') || [])];
+    const shots = rows.map((tr, i) => {
+      const g = (f) => tr.querySelector(`[data-rf="${f}"]`)?.value || '';
+      return {
+        visual: g('visual').trim(), narration: g('narration').trim(), caption: g('caption').trim(),
+        shotType: g('shotType'), motion: g('motion'), transition: g('transition'),
+        start: Number(g('start') || 0), end: Number(g('end') || 0), weight: 1.0,
+        prompt: g('visual').trim(),
+      };
+    });
+    const first = (A.project?.timeline || []).filter(e => e.type === 'shot' || e.type === 'visual')[0] || {};
+    const tpl = first.template || A.project?.settings?.template || A.project?.template || 'black_gold_fable';
+    const timeline = shots.map((s, i) => ({
+      id: `el_${String(i + 1).padStart(2, '0')}`, type: 'shot',
+      start: s.start, end: s.end, text: s.narration, caption: s.caption,
+      visual: s.visual, prompt: s.prompt, shotType: s.shotType, asset: '', template: tpl,
+      params: { motion: s.motion, transition: s.transition, layout: 'wide', art: 'halo', tag: s.shotType, seed: i + 1 },
+    }));
+    return { timeline, shots, lines: shots.map(s => s.narration).filter(Boolean) };
+  }
+
+  function aigcShowLlmError(msg) {
+    const box = a$('aigcLlmError');
+    if (!box) return;
+    box.hidden = false;
+    box.innerHTML = `${esc(msg)}\n` +
+      '<a href="#" id="aigcGoApiConfig">→ 前往「API 配置中心」更换可用对话 LLM</a>';
+    a$('aigcGoApiConfig')?.addEventListener('click', (e) => { e.preventDefault(); switchView('api'); });
+  }
+
+  function aigcClearLlmError() {
+    const box = a$('aigcLlmError');
+    if (box) { box.hidden = true; box.innerHTML = ''; }
+  }
+
+  async function aigcDirectorGenerate() {
+    const theme = a$('aigcTheme')?.value.trim() || '';
+    const duration = Number(a$('aigcDurationTarget')?.value || 0);
+    const direction = a$('aigcDirection')?.value.trim() || '';
+    if (!theme || !duration || !direction) return toast('主题、目标时长、优化方向 3 项都要填写', 4000);
+    aigcClearLlmError();
+    const btn = a$('aigcDirectorGenerate');
+    if (btn) { btn.disabled = true; btn.textContent = '✨ AI 导演润色与逐镜写稿中…'; }
+    try {
+      const res = await api('/api/aigc/ideas/auto-direct', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ theme, duration, direction }),
+      });
+      A.selectedShotIdx = null;
+      A.slideIdx = 0;
+      A.project = res.project;
+      await aigcLoad(true);
+      setDirectorStep(2);
+      if (a$('aigcDirectorSource')) a$('aigcDirectorSource').textContent = `${res.llmMeta?.model || 'AI'} · 待核对`;
+      toast('✅ AI 已生成逐镜分镜与脚本，请核对后再制作视频', 4500);
+    } catch (err) {
+      aigcShowLlmError(err.message || String(err));
+      toast('AI 润色失败，已停止，未生成视频', 6000);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '✨ AI 润色并生成分镜核对单'; }
+    }
+  }
+
+  async function aigcApproveAndProduce() {
+    if (!A.currentId) return toast('请先生成分镜核对单');
+    const payload = aigcReadReviewPayload();
+    if (!payload.lines.length) return toast('核对单里没有台词，请先补充');
+    const btn = a$('aigcApproveAndProduce');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ 提交定稿并启动全自动流水线…'; }
+    try {
+      await api(`/api/aigc/projects/${encodeURIComponent(A.currentId)}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ timeline: payload.timeline, scriptApproval: { lines: payload.lines, shots: payload.shots } }),
+      });
+      const approved = await api(`/api/aigc/projects/${encodeURIComponent(A.currentId)}/script/approve`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}),
+      });
+      aigcRenderProject(approved.project);
+      setDirectorStep(3);
+      A.productionActive = true;
+      aigcRenderReview(approved.project);
+      const res = await api(`/api/aigc/projects/${encodeURIComponent(A.currentId)}/auto-produce`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}),
+      });
+      const fill = a$('aigcProductionFill');
+      const status = a$('aigcJobStatus');
+      for (let i = 0; i < 600; i++) {
+        const { job } = await api(`/api/aigc/jobs/${encodeURIComponent(res.jobId)}`);
+        const pct = Math.max(0, Math.min(100, Number(job.progress || 0)));
+        if (fill) fill.style.width = `${pct}%`;
+        if (status) status.textContent = `${job.jobType || '全自动制作'} · ${job.status} ${pct}%${job.message ? ' · ' + job.message : ''}`;
+        if (job.status === 'done' || job.status === 'failed') {
+          A.productionActive = false;
+          await aigcLoad(true);
+          if (job.status === 'failed') toast(`制作失败：${job.error || '未知错误'}`, 7000);
+          else toast('✅ 全自动成片完成，可在右侧监视器播放与下载', 4500);
+          return;
+        }
+        await new Promise(r => setTimeout(r, 1200));
+      }
+      A.productionActive = false;
+      toast('制作超时，请点击刷新查看任务状态', 6000);
+    } catch (err) {
+      A.productionActive = false;
+      if (String(err.message || '').includes('LLM')) aigcShowLlmError(err.message);
+      toast('制作启动失败：' + err.message, 6000);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '✅ 确认脚本，开始全自动制作视频'; }
+    }
+  }
+
+  function updateCapabilityPills(deps = {}) {
+    const setCap = (id, ok, warn) => {
+      const el = a$(id);
+      if (!el) return;
+      el.classList.remove('ok', 'warn');
+      if (ok) el.classList.add('ok');
+      else if (warn) el.classList.add('warn');
+    };
+    setCap('aigcCapWhisper', !!deps.whisperCpp?.available, true);
+    setCap('aigcCapTts', !!(deps.edgeTts?.available || deps.f5Tts?.available), true);
+    setCap('aigcCapRender', !!(deps.swiftRenderer?.available && deps.ffmpeg?.available), true);
+    if (a$('aigcWhisperSyncTag')) {
+      a$('aigcWhisperSyncTag').textContent = deps.whisperCpp?.available
+        ? 'Whisper 真实字级时间戳对齐 · 就绪'
+        : '字幕时间轴对齐（自动估算降级）';
+    }
+    if (a$('aigcDeps')) {
+      a$('aigcDeps').textContent = [
+        `• edge-tts 神经旁白：${deps.edgeTts?.available ? '在线 ✓' : '未就绪 ✗'}`,
+        `• whisper.cpp 字幕对齐：${deps.whisperCpp?.available ? '在线 ✓' : '降级模式'}`,
+        `• F5-TTS 声音克隆：${deps.f5Tts?.available ? '在线 ✓' : '未安装（edge-tts 兜底）'}`,
+        `• demucs 人声分离：${deps.demucs?.available ? '在线 ✓' : '未就绪'}`,
+        `• no_vocals.wav 纯伴奏：${deps.noVocalsBgm?.available ? '已就绪 ✓' : '未检测到'}`,
+        `• Swift 2D + FFmpeg：${deps.swiftRenderer?.available && deps.ffmpeg?.available ? '在线 ✓' : '异常'}`,
+      ].join('\n');
+    }
+  }
+
+  async function aigcLoad(silent = false) {
+    try {
+      const q = A.projectQuery ? `?q=${encodeURIComponent(A.projectQuery)}` : '';
+      const [h, pr, vo, jb] = await Promise.all([
+        api('/api/aigc/health'), api(`/api/aigc/projects${q}`),
+        api('/api/aigc/voices'), api('/api/aigc/jobs'),
+      ]);
+      A.deps = h.dependencies || {};
+      A.templates = Array.isArray(h.templates) ? h.templates : Object.keys(h.templates || TEMPLATE_META);
+      A.projects = pr.items || [];
+      A.voices = vo.items || [];
+      updateCapabilityPills(A.deps);
+      renderTemplateCards(A.project?.settings?.template);
+
+      const sel = a$('aigcProjectSelect');
+      if (sel) {
+        sel.innerHTML = A.projects.length
+          ? A.projects.map(p => `<option value="${esc(p.id)}">${esc(p.name || p.idea || p.id)}</option>`).join('')
+          : '<option value="">暂无项目 · 点击新建</option>';
+      }
+      const chosen = A.projects.find(p => p.id === A.currentId) || A.projects[0];
+      if (chosen) {
+        if (sel) sel.value = chosen.id;
+        const full = await api(`/api/aigc/projects/${encodeURIComponent(chosen.id)}`);
+        aigcRenderProject(full.project);
+      } else {
+        A.project = null;
+        if (A.flow === 'director') setDirectorStep(1);
+      }
+      aigcRenderJobs(jb.items || []);
+    } catch (err) {
+      if (!silent) toast('脑洞片场加载失败：' + err.message, 5000);
+    }
+  }
+
+  async function aigcPoll(jobId, label = '任务') {
+    const status = a$('aigcJobStatus');
+    const bar = a$('aigcProgressFill');
+    if (bar) bar.style.width = '12%';
+    for (let i = 0; i < 400; i++) {
+      const { job } = await api(`/api/aigc/jobs/${encodeURIComponent(jobId)}`);
+      const pct = Math.max(0, Math.min(100, Number(job.progress || 0)));
+      if (status) status.textContent = `${label} · ${job.status} ${pct}%${job.message ? ' · ' + job.message : ''}`;
+      if (bar) bar.style.width = `${pct}%`;
+      if (job.status === 'done' || job.status === 'failed') {
+        await aigcLoad(true);
+        if (bar) bar.style.width = job.status === 'done' ? '100%' : '0%';
+        if (job.status === 'failed') toast(`${label}失败：${job.error || '未知错误'}`, 6000);
+        else toast(`✅ ${label}完成`, 3000);
+        return job;
+      }
+      await new Promise(r => setTimeout(r, 1200));
+    }
+    toast(`${label}超时，请稍后刷新`, 5000);
+    return null;
+  }
+
+  async function aigcSaveProject(patch) {
+    if (!A.currentId) { toast('请先优化一句想法或新建项目'); return null; }
+    const { project } = await api(`/api/aigc/projects/${encodeURIComponent(A.currentId)}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch),
+    });
+    aigcRenderProject(project);
+    return project;
+  }
+
+  async function triggerSingleRedraw(idx, shotOverride = null) {
+    if (!A.currentId) return toast('请先选择项目');
+    const items = A.project?.timeline || aigcReadTimeline();
+    const shots = items.filter(x => x.type === 'shot' || x.type === 'visual');
+    const shot = shotOverride || shots[idx - 1] || items[idx - 1] || {};
+    try {
+      const res = await api(`/api/aigc/projects/${encodeURIComponent(A.currentId)}/storyboard`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          single: {
+            index: idx,
+            text: shot.text,
+            caption: shot.caption,
+            template: shot.template,
+            start: shot.start,
+            end: shot.end,
+          },
+        }),
+      });
+      await aigcPoll(res.jobId, `SHOT #${String(idx).padStart(2, '0')} 重绘`);
+    } catch (err) {
+      toast(err.message, 5000);
+    }
+  }
+
+  document.addEventListener('workbench:view', (e) => { if (e.detail === 'aigc') aigcLoad(true); });
+
+  // Stepper & 步进按钮
+  a$('aigcStepper')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-aigc-step]');
+    if (btn) setStep(btn.dataset.aigcStep);
+  });
+  a$('view-aigc')?.addEventListener('click', (e) => {
+    const goto = e.target.closest('[data-aigc-goto]');
+    if (goto) { setStep(goto.dataset.aigcGoto); return; }
+    const lbOpen = e.target.closest('[data-lb-open]');
+    if (lbOpen) { openLightbox(Number(lbOpen.dataset.lbOpen)); return; }
+    const redraw = e.target.closest('[data-aigc-redraw]');
+    if (redraw && !redraw.closest('#aigcTimelineBody')) {
+      triggerSingleRedraw(Number(redraw.dataset.aigcRedraw));
+      return;
+    }
+  });
+
+  // 创作模式胶囊切换
+  a$('aigcModeSeg')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-aigc-mode]');
+    if (!btn) return;
+    setMode(btn.dataset.aigcMode);
+    if (btn.dataset.aigcMode === 'replicate') {
+      toast('已切换「🎯 对标视频复刻」视角：可在 Step 05 一键生成 1:1 强拍卡点脚本', 3500);
+    }
+  });
+
+  // Step 01 脑洞公式胶囊
+  a$('aigcFormulaPills')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-formula]');
+    if (!btn) return;
+    document.querySelectorAll('#aigcFormulaPills .aigc-formula-pill').forEach(b => b.classList.toggle('active', b === btn));
+    if (a$('aigcIdea')) {
+      a$('aigcIdea').value = btn.dataset.formula;
+      a$('aigcIdea').focus();
+    }
+  });
+
+  // Step 01 实时字数统计
+  a$('aigcPackageGrid')?.addEventListener('input', (e) => {
+    const ta = e.target.closest('[data-aigc-pkg]');
+    if (!ta) return;
+    const cnt = a$('aigcPackageGrid')?.querySelector(`[data-pkg-cnt="${ta.dataset.aigcPkg}"]`);
+    if (cnt) cnt.textContent = `${ta.value.length} 字`;
+  });
+
+  // Step 02 可视化画幅 & 风格模板卡片
+  a$('aigcAspectCards')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-aspect]');
+    if (!btn) return;
+    syncAspectUI(btn.dataset.aspect);
+  });
+  a$('aigcTemplateCards')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-tpl-key]');
+    if (!btn) return;
+    renderTemplateCards(btn.dataset.tplKey);
+  });
+
+  // Step 03 多轨时间轴点击联动单镜精调
+  a$('aigcMultiTrack')?.addEventListener('click', (e) => {
+    const clip = e.target.closest('[data-mt-shot]');
+    if (!clip) return;
+    const idx = Number(clip.dataset.mtShot);
+    A.selectedShotIdx = A.selectedShotIdx === idx ? null : idx;
+    highlightSelectedShot();
+    renderShotInspector();
+  });
+
+  // Step 04 内置音色卡片 & 克隆音色库选中 & 拖拽音频
+  a$('aigcBuiltinVoices')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-builtin-voice]');
+    if (!btn) return;
+    A.selectedVoiceId = '';
+    if (a$('aigcProjectSelect')) a$('aigcProjectSelect').dataset.voiceId = '';
+    if (a$('aigcVoiceName')) a$('aigcVoiceName').value = btn.dataset.builtinVoice;
+    if (a$('aigcNeuralVoice')) a$('aigcNeuralVoice').value = btn.dataset.builtinVoice;
+    document.querySelectorAll('#aigcBuiltinVoices [data-builtin-voice]').forEach(b => b.classList.toggle('active', b === btn));
+    aigcRenderVoiceList();
+    toast(`已选用内置音色：${btn.dataset.builtinVoice}`);
+  });
+  a$('aigcVoiceList')?.addEventListener('click', (e) => {
+    if (e.target.closest('audio')) return;
+    const item = e.target.closest('[data-voice-id]');
+    if (!item) return;
+    A.selectedVoiceId = item.dataset.voiceId;
+    if (a$('aigcProjectSelect')) a$('aigcProjectSelect').dataset.voiceId = item.dataset.voiceId;
+    document.querySelectorAll('#aigcBuiltinVoices [data-builtin-voice]').forEach(b => b.classList.remove('active'));
+    aigcRenderVoiceList();
+    toast('已选中自定义音色，点击「生成旁白」将自动应用');
+  });
+  a$('aigcVoiceFile')?.addEventListener('change', (e) => {
+    const f = e.target.files?.[0];
+    if (a$('aigcVoiceFileLabel')) {
+      a$('aigcVoiceFileLabel').textContent = f
+        ? `已选择参考音频：${f.name}（${(f.size / 1024 / 1024).toFixed(2)} MB）`
+        : '拖拽或点击选择参考音频（wav / mp3 / m4a / flac，≤ 30MB）';
+    }
+  });
+  const vDrop = a$('aigcVoiceDropzone');
+  if (vDrop) {
+    vDrop.addEventListener('dragover', (e) => { e.preventDefault(); vDrop.classList.add('is-dragover'); });
+    vDrop.addEventListener('dragleave', () => vDrop.classList.remove('is-dragover'));
+    vDrop.addEventListener('drop', (e) => {
+      e.preventDefault();
+      vDrop.classList.remove('is-dragover');
+      const file = e.dataTransfer?.files?.[0];
+      if (file && a$('aigcVoiceFile')) {
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        a$('aigcVoiceFile').files = dt.files;
+        a$('aigcVoiceFile').dispatchEvent(new Event('change'));
+      }
+    });
+  }
+
+  // 灯箱事件
+  a$('aigcLbPrev')?.addEventListener('click', () => openLightbox(A.lbIdx - 1));
+  a$('aigcLbNext')?.addEventListener('click', () => openLightbox(A.lbIdx + 1));
+  a$('aigcLbClose')?.addEventListener('click', closeLightbox);
+  a$('aigcLightbox')?.addEventListener('click', (e) => { if (e.target === a$('aigcLightbox')) closeLightbox(); });
+  a$('aigcLbRedraw')?.addEventListener('click', async () => {
+    const f = (A.project?.storyboard || [])[A.lbIdx];
+    if (!f) return;
+    closeLightbox();
+    await triggerSingleRedraw(f.index);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (a$('aigcLightbox')?.hidden) return;
+    if (e.key === 'Escape') closeLightbox();
+    if (e.key === 'ArrowLeft') openLightbox(A.lbIdx - 1);
+    if (e.key === 'ArrowRight') openLightbox(A.lbIdx + 1);
+  });
+
+  // 既有核心业务按钮事件（100% 保持原接口与契约）
+  a$('aigcRefresh')?.addEventListener('click', () => aigcLoad());
+  a$('aigcAsideRefresh')?.addEventListener('click', () => aigcLoad());
+  a$('aigcProjectSelect')?.addEventListener('change', async (e) => {
+    if (!e.target.value) return;
+    A.selectedShotIdx = null;
+    A.slideIdx = 0;
+    const { project } = await api(`/api/aigc/projects/${encodeURIComponent(e.target.value)}`);
+    aigcRenderProject(project);
+  });
+  a$('aigcNewProject')?.addEventListener('click', async () => {
+    const name = prompt('新项目名称：', '脑洞片场新项目');
+    if (!name) return;
+    const { project } = await api('/api/aigc/projects', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, idea: name }),
+    });
+    A.project = project;
+    await aigcLoad(true);
+    setStep(1);
+    toast('✅ 已创建空白项目');
+  });
+  a$('aigcDuplicateProject')?.addEventListener('click', async () => {
+    if (!A.currentId) return toast('请先选择项目');
+    const { project } = await api(`/api/aigc/projects/${encodeURIComponent(A.currentId)}/duplicate`, { method: 'POST' });
+    A.project = project;
+    await aigcLoad(true);
+    toast('✅ 已复制项目变体');
+  });
+  a$('aigcOptimize')?.addEventListener('click', async (e) => {
+    const idea = a$('aigcIdea').value.trim();
+    if (!idea) return toast('请输入主题或想法');
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    const oldTxt = btn.textContent;
+    btn.textContent = '✨ AI 优化中…';
+    try {
+      const res = await api('/api/aigc/ideas/optimize', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idea }),
+      });
+      A.project = res.project;
+      await aigcLoad(true);
+      toast('✅ AI 创意包已生成并新建独立项目，可编辑后回写', 4500);
+    } catch (err) {
+      toast('优化失败：' + err.message, 5000);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = oldTxt;
+    }
+  });
+  a$('aigcSavePackage')?.addEventListener('click', async () => {
+    await aigcSaveProject({ package: aigcReadPackage() });
+    toast('✅ 8 维创意包已回写保存');
+  });
+  a$('aigcSaveGlobal')?.addEventListener('click', async () => {
+    await aigcSaveProject({ settings: aigcReadGlobal() });
+    toast('✅ 全局设定已保存');
+  });
+  a$('aigcSaveTimeline')?.addEventListener('click', async () => {
+    await aigcSaveProject({ timeline: aigcReadTimeline() });
+    toast('✅ 脚本与元素时间轴已保存');
+  });
+  a$('aigcAddElement')?.addEventListener('click', () => {
+    const items = aigcReadTimeline();
+    const last = items[items.length - 1]?.end || 0;
+    items.push({ type: 'shot', start: last, end: Number(last) + 2, text: '新镜头画面描述', caption: '', template: a$('aigcTemplate')?.value || 'black_gold_fable' });
+    aigcRenderTimeline(items);
+  });
+  a$('aigcAddSubtitle')?.addEventListener('click', () => {
+    const items = aigcReadTimeline();
+    const last = items[items.length - 1]?.end || 0;
+    items.push({ type: 'subtitle', start: 0, end: Math.min(2, Number(last) || 2), text: '字幕旁白', caption: '字幕花字', template: '' });
+    aigcRenderTimeline(items);
+  });
+  a$('aigcTimelineBody')?.addEventListener('click', async (e) => {
+    const del = e.target.closest('[data-aigc-del]');
+    if (del) {
+      const items = aigcReadTimeline();
+      items.splice(Number(del.dataset.aigcDel), 1);
+      aigcRenderTimeline(items);
+      return;
+    }
+    const redraw = e.target.closest('[data-aigc-redraw]');
+    if (redraw) {
+      const idx = Number(redraw.dataset.aigcRedraw);
+      await triggerSingleRedraw(idx);
+    }
+  });
+  a$('aigcExportJson')?.addEventListener('click', () => {
+    const data = { name: A.project?.name, settings: aigcReadGlobal(), package: aigcReadPackage(), timeline: aigcReadTimeline() };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${A.currentId || 'aigc'}_project.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+  a$('aigcGenStoryboard')?.addEventListener('click', async (e) => {
+    if (!A.currentId) return toast('请先创建或选择项目');
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      await aigcSaveProject({ settings: aigcReadGlobal(), timeline: aigcReadTimeline(), package: aigcReadPackage() });
+      const res = await api('/api/aigc/storyboard', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId: A.currentId }),
+      });
+      await aigcPoll(res.jobId, '分镜图生成');
+    } catch (err) {
+      toast(err.message, 6000);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  a$('aigcReplicate')?.addEventListener('click', async (e) => {
+    if (!A.currentId) return toast('请先创建或选择项目');
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const res = await api(`/api/aigc/projects/${encodeURIComponent(A.currentId)}/replicate`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}),
+      });
+      await aigcLoad(true);
+      aigcRenderProject(res.project);
+      setStep(2);
+      toast('🎯 强拍卡点脚本已生成：请先在 Step 02 核对旁白并点击「确认脚本定稿」解除门禁', 6000);
+    } catch (err) {
+      toast('复刻失败：' + err.message, 6000);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  a$('aigcApproveScript')?.addEventListener('click', async () => {
+    if (!A.currentId) return;
+    await api(`/api/aigc/projects/${encodeURIComponent(A.currentId)}/script/approve`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}),
+    });
+    await aigcLoad(true);
+    setStep(3);
+    toast('✅ 脚本核对通过，分镜门禁已解除，已进入分镜预演墙');
+  });
+  a$('aigcUploadVoice')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const file = a$('aigcVoiceFile')?.files?.[0];
+      const payload = {
+        name: a$('aigcVoiceNameInput')?.value.trim() || '自定义音色',
+        neuralVoice: a$('aigcNeuralVoice')?.value || 'zh-CN-YunyangNeural',
+        referenceText: a$('aigcRefText')?.value.trim() || '',
+      };
+      if (file) {
+        if (file.size > 30 * 1024 * 1024) throw new Error('参考音频超过 30MB');
+        payload.base64 = await new Promise((res, rej) => {
+          const r = new FileReader();
+          r.onload = () => res(String(r.result).split(',')[1]);
+          r.onerror = rej;
+          r.readAsDataURL(file);
+        });
+        payload.ext = (file.name.split('.').pop() || 'wav').toLowerCase();
+      }
+      const res = await api('/api/aigc/voices', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+      });
+      await aigcLoad(true);
+      toast(res.voice.engine === 'f5-tts' ? '✅ 已保存参考音频，F5-TTS 克隆就绪' : '✅ 音色已注册（使用 edge-tts 神经旁白兜底）', 5000);
+    } catch (err) {
+      toast('音色上传失败：' + err.message, 5000);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  a$('aigcGenNarration')?.addEventListener('click', async (e) => {
+    if (!A.currentId) return toast('请先选择项目');
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      await aigcSaveProject({ settings: aigcReadGlobal(), timeline: aigcReadTimeline() });
+      const sel = a$('aigcProjectSelect');
+      const voiceId = A.selectedVoiceId || sel?.dataset.voiceId || '';
+      const rawNar = a$('aigcNarrationText')?.value.trim();
+      const res = await api(`/api/aigc/projects/${encodeURIComponent(A.currentId)}/narration`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          voiceId,
+          lines: rawNar ? rawNar.split(/[\n；;]+/).map(x => x.trim()).filter(Boolean) : undefined,
+        }),
+      });
+      await aigcPoll(res.jobId, '旁白与 Whisper 对齐');
+    } catch (err) {
+      toast('旁白失败：' + err.message, 6000);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  a$('aigcRender')?.addEventListener('click', async (e) => {
+    if (!A.currentId) return toast('请先选择项目');
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      await aigcSaveProject({ settings: aigcReadGlobal(), timeline: aigcReadTimeline(), package: aigcReadPackage() });
+      const res = await api(`/api/aigc/projects/${encodeURIComponent(A.currentId)}/render`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}),
+      });
+      await aigcPoll(res.jobId, '2D MP4 渲染');
+    } catch (err) {
+      toast('渲染失败：' + err.message, 6000);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // ===== 导演模式 · 三步全自动 + 项目 CRUD =====
+  a$('aigcToggleAdvanced')?.addEventListener('click', () => setFlow(A.flow === 'director' ? 'advanced' : 'director'));
+  a$('aigcDirectorNav')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-dir-step]');
+    if (btn) setDirectorStep(btn.dataset.dirStep);
+  });
+  a$('aigcDirectorGenerate')?.addEventListener('click', aigcDirectorGenerate);
+  a$('aigcTheme')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') aigcDirectorGenerate(); });
+  a$('aigcApproveAndProduce')?.addEventListener('click', aigcApproveAndProduce);
+  a$('aigcReviewSave')?.addEventListener('click', async () => {
+    if (!A.currentId) return toast('请先选择项目');
+    const payload = aigcReadReviewPayload();
+    await api(`/api/aigc/projects/${encodeURIComponent(A.currentId)}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ timeline: payload.timeline, scriptApproval: { lines: payload.lines, shots: payload.shots } }),
+    });
+    toast('✅ 分镜与脚本修改已保存（尚未制作视频）');
+  });
+  a$('aigcReviewAddShot')?.addEventListener('click', () => {
+    const rows = [...(a$('aigcReviewShots')?.querySelectorAll('tr[data-ri]') || [])];
+    const lastEnd = Number(rows[rows.length - 1]?.querySelector('[data-rf="end"]')?.value || 0);
+    const tr = document.createElement('tr');
+    tr.dataset.ri = String(rows.length);
+    tr.innerHTML = `
+      <td><span class="aigc-row-badge">#${String(rows.length + 1).padStart(2, '0')}</span>
+        <input type="hidden" data-rf="start" value="${lastEnd}"><input type="hidden" data-rf="end" value="${lastEnd + 2}"></td>
+      <td class="muted">2.00s</td>
+      <td data-col="shot">
+        <select class="select small" data-rf="shotType">${['特写', '近景', '中景', '全景', '分屏', '落版'].map(x => `<option value="${x}">${x}</option>`).join('')}</select>
+        <select class="select small" data-rf="motion">${['push', 'pull', 'pan', 'whip', 'pulse', 'shake', 'drift'].map(x => `<option value="${x}">${x}</option>`).join('')}</select>
+        <select class="select small" data-rf="transition">${['cut', 'fade', 'wipeleft', 'slideleft', 'flash'].map(x => `<option value="${x}">${x}</option>`).join('')}</select>
+      </td>
+      <td data-col="visual"><textarea class="textarea small" rows="2" data-rf="visual">新画面内容描述</textarea></td>
+      <td data-col="narration"><textarea class="textarea small" rows="2" data-rf="narration">新口播台词</textarea></td>
+      <td data-col="caption"><textarea class="textarea small" rows="2" data-rf="caption">屏幕花字</textarea></td>
+      <td><button type="button" class="btn small" data-aigc-rewrite-shot="${rows.length + 1}">✨ AI 重写</button></td>`;
+    a$('aigcReviewShots')?.appendChild(tr);
+  });
+  a$('aigcReviewShots')?.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-aigc-rewrite-shot]');
+    if (!btn || !A.currentId) return;
+    btn.disabled = true;
+    btn.textContent = '✨ 重写中…';
+    try {
+      const payload = aigcReadReviewPayload();
+      const res = await api(`/api/aigc/projects/${encodeURIComponent(A.currentId)}/script/rewrite-shot`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ index: Number(btn.dataset.aigcRewriteShot), theme: A.project?.idea, direction: A.project?.direction }),
+      });
+      await api(`/api/aigc/projects/${encodeURIComponent(A.currentId)}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ timeline: payload.timeline, scriptApproval: { lines: payload.lines, shots: payload.shots } }),
+      });
+      aigcRenderProject(res.project);
+      toast(`✅ SHOT #${String(res.index).padStart(2, '0')} 已由 AI 重写，请继续核对`);
+    } catch (err) {
+      if (String(err.message || '').includes('LLM')) aigcShowLlmError(err.message);
+      toast('AI 重写失败：' + err.message, 6000);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '✨ AI 重写';
+    }
+  });
+  a$('aigcReviewRegenerate')?.addEventListener('click', () => {
+    setDirectorStep(1);
+    a$('aigcTheme')?.focus();
+  });
+  a$('aigcProductionEditScript')?.addEventListener('click', () => {
+    setDirectorStep(2);
+    a$('aigcReviewCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  a$('aigcProductionNewTheme')?.addEventListener('click', () => {
+    setDirectorStep(1);
+    if (a$('aigcTheme')) a$('aigcTheme').value = '';
+    a$('aigcTheme')?.focus();
+  });
+
+  let aigcSearchTimer = null;
+  a$('aigcProjectSearch')?.addEventListener('input', (e) => {
+    A.projectQuery = e.target.value.trim();
+    clearTimeout(aigcSearchTimer);
+    aigcSearchTimer = setTimeout(() => aigcLoad(true), 260);
+  });
+  a$('aigcRenameProject')?.addEventListener('click', async () => {
+    if (!A.currentId) return toast('请先选择项目');
+    const name = prompt('重命名项目：', A.project?.name || '');
+    if (!name || !name.trim()) return;
+    await api(`/api/aigc/projects/${encodeURIComponent(A.currentId)}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name.trim() }),
+    });
+    await aigcLoad(true);
+    toast('✅ 项目已重命名');
+  });
+  a$('aigcDeleteProject')?.addEventListener('click', async () => {
+    if (!A.currentId) return toast('请先选择项目');
+    const name = A.project?.name || A.currentId;
+    if (!confirm(`确定删除项目「${name}」？将同步删除其分镜、音频、成片文件与关联记录，不可恢复。`)) return;
+    try {
+      const res = await api(`/api/aigc/projects/${encodeURIComponent(A.currentId)}`, { method: 'DELETE' });
+      A.project = null;
+      A.selectedShotIdx = null;
+      await aigcLoad(true);
+      setDirectorStep(1);
+      toast(`✅ 已删除项目，清理 ${res.removedFiles || 0} 个文件`);
+    } catch (err) {
+      toast('删除失败：' + err.message, 6000);
+    }
+  });
+
+  setFlow('director');
 })();

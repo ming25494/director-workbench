@@ -145,7 +145,7 @@ FIELD_ORDER: Final[tuple[str, ...]] = (
 CANARIES: Final[tuple[tuple[int, int, int], ...]] = ((3, 11, 12), (4, 8, 9), (5, 12, 13))
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class DigestChain:
     """Where one hashed input leaves its three bytes in the fifty scalars.
 
@@ -453,7 +453,7 @@ def _expand_noise(body: bytes, rng: random.Random) -> bytes:
         noise = int(rng.random() * 1000) & 0xFF
         out.extend(
             (noise & mask) | (byte & data)
-            for mask, data, byte in zip(NOISE_MASKS, DATA_MASKS, group, strict=True)
+            for mask, data, byte in zip(NOISE_MASKS, DATA_MASKS, group)
         )
         out.append(
             (group[0] & NOISE_MASKS[0]) | (group[1] & NOISE_MASKS[1]) | (group[2] & NOISE_MASKS[2])
@@ -471,7 +471,7 @@ def _collapse_noise(frame: bytes) -> bytes:
             continue
         out.extend(
             (group[index] & data) | (group[3] & mask)
-            for index, (mask, data) in enumerate(zip(NOISE_MASKS, DATA_MASKS, strict=True))
+            for index, (mask, data) in enumerate(zip(NOISE_MASKS, DATA_MASKS))
         )
     return bytes(out)
 
@@ -626,7 +626,7 @@ class ABogus:
         # were the one place a decoder could silently disagree with us.
         for name, chain in DIGEST_CHAINS.items():
             written = chain_bytes(chain, digests[name])
-            for slot, value in zip(chain.slots, written, strict=True):
+            for slot, value in zip(chain.slots, written):
                 fields[slot] = value
         return fields
 
@@ -753,7 +753,7 @@ def structure_error(value: str, *, alphabet: str = "s4") -> str | None:
     unpacked = _collapse_noise(frame)
     if len(unpacked) < len(FIELD_ORDER) + 1:
         return "frame too short"
-    fields = dict(zip(FIELD_ORDER, unpacked, strict=False))
+    fields = dict(zip(FIELD_ORDER, unpacked))
 
     info_length = fields["L79"] | (fields["L80"] << 8)
     tail_length = fields["L84"] | (fields["L85"] << 8)
@@ -793,7 +793,7 @@ def decode(value: str, *, alphabet: str = "s4") -> dict[str, Any]:
     payload = decode_base64(value, alphabet)
     plain = rc4(bytes((PAYLOAD_KEY,)), payload[4:])
     unpacked = _collapse_noise(plain[8:])
-    fields = dict(zip(FIELD_ORDER, unpacked, strict=False))
+    fields = dict(zip(FIELD_ORDER, unpacked))
 
     def little_endian(first: int, count: int) -> int:
         return sum(fields[f"L{first + index}"] << (8 * index) for index in range(count))

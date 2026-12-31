@@ -34,18 +34,13 @@ export function renderDashboard(data,{esc,metric}) {
   const catOptions=[...new Set([...(data.videoCategories||[]),...rows.map(x=>x.category)])].filter(Boolean);
   category.innerHTML='<option value="">全部类目</option>'+catOptions.map(x=>'<option>'+esc(x)+'</option>').join('');
   if([...category.options].some(x=>x.value===prior))category.value=prior;
-  const account=$('analyticsAccount'),old=account.value;account.innerHTML='<option value="">全部账户</option>'+(arguments[1].state.cloudAccounts||[]).map(a=>'<option value="'+esc(a.id)+'">'+esc(a.name)+'</option>').join('');if([...account.options].some(x=>x.value===old))account.value=old;
-  $('analyticsTemplates').innerHTML=rows.map((t,i)=>{
-    const topAssetsHtml=(t.topAssets||[]).length?'<div style="margin:6px 0"><small class="muted">代表高消耗素材（我的素材库）：</small><ol>'+t.topAssets.map(a=>`<li>${esc(a.title)} · <b>消耗 ${money(a.qcCost)}</b>${a.qcRoi!=null?' · ROI '+metric(a.qcRoi):''}</li>`).join('')+'</ol></div>':'';
-    return `<details class="tpl-fold" open><summary><span class="badge blue">Top ${t.rank||i+1}</span><b title="${esc(t.formula)}">${esc(t.formula)}</b><span class="badge ok">均耗 ${money(t.costAvg)}</span><span class="badge">ROI ${metric(t.roiAvg)}</span><span class="badge">${esc(t.roiStatus||'爆款模板')}</span><span class="fold-arrow">展开 ▾</span></summary><div class="tpl-fold-body"><div class="formula-highlight">${esc(t.formula)}</div><div class="metric-grid"><span>有消耗样本 ${t.paidSamples??t.samples}/${t.samples}</span><span>平均消耗 ${money(t.costAvg)}</span><span>最高消耗 ${money(t.costMax)}</span><span>均 ROI ${metric(t.roiAvg)}</span><span>3s ${metric(t.play3sAvg)}</span><span>5s ${metric(t.play5sAvg)}</span></div>${topAssetsHtml}${(t.structure||[]).length?'<ol>'+t.structure.map(x=>'<li>'+esc(typeof x==='string'?x:JSON.stringify(x))+'</li>').join('')+'</ol>':''}<div class="row-gap"><button class="btn small" data-template-use="upgrade" data-index="${i}">套用此模板去升级</button><button class="btn small" data-template-use="remix" data-index="${i}">套用混剪</button></div><small class="muted">周期明确 ${t.periodKnownSamples}/${t.samples}；按我的素材库平均消耗排名前 3 入选爆款模板</small></div></details>`;
-  }).join('')||'<div class="empty-box">我的素材库暂无有真实消耗的爆款模板，请点击右上角「🔄 同步千川数据」。</div>';
 }
 
 export function initHandoff(ctx) {
   const {state,api,esc,toast,switchView,refreshAll,installSmartPicker,loadRadar,runSingleUploadJob,openUnifiedStudio,renderStudioSources,getCanvas}=ctx;
   let pollTimer=null,runId='',busy=false;
   const engineNav=document.querySelector('[data-view="settings"]'),apiNav=document.querySelector('[data-view="api"]');
-  if(engineNav&&apiNav){engineNav.hidden=true;engineNav.style.display='none';apiNav.querySelector('span:nth-child(2)').textContent='API与引擎设置';const button=document.createElement('button');button.type='button';button.className='btn small';button.id='handoffOpenEngine';button.textContent='引擎设置';button.onclick=()=>switchView('settings');document.querySelector('#view-api .card-head')?.append(button);const back=document.createElement('button');back.className='btn small';back.textContent='返回 API 配置';back.onclick=()=>switchView('api');document.querySelector('#view-settings .card-head')?.append(back);}
+  if(engineNav&&apiNav){engineNav.hidden=true;engineNav.style.display='none';apiNav.querySelector('span:nth-child(2)').textContent='15. API与引擎设置';const button=document.createElement('button');button.type='button';button.className='btn small';button.id='handoffOpenEngine';button.textContent='引擎设置';button.onclick=()=>switchView('settings');document.querySelector('#view-api .card-head')?.append(button);const back=document.createElement('button');back.className='btn small';back.textContent='返回 API 配置';back.onclick=()=>switchView('api');document.querySelector('#view-settings .card-head')?.append(back);}
 
   const encode=encodeURIComponent;
   const percent=n=>n==null?'未取得':Number(n).toFixed(1)+'%';
@@ -157,7 +152,8 @@ export function initHandoff(ctx) {
     const b=$('btnRadarRefresh');b.disabled=true;b.textContent='抓取中…';
     try{
       const limit=$('radarLimit').value==='custom'?($('radarLimitCustom')?.value||20):$('radarLimit').value;
-      const basePayload={category:$('radarCategory').value,subcategory:$('radarSubcategory')?.value||'',period:$('radarPeriod').value,keyword:$('radarKeyword').value,limit};
+      const distinctAccounts=$('radarDistinctAccounts')?.value==='custom'?($('radarDistinctAccountsCustom')?.value||0):($('radarDistinctAccounts')?.value||0);
+      const basePayload={category:$('radarCategory').value,subcategory:$('radarSubcategory')?.value||'',period:$('radarPeriod').value,keyword:$('radarKeyword').value,limit,distinctAccounts:Number(distinctAccounts)||0};
       await api('/api/hot-radar/browser-ensure',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
       const provider=VALID_PROVIDERS.has($('radarBrowserProvider')?.value)?$('radarBrowserProvider').value:'douyin';
       if(provider==='custom'){
@@ -186,6 +182,26 @@ export function initHandoff(ctx) {
     }catch(e){toast(e.message,6000);}
     finally{b.disabled=false;b.textContent='🚀 抓取当前板块';}
   });
+  $('btnRadarDouyinPublic')?.addEventListener('click',async()=>{
+    const b=$('btnRadarDouyinPublic');b.disabled=true;const oldText=b.textContent;b.textContent='抓取热榜中…';
+    try{
+      const limit=$('radarLimit')?.value==='custom'?($('radarLimitCustom')?.value||20):($('radarLimit')?.value||20);
+      const distinctAccounts=$('radarDistinctAccounts')?.value==='custom'?($('radarDistinctAccountsCustom')?.value||0):($('radarDistinctAccounts')?.value||0);
+      const payload={
+        keyword:$('radarKeyword')?.value||'',
+        category:$('radarCategory')?.value||'',
+        subcategory:$('radarSubcategory')?.value||'',
+        period:$('radarPeriod')?.value||'all',
+        limit:Number(limit)||20,
+        distinctAccounts:Number(distinctAccounts)||0,
+        includeHotSearch:true,
+      };
+      const r=await api('/api/hot-radar/douyin-public',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      await loadRadarMeta();await loadRadar();
+      toast(r.message||('抖音公开热榜抓取完成：'+Number(r.captured||0)+' 条'),7000);
+    }catch(e){toast(e.message,6000);}
+    finally{b.disabled=false;b.textContent=oldText;}
+  });
   document.addEventListener('workbench:view',e=>{if(e.detail==='radar'){loadRadarMeta().catch(err=>toast(err.message));loadRadar().catch(err=>toast(err.message));}});loadRadarMeta().catch(err=>toast(err.message));
 
   async function goAsset(item,action) {
@@ -198,7 +214,15 @@ export function initHandoff(ctx) {
   }
   document.addEventListener('click',async e=>{const b=e.target.closest('[data-handoff]');if(!b)return;b.disabled=true;try{
     const action=b.dataset.handoff;
-    if(action==='topic-remix'){const topic=(state.topics||[]).find(x=>x.jobId===b.dataset.jobId);$('remixInstruction').value=topic?.reusableFormula||'';switchView('remix');return;}
+    if(action==='topic-remix'){
+      const topic=(state.topics||[]).find(x=>String(x.jobId||x.id)===String(b.dataset.jobId));
+      const formula=topic?.reusableFormula||topic?.title||'';
+      if($('remixInstruction'))$('remixInstruction').value=formula;
+      if($('remixOneClickInstruction'))$('remixOneClickInstruction').value=formula?('参考爆点思路：'+formula):'';
+      switchView('remix');
+      toast('已带入爆点思路到一键混剪：'+(topic?.title||formula||'爆点模板'),4500);
+      return;
+    }
     let item=[...(state.cloudAssets||[]),...(state.generations||[]),...(state.postSources||[])].find(x=>x.id===b.dataset.assetId);
     if(b.dataset.outputUrl)item=item||[...(state.cloudAssets||[]),...(state.generations||[])].find(x=>(x.previewUrl||x.url)===b.dataset.outputUrl);
     if(!item&&b.dataset.outputUrl){for(const batch of state.remixBatches||[]){const out=(batch.items||[]).find(x=>'/api/remix/file/'+batch.id+'/'+x.mp4===b.dataset.outputUrl);if(out)item={id:'remix_output_'+batch.id+'_'+out.index,title:batch.name};}}

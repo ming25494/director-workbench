@@ -334,3 +334,17 @@ body.canvas-fullscreen #view-studio .cs-app { min-height:0; }
   #view-studio .cs-shot-list { height:48px; }
   #view-studio .cs-shot { flex-basis:120px; min-width:120px; }
 }
+
+/* 零实拍商品动态测款卡：画布内嵌可折叠工具条 */
+#view-studio .cs-promo-bar { flex:0 0 auto; background:#20212a; border-bottom:1px solid #2e303b; color:#e8e6ed; font-size:12px; }
+#view-studio .cs-promo-bar > summary { cursor:pointer; padding:7px 16px; list-style:none; font-weight:600; color:#cfd3e0; user-select:none; }
+#view-studio .cs-promo-bar > summary::-webkit-details-marker { display:none; }
+#view-studio .cs-promo-bar > summary::before { content:'▸ '; color:#7fd1b9; }
+#view-studio .cs-promo-bar[open] > summary::before { content:'▾ '; }
+#view-studio .cs-promo-bar > summary:hover { background:#272934; }
+#view-studio .cs-promo-body { padding:10px 16px 12px; border-top:1px solid #2e303b; background:#1b1c24; max-height:230px; overflow:auto; }
+#view-studio .cs-promo-body .select,
+#view-studio .cs-promo-body .input,
+#view-studio .cs-promo-body .textarea { background:#2a2c38; color:#e8e6ed; border:1px solid #3b3e4d; border-radius:5px; }
+#view-studio .cs-promo-body .truth-banner { background:#23332e; color:#c7efe0; border:1px solid #335c4e; }
+
