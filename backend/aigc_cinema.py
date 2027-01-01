@@ -2781,8 +2781,10 @@ window.renderAt = function(t) {
       fxEl.style.opacity = '0';
     }
   }
-  // 切镜进入可见度底线：杜绝从纯黑淡入造成的黑屏闪断
-  panels[shot.scene].mid.style.opacity = Math.min(1, 0.55 + 0.45 * prog(dt, 0, 0.14)).toFixed(3);
+  // 切镜进入可见度底线：图片底图(media_showcase)保持 1.0 满不透明度防露底闪白
+  panels[shot.scene].mid.style.opacity = shot.scene === 'media_showcase'
+    ? '1'
+    : Math.min(1, 0.55 + 0.45 * prog(dt, 0, 0.14)).toFixed(3);
   const fl = (shot.flash > 0 && dt >= 0 && dt < 0.14) ? (1 - dt / 0.14) * shot.flash : 0;
   flashEl.style.opacity = fl.toFixed(3);
   const tr = shot.transition || 'wipe_glow';
@@ -2821,8 +2823,33 @@ window.renderAt = function(t) {
     capEl.style.transform = `translateY(${lerp(8, 0, inP).toFixed(1)}px)`;
   } else { capEl.innerHTML = ''; capEl.style.opacity = '0'; }
 };
-window.DATA_READY = true;
-window.renderAt(0);
+// Remotion 同款预解码门禁：等全部图片 decode() 完成后再开放截帧，物理根治切换闪白
+(async function initReady() {
+  const host = document.getElementById('sc-media_showcase')?.querySelector('.layer-mid');
+  if (host) {
+    window._mediaSlides = {};
+    const old = document.getElementById('mediaImg');
+    if (old) old.style.display = 'none';
+    const seen = new Set();
+    const tasks = [];
+    for (const c of CUTS) {
+      const u = c && c.data && c.data.assetUrl;
+      if (u && !seen.has(u)) {
+        seen.add(u);
+        const im = document.createElement('img');
+        im.className = 'media-slide';
+        im.src = u;
+        im.style.display = 'none';
+        host.insertBefore(im, document.getElementById('mediaTitleBadge'));
+        window._mediaSlides[u] = im;
+        tasks.push(im.decode ? im.decode().catch(() => {}) : Promise.resolve());
+      }
+    }
+    await Promise.all(tasks);
+  }
+  window.renderAt(0);
+  window.DATA_READY = true;
+})();
 </script>
 </body>
 </html>"""
