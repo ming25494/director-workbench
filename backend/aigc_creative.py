@@ -784,9 +784,12 @@ def _audio_first_narration(jid: str, pid: str, body: dict, progress_range: tuple
     voices = aigc.list_items("voices/voices")
     vid = str(body.get("voiceId") or "")
     voice = next((v for v in voices if v.get("id") == vid), None) or {}
-    bgm = str(body.get("bgm") or settings.get("bgm") or R.NO_VOCALS)
-    if not Path(bgm).is_file():
-        bgm = str(R.ensure_no_vocals())
+    from .aigc_cinema import select_style_pack
+    sp_key = select_style_pack(str(proj.get("idea") or proj.get("name") or ""), str(proj.get("direction") or ""), str(settings.get("stylePack") or ""))
+    bgm_prof_key = str(settings.get("bgmProfile") or AUD.select_bgm_profile(str(proj.get("idea") or proj.get("name") or ""), str(proj.get("direction") or ""), sp_key))
+    bgm = str(body.get("bgm") or settings.get("bgm") or "")
+    if not bgm or not Path(bgm).is_file() or Path(bgm).name == "no_vocals.wav":
+        bgm = str(AUD.ensure_profile_bgm(bgm_prof_key, min_duration=max(30.0, float(settings.get("duration") or 12.0) + 6.0)))
     lines = [str(x).strip() for x in (body.get("lines") or []) if str(x).strip()]
     if not lines:
         lines = (proj.get("scriptApproval") or {}).get("lines") or []
@@ -804,18 +807,20 @@ def _audio_first_narration(jid: str, pid: str, body: dict, progress_range: tuple
     gens = []
     for i, text in enumerate(lines):
         wav = audio_dir / f"line_{i + 1:02d}.wav"
-        gen = R.generate_speech(text, wav, voice)
+        # 按脚本发展节奏自动微调语速：钩子/高潮略快 +8%，落版金句略缓 -4%
+        ratio = i / max(1, len(lines) - 1) if len(lines) > 1 else 0.0
+        v_i = dict(voice)
+        if not v_i.get("rate"):
+            if i == len(lines) - 1 and len(lines) >= 3:
+                v_i["rate"] = "-4%"
+            elif ratio < 0.2 or (0.55 <= ratio <= 0.85):
+                v_i["rate"] = "+8%"
+        gen = R.generate_speech(text, wav, v_i)
         gens.append({"text": text, "wav": wav, "duration": max(0.35, float(gen["duration"] or 1.2)),
-                     "engine": gen["engine"]})
+                     "engine": gen["engine"], "rate": v_i.get("rate", "0%")})
         _job_update(jid, progress=p0 + int((p1 - p0) * 0.7 * (i + 1) / len(lines)),
                     message=f"旁白 {i + 1}/{len(lines)} · 实测 {gen['duration']}s")
-    target_dur = float((proj.get("beatSync") or {}).get("duration") or settings.get("duration") or 12.0)
-    speech_sum = sum(g["duration"] for g in gens)
-    if speech_sum < target_dur:
-        gap = max(0.12, min(0.40, (target_dur - speech_sum) / max(1, len(gens) - 1)))
-    else:
-        gap = 0.12
-    anchors, clips, subtitles = [], [], []
+    anchors, clips, subtitles, gaps = [], [], [], []
     cur = 0.0
     for i, g in enumerate(gens):
         start = round(cur, 3)
@@ -826,11 +831,14 @@ def _audio_first_narration(jid: str, pid: str, body: dict, progress_range: tuple
             subtitles.append({"start": seg["start"], "end": seg["end"], "text": seg["text"], "type": "subtitle"})
         clips.append({"start": start, "wav": str(g["wav"]), "text": g["text"],
                       "duration": g["duration"], "alignEngine": align["engine"]})
-        cur = end + (gap if i < len(gens) - 1 else 0.0)
+        g_pause = AUD.shot_pause_seconds(i, len(gens), g["text"]) if i < len(gens) - 1 else 0.0
+        gaps.append(g_pause)
+        cur = end + g_pause
     total_dur = round(cur, 3)
     bgm_trim = R.prepare_bgm(bgm, total_dur, audio_dir / "bgm_trim.wav")
+    bgm_dyn = AUD.apply_script_energy_curve(bgm_trim, total_dur, audio_dir / "bgm_dynamic.wav")
     mix_wav = audio_dir / "voice_mix.wav"
-    mix = R.mix_ducked(bgm_trim, clips, mix_wav,
+    mix = R.mix_ducked(bgm_dyn, clips, mix_wav,
                        duck_db=float(settings.get("duckingDb") or -9.0),
                        fade=float(settings.get("duckingFade") or 0.18))
     new_shots = []
@@ -840,7 +848,7 @@ def _audio_first_narration(jid: str, pid: str, body: dict, progress_range: tuple
         base.update({
             "id": f"el_{i + 1:02d}", "type": "shot",
             "start": clip["start"],
-            "end": round(clip["start"] + clip["duration"] + (gap if i < len(clips) - 1 else 0.0), 3),
+            "end": round(clip["start"] + clip["duration"] + gaps[i], 3),
             "text": clip["text"],
             "caption": str(base.get("caption") or clip["text"])[:48],
         })

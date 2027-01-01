@@ -198,13 +198,13 @@ def generate_speech(text: str, out_wav: Path, voice: dict | None = None) -> dict
                     sr = _run(["/usr/bin/say", "-v", "Tingting", "-o", str(aiff), text], timeout=120, check=False)
                     if sr.returncode != 0 or not aiff.is_file():
                         raise RuntimeError(f"edge-tts 生成失败: {last}")
-                    _run([FFMPEG, "-y", "-v", "error", "-i", str(aiff), "-af", "highpass=f=85",
+                    _run([FFMPEG, "-y", "-v", "error", "-i", str(aiff), "-af", "highpass=f=85,loudnorm=I=-16:TP=-1.5:LRA=9",
                           "-ar", "44100", "-ac", "1", str(out_wav)], timeout=180)
                     aiff.unlink(missing_ok=True)
                     return {"engine": "macos-say-fallback", "duration": round(_audio_duration(out_wav), 3), "path": str(out_wav)}
         _run([FFMPEG, "-y", "-v", "error", "-i", str(mp3), "-af",
               "silenceremove=start_periods=1:start_silence=0.04:start_threshold=-42dB,areverse,"
-              "silenceremove=start_periods=1:start_silence=0.04:start_threshold=-42dB,areverse,highpass=f=85",
+              "silenceremove=start_periods=1:start_silence=0.04:start_threshold=-42dB,areverse,highpass=f=85,loudnorm=I=-16:TP=-1.5:LRA=9",
               "-ar", "44100", "-ac", "1", str(out_wav)], timeout=180)
     return {"engine": engine, "duration": round(_audio_duration(out_wav), 3), "path": str(out_wav)}
 
