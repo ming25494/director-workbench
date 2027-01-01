@@ -863,7 +863,7 @@ def _audio_first_narration(jid: str, pid: str, body: dict, progress_range: tuple
         "engine": ",".join(sorted({g["engine"] for g in gens})),
         "voiceId": vid, "voiceName": voice.get("name") or "默认神经旁白",
         "lines": clips, "subtitles": subtitles, "mix": mix,
-        "timingMode": "audio-first", "gap": round(gap, 3), "duration": total_dur,
+        "timingMode": "audio-first", "gap": round(sum(gaps) / max(1, len(gaps)), 3), "duration": total_dur,
     }
     proj["stage"] = "narration"
     _flush_project(proj)
