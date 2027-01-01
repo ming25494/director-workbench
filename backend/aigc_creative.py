@@ -20,6 +20,7 @@ from .ai_client import call_llm, resolve_ai_config
 from .store import JsonStore, make_id, now_iso
 from . import aigc_render as R
 from . import aigc_pipeline as P
+from . import aigc_audio as AUD
 from .aigc_templates import (
     AIGC_DIR, DEFAULT_GLOBAL, PACKAGE_FIELDS, TEMPLATES,
     aspect_size, default_timeline, render_storyboard_frames, storyboard_wall_html,
@@ -298,12 +299,13 @@ def _resolve_auto_settings(raw: dict, duration: float, direction: str, idea: str
     voice = str(_get_in(raw, "voice", default=""))
     if voice not in ("zh-CN-YunyangNeural", "zh-CN-XiaoxiaoNeural", "zh-CN-YunxiNeural"):
         voice = "zh-CN-YunyangNeural" if aspect == "16:9" else "zh-CN-YunxiNeural"
-    bgm = str(s.get("bgm") or R.NO_VOCALS)
-    if not Path(bgm).is_file():
-        bgm = str(R.NO_VOCALS)
+    bgm_prof_key = AUD.select_bgm_profile(idea, direction, sp_key)
+    bgm_prof = AUD.BGM_PROFILES[bgm_prof_key]
+    bgm = str(AUD.ensure_profile_bgm(bgm_prof_key, min_duration=max(30.0, float(duration) + 5.0)))
     s.update({
         "aspect": aspect, "width": w, "height": h, "duration": float(duration), "fps": 60,
         "stylePack": sp_key, "stylePackName": sp["name"],
+        "bgmProfile": bgm_prof_key, "bgmProfileName": bgm_prof["name"],
         "template": tpl, "voice": voice, "bgm": bgm,
         "style": str(_get_in(raw, "style", default=sp["name"]))[:80],
         "palette": str(_get_in(raw, "palette", default=f"{TEMPLATES[tpl]['accent']} + {TEMPLATES[tpl]['secondary']}"))[:80],
@@ -874,11 +876,18 @@ def _render_video(proj: dict, pid: str, on_progress=None) -> dict:
         frames = render_storyboard_frames(proj, _project_dir(pid) / "storyboard")
         proj["storyboard"] = frames
     audio = Path((proj.get("narration") or {}).get("wav") or "")
+    from .aigc_cinema import select_style_pack
+    sp_key = select_style_pack(str(proj.get("idea") or proj.get("name") or ""), str(proj.get("direction") or ""), str(settings.get("stylePack") or ""))
+    bgm_prof_key = str(settings.get("bgmProfile") or AUD.select_bgm_profile(str(proj.get("idea") or proj.get("name") or ""), str(proj.get("direction") or ""), sp_key))
+    bgm_prof = AUD.BGM_PROFILES.get(bgm_prof_key) or AUD.BGM_PROFILES["dark_tension"]
     if not audio.is_file():
-        bgm = Path(str(settings.get("bgm") or R.NO_VOCALS))
-        if bgm.is_file():
-            audio = R.prepare_bgm(bgm, float(settings.get("duration") or 12.0),
-                                  _project_dir(pid) / "audio" / "bgm_trim.wav")
+        dur_t = float(settings.get("duration") or 12.0)
+        bgm_src = AUD.ensure_profile_bgm(bgm_prof_key, min_duration=dur_t + 4.0)
+        trimmed = R.prepare_bgm(bgm_src, dur_t, _project_dir(pid) / "audio" / "bgm_trim.wav")
+        audio = AUD.apply_script_energy_curve(trimmed, dur_t, _project_dir(pid) / "audio" / "bgm_dynamic.wav")
+        settings["bgm"] = str(bgm_src)
+        settings["bgmProfile"] = bgm_prof_key
+        settings["bgmProfileName"] = bgm_prof["name"]
     w, h = aspect_size(settings)
     if settings.get("width") and settings.get("height"):
         w, h = int(settings["width"]), int(settings["height"])
@@ -891,6 +900,8 @@ def _render_video(proj: dict, pid: str, on_progress=None) -> dict:
                        project=proj, on_progress=on_progress)
     res["pacingSplits"] = pacing_splits
     res["assetRouting"] = asset_info
+    res["bgmProfile"] = bgm_prof_key
+    res["bgmProfileName"] = bgm_prof["name"]
     probe = R.ffprobe_summary(out)
     from .aigc_cinema import build_cinema_payload
     qc_payload = build_cinema_payload(proj, timeline_override=paced_tl)
@@ -1022,6 +1033,7 @@ def handle_aigc(handler, method: str, path: str) -> bool:
                     "dependencies": R.probe_dependencies(), "templates": list(TEMPLATES),
                     "scenes": [{"key": k, "label": lbl, "desc": desc} for k, lbl, desc in SCENE_CATALOG],
                     "stylePacks": [{"key": k, "name": v["name"], "desc": v["desc"]} for k, v in STYLE_PACKS.items()],
+                    "bgmProfiles": [{"key": k, "name": v["name"], "bpm": v["bpm"]} for k, v in AUD.BGM_PROFILES.items()],
                     "fxPresets": FX_PRESETS, "transitionPresets": TRANSITION_PRESETS, "cameraPresets": CAMERA_PRESETS,
                     "pipelineStages": P.PIPELINE_STAGES,
                 })
