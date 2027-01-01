@@ -5557,11 +5557,27 @@ function showQcDrawer(res, ctx) {
         if (aStream.sample_rate) chips.push(`${(Number(aStream.sample_rate) / 1000).toFixed(1)}kHz`);
         if (aStream.channels) chips.push(`${aStream.channels}ch`);
       }
+      const rRes = p.render.result || {};
+      const qc = p.render.qc || p.qcReport || null;
+      if (qc && qc.stylePackName) chips.push(`画风 ${qc.stylePackName}`);
+      if (rRes.sfxCount) chips.push(`SFX ${rRes.sfxCount}轨`);
+      if (rRes.pacingSplits) chips.push(`节奏切片 +${rRes.pacingSplits}`);
+      const qcHtml = qc ? `
+        <div class="aigc-qc-panel" style="margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid ${qc.passed ? 'rgba(52,211,153,.35)' : 'rgba(248,113,113,.45)'};font-size:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+            <strong>${qc.passed ? '✅ Auto-QC 质检通过' : '⚠️ Auto-QC 存在告警'}</strong>
+            <span>${qc.passedCount}/${qc.totalCount} · ${qc.score}分</span>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            ${(qc.checks || []).map(c => `<span title="${esc(c.detail || '')}" style="padding:2px 6px;border-radius:4px;background:${c.passed ? 'rgba(16,185,129,.16)' : 'rgba(239,68,68,.2)'};color:${c.passed ? '#6ee7b7' : '#fca5a5'}">${c.passed ? '✓' : '✗'} ${esc(c.label)}</span>`).join('')}
+          </div>
+        </div>` : '';
       prev.innerHTML = `
         <div class="${vpClass}">
           <video controls preload="metadata" src="${esc(p.render.url)}"></video>
         </div>
-        ${chips.length ? `<div class="aigc-media-specs">${chips.map(c => `<span>${esc(c)}</span>`).join('')}</div>` : ''}`;
+        ${chips.length ? `<div class="aigc-media-specs">${chips.map(c => `<span>${esc(c)}</span>`).join('')}</div>` : ''}
+        ${qcHtml}`;
       return;
     }
 
@@ -5837,19 +5853,43 @@ function showQcDrawer(res, ctx) {
     const metas = (p?.scriptApproval || {}).shots || [];
     return shots.map((sh, i) => {
       const m = metas[i] || {};
+      const pr = sh.params || {};
       return {
         visual: sh.visual || m.visual || sh.text || '',
         narration: sh.text || m.narration || '',
         caption: sh.caption || m.caption || '',
-        shotType: sh.shotType || m.shotType || (sh.params || {}).tag || '中景',
-        motion: (sh.params || {}).motion || m.motion || 'push',
-        transition: (sh.params || {}).transition || m.transition || 'cut',
+        shotType: sh.shotType || m.shotType || pr.tag || '中景',
+        scene: pr.scene || m.scene || '',
+        variant: pr.variant || m.variant || '',
+        layout: pr.layout || m.layout || 'wide',
+        art: pr.art || m.art || 'halo',
+        sceneData: pr.sceneData || null,
+        motion: pr.motion || m.motion || 'push',
+        transition: pr.transition || m.transition || 'cut',
         start: Number(sh.start || 0),
         end: Number(sh.end || 0),
         prompt: sh.prompt || m.prompt || '',
       };
     });
   }
+
+  const CINEMA_SCENE_OPTIONS = [
+    ['', '🤖 智能匹配场景'],
+    ['tarot_fan', '🃏 悬念牌阵翻牌'],
+    ['council_table', '🪑 群像长桌全景'],
+    ['crowd_pressure', '👥 群情压迫正打'],
+    ['hero_closeup', '🎭 主角孤立反打'],
+    ['metric_chart', '📈 动态数据大屏'],
+    ['redlines_converge', '🕸️ 多方红线汇聚'],
+    ['stamp_notice', '🔏 红头通知盖章'],
+    ['ledger_breakdown', '📊 利润对比拆解表'],
+    ['flow_compare', '🔀 三段真相链路'],
+    ['vote_checks', '☑️ 多票连勾表决'],
+    ['phone_alert', '📱 手机群聊弹窗'],
+    ['snow_walk', '❄️ 雪夜独行远景'],
+    ['finale_card', '✨ 黑底鎏金落版'],
+    ['media_showcase', '🖼️ 素材底图运镜'],
+  ];
 
   function aigcRenderReview(p) {
     const card = a$('aigcReviewCard');
@@ -5885,8 +5925,12 @@ function showQcDrawer(res, ctx) {
               <input type="hidden" data-rf="start" value="${r.start}"><input type="hidden" data-rf="end" value="${r.end}"></td>
             <td class="muted">${Math.max(0, r.end - r.start).toFixed(2)}s</td>
             <td data-col="shot">
+              <select class="select small" data-rf="scene" title="2.5D 电影级动画场景">${CINEMA_SCENE_OPTIONS.map(([k, lbl]) => `<option value="${k}" ${r.scene === k ? 'selected' : ''}>${lbl}</option>`).join('')}</select>
+              <input type="hidden" data-rf="variant" value="${esc(r.variant || '')}">
+              <input type="hidden" data-rf="layout" value="${esc(r.layout || 'wide')}">
+              <input type="hidden" data-rf="art" value="${esc(r.art || 'halo')}">
               <select class="select small" data-rf="shotType">${['特写', '近景', '中景', '全景', '分屏', '落版'].map(x => `<option value="${x}" ${r.shotType === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
-              <select class="select small" data-rf="motion">${['push', 'pull', 'pan', 'whip', 'pulse', 'shake', 'drift'].map(x => `<option value="${x}" ${r.motion === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+              <select class="select small" data-rf="motion">${['push', 'pull', 'pan', 'whip', 'pulse', 'shake', 'impact', 'drift'].map(x => `<option value="${x}" ${r.motion === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
               <select class="select small" data-rf="transition">${['cut', 'fade', 'wipeleft', 'slideleft', 'flash'].map(x => `<option value="${x}" ${r.transition === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
             </td>
             <td data-col="visual"><textarea class="textarea small" rows="2" data-rf="visual">${esc(r.visual)}</textarea></td>
@@ -5919,24 +5963,36 @@ function showQcDrawer(res, ctx) {
   }
 
   function aigcReadReviewPayload() {
+    const prevShots = (A.project?.timeline || []).filter(e => e.type === 'shot' || e.type === 'visual');
     const rows = [...(a$('aigcReviewShots')?.querySelectorAll('tr[data-ri]') || [])];
     const shots = rows.map((tr, i) => {
       const g = (f) => tr.querySelector(`[data-rf="${f}"]`)?.value || '';
+      const prev = prevShots[i] || {};
+      const pp = prev.params || {};
       return {
         visual: g('visual').trim(), narration: g('narration').trim(), caption: g('caption').trim(),
-        shotType: g('shotType'), motion: g('motion'), transition: g('transition'),
+        shotType: g('shotType'), scene: g('scene') || '', variant: g('variant') || pp.variant || '',
+        layout: g('layout') || pp.layout || 'wide', art: g('art') || pp.art || 'halo',
+        sceneData: pp.sceneData || null,
+        motion: g('motion'), transition: g('transition'),
         start: Number(g('start') || 0), end: Number(g('end') || 0), weight: 1.0,
-        prompt: g('visual').trim(),
+        prompt: prev.prompt || g('visual').trim(),
       };
     });
-    const first = (A.project?.timeline || []).filter(e => e.type === 'shot' || e.type === 'visual')[0] || {};
+    const first = prevShots[0] || {};
     const tpl = first.template || A.project?.settings?.template || A.project?.template || 'black_gold_fable';
-    const timeline = shots.map((s, i) => ({
-      id: `el_${String(i + 1).padStart(2, '0')}`, type: 'shot',
-      start: s.start, end: s.end, text: s.narration, caption: s.caption,
-      visual: s.visual, prompt: s.prompt, shotType: s.shotType, asset: '', template: tpl,
-      params: { motion: s.motion, transition: s.transition, layout: 'wide', art: 'halo', tag: s.shotType, seed: i + 1 },
-    }));
+    const timeline = shots.map((s, i) => {
+      const params = { motion: s.motion, transition: s.transition, layout: s.layout, art: s.art, tag: s.shotType, seed: i + 1 };
+      if (s.scene) params.scene = s.scene;
+      if (s.variant) params.variant = s.variant;
+      if (s.sceneData) params.sceneData = s.sceneData;
+      return {
+        id: `el_${String(i + 1).padStart(2, '0')}`, type: 'shot',
+        start: s.start, end: s.end, text: s.narration, caption: s.caption,
+        visual: s.visual, prompt: s.prompt, shotType: s.shotType, asset: (prevShots[i] || {}).asset || '', template: tpl,
+        params,
+      };
+    });
     return { timeline, shots, lines: shots.map(s => s.narration).filter(Boolean) };
   }
 
@@ -6040,7 +6096,10 @@ function showQcDrawer(res, ctx) {
     };
     setCap('aigcCapWhisper', !!deps.whisperCpp?.available, true);
     setCap('aigcCapTts', !!(deps.edgeTts?.available || deps.f5Tts?.available), true);
-    setCap('aigcCapRender', !!(deps.swiftRenderer?.available && deps.ffmpeg?.available), true);
+    setCap('aigcCapRender', !!((deps.chrome25d?.available || deps.swiftRenderer?.available) && deps.ffmpeg?.available), true);
+    if (a$('aigcCapRender')) {
+      a$('aigcCapRender').innerHTML = `<i class="aigc-cap-dot"></i>${deps.chrome25d?.available ? '2.5D 电影级 30fps' : '2D 渲染'}`;
+    }
     if (a$('aigcWhisperSyncTag')) {
       a$('aigcWhisperSyncTag').textContent = deps.whisperCpp?.available
         ? 'Whisper 真实字级时间戳对齐 · 就绪'
@@ -6048,12 +6107,13 @@ function showQcDrawer(res, ctx) {
     }
     if (a$('aigcDeps')) {
       a$('aigcDeps').textContent = [
+        `• Chrome 2.5D 30fps 电影引擎：${deps.chrome25d?.available ? `在线 ✓（${deps.chrome25d.scenes || 14} 套场景）` : '未就绪（降级 Swift）'}`,
         `• edge-tts 神经旁白：${deps.edgeTts?.available ? '在线 ✓' : '未就绪 ✗'}`,
         `• whisper.cpp 字幕对齐：${deps.whisperCpp?.available ? '在线 ✓' : '降级模式'}`,
         `• F5-TTS 声音克隆：${deps.f5Tts?.available ? '在线 ✓' : '未安装（edge-tts 兜底）'}`,
         `• demucs 人声分离：${deps.demucs?.available ? '在线 ✓' : '未就绪'}`,
         `• no_vocals.wav 纯伴奏：${deps.noVocalsBgm?.available ? '已就绪 ✓' : '未检测到'}`,
-        `• Swift 2D + FFmpeg：${deps.swiftRenderer?.available && deps.ffmpeg?.available ? '在线 ✓' : '异常'}`,
+        `• Swift 备用渲染 + FFmpeg：${deps.swiftRenderer?.available && deps.ffmpeg?.available ? '在线 ✓' : '异常'}`,
       ].join('\n');
     }
   }

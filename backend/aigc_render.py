@@ -43,6 +43,8 @@ def probe_dependencies() -> dict:
         return bool(path and (Path(path).is_file() or shutil.which(path)))
 
     f5 = _find_f5_tts()
+    from .aigc_cinema import chrome_engine_available
+    chrome_info = chrome_engine_available()
     return {
         "ffmpeg": {"available": binary(FFMPEG), "path": FFMPEG},
         "ffprobe": {"available": binary(FFPROBE), "path": FFPROBE},
@@ -52,7 +54,8 @@ def probe_dependencies() -> dict:
                        "path": WHISPER, "model": str(WHISPER_MODEL)},
         "demucs": {"available": VENV_PY.is_file(), "python": str(VENV_PY)},
         "noVocalsBgm": {"available": NO_VOCALS.is_file(), "path": str(NO_VOCALS)},
-        "hyperframes": {"available": False, "note": "本机无 hyperframes CLI；2D 帧由 AppKit Swift + ffmpeg 独立进程渲染"},
+        "chrome25d": chrome_info,
+        "hyperframes": {"available": False, "note": "2.5D 真动画由 Headless Chrome CDP 30fps 引擎渲染（缺失时降级 Swift）"},
         "swiftRenderer": {"available": (AIGC_DIR / ".bin/aigc_frame_renderer").is_file()},
     }
 
@@ -435,17 +438,265 @@ def _build_render_slots(timeline: list[dict]) -> list[dict]:
     return slots or shots
 
 
+def ensure_sfx_bank() -> dict[str, Path]:
+    """生成轻量无版权电影级事件音效库（44.1kHz 16-bit 立体声 WAV），已存在则直接复用。"""
+    import math, struct, wave
+    sfx_dir = AIGC_DIR / ".sfx"
+    sfx_dir.mkdir(parents=True, exist_ok=True)
+    sr = 44100
+
+    def _write_wav(path: Path, samples: list[float]):
+        if path.is_file() and path.stat().st_size > 1000:
+            return
+        with wave.open(str(path), "wb") as wf:
+            wf.setnchannels(2)
+            wf.setsampwidth(2)
+            wf.setframerate(sr)
+            buf = bytearray()
+            for v in samples:
+                s = max(-32767, min(32767, int(v * 32767)))
+                buf.extend(struct.pack("<hh", s, s))
+            wf.writeframes(bytes(buf))
+
+    # 1. whoosh: 转场气声（0.24s）
+    whoosh_p = sfx_dir / "whoosh.wav"
+    if not whoosh_p.is_file():
+        n = int(sr * 0.24)
+        seed = 1337
+        lp = 0.0
+        out = []
+        for i in range(n):
+            u = i / n
+            seed = (seed * 1103515245 + 12345) & 0x7FFFFFFF
+            noise = (seed / 0x7FFFFFFF) * 2.0 - 1.0
+            lp = lp * 0.86 + noise * 0.14
+            env = math.sin(math.pi * u) ** 1.6
+            sweep = math.sin(2 * math.pi * (180 + 420 * u) * (i / sr)) * 0.18
+            out.append((lp * 0.42 + sweep) * env * 0.36)
+        _write_wav(whoosh_p, out)
+
+    # 2. thud: 红章/重锤低频冲击（0.28s）
+    thud_p = sfx_dir / "thud.wav"
+    if not thud_p.is_file():
+        n = int(sr * 0.28)
+        out = []
+        for i in range(n):
+            t = i / sr
+            freq = 135.0 * math.exp(-t * 14.0) + 42.0
+            env = math.exp(-t * 12.0)
+            out.append(math.sin(2 * math.pi * freq * t) * env * 0.55)
+        _write_wav(thud_p, out)
+
+    # 3. pop: 气泡/翻牌/打勾清脆音（0.11s）
+    pop_p = sfx_dir / "pop.wav"
+    if not pop_p.is_file():
+        n = int(sr * 0.11)
+        out = []
+        for i in range(n):
+            t = i / sr
+            freq = 520.0 + 380.0 * (1.0 - math.exp(-t * 35.0))
+            env = math.exp(-t * 28.0)
+            out.append(math.sin(2 * math.pi * freq * t) * env * 0.34)
+        _write_wav(pop_p, out)
+
+    # 4. glitch: 赛博/数据微电流（0.16s）
+    glitch_p = sfx_dir / "glitch.wav"
+    if not glitch_p.is_file():
+        n = int(sr * 0.16)
+        out = []
+        for i in range(n):
+            t = i / sr
+            step = int(t * 60) % 4
+            freq = (880.0, 1320.0, 660.0, 1760.0)[step]
+            env = math.exp(-t * 16.0)
+            out.append(math.sin(2 * math.pi * freq * t) * env * 0.24)
+        _write_wav(glitch_p, out)
+
+    # 5. chime: 落版金句余韵（0.55s）
+    chime_p = sfx_dir / "chime.wav"
+    if not chime_p.is_file():
+        n = int(sr * 0.55)
+        out = []
+        for i in range(n):
+            t = i / sr
+            env = math.exp(-t * 5.2) * min(1.0, t / 0.015)
+            v = (math.sin(2 * math.pi * 523.25 * t) * 0.5
+                 + math.sin(2 * math.pi * 659.25 * t) * 0.32
+                 + math.sin(2 * math.pi * 783.99 * t) * 0.22)
+            out.append(v * env * 0.28)
+        _write_wav(chime_p, out)
+
+    return {"whoosh": whoosh_p, "thud": thud_p, "pop": pop_p, "glitch": glitch_p, "chime": chime_p}
+
+
+def overlay_sfx_on_audio(audio_wav: Path, payload: dict, out_wav: Path) -> tuple[Path, int]:
+    """把事件音效（转场 whoosh / 砸章 thud / 弹窗 pop / 赛博 glitch / 落版 chime）精准混入音轨。"""
+    import array, math, wave
+    bank = ensure_sfx_bank()
+    cuts = payload.get("cuts") or []
+    eb_map = payload.get("eventBeats") or {}
+    events: list[tuple[float, str, float]] = []
+    for i, c in enumerate(cuts):
+        t0 = float(c.get("t") or 0)
+        sc = str(c.get("scene") or "")
+        fx = str(c.get("fx") or "")
+        eb = eb_map.get(str(c.get("id"))) or {}
+        hit_t = float(eb.get("hit") or (t0 + 0.35))
+        if i > 0:
+            events.append((t0, "whoosh", 0.55))
+        if sc in ("stamp_notice", "ledger_breakdown"):
+            events.append((hit_t, "thud", 0.72))
+        elif sc in ("phone_alert", "vote_checks", "tarot_fan", "resume_scroll"):
+            events.append((hit_t, "pop", 0.58))
+        elif fx in ("glitch_rgb", "scanline") or sc == "metric_chart":
+            events.append((hit_t, "glitch", 0.45))
+        elif sc == "finale_card":
+            events.append((t0 + 0.08, "chime", 0.65))
+    if not events:
+        return audio_wav, 0
+
+    # 先确保底轨是 44.1kHz 16-bit 立体声 PCM
+    norm_in = out_wav.with_name(out_wav.stem + "_base.wav")
+    _run([FFMPEG, "-y", "-v", "error", "-i", str(audio_wav), "-ar", "44100", "-ac", "2",
+          "-c:a", "pcm_s16le", str(norm_in)], timeout=120)
+    with wave.open(str(norm_in), "rb") as wf:
+        sr = wf.getframerate()
+        nch = wf.getnchannels()
+        raw = array.array("h")
+        raw.frombytes(wf.readframes(wf.getnframes()))
+
+    sfx_cache: dict[str, array.array] = {}
+    for _, name, _ in events:
+        if name not in sfx_cache and name in bank:
+            with wave.open(str(bank[name]), "rb") as sf:
+                arr = array.array("h")
+                arr.frombytes(sf.readframes(sf.getnframes()))
+                sfx_cache[name] = arr
+
+    total_len = len(raw)
+    for ts, name, gain in events:
+        arr = sfx_cache.get(name)
+        if not arr:
+            continue
+        start_idx = max(0, int(ts * sr) * nch)
+        end_idx = min(total_len, start_idx + len(arr))
+        for j in range(end_idx - start_idx):
+            mixed = raw[start_idx + j] + int(arr[j] * gain)
+            # 软限幅防爆音
+            if mixed > 32767:
+                mixed = 32767
+            elif mixed < -32768:
+                mixed = -32768
+            raw[start_idx + j] = mixed
+
+    out_wav.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(out_wav), "wb") as wf:
+        wf.setnchannels(nch)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes(raw.tobytes())
+    try:
+        norm_in.unlink(missing_ok=True)
+    except Exception:
+        pass
+    return out_wav, len(events)
+
+
+def render_mp4_cinema(project: dict, timeline: list[dict], audio_wav: Path | None,
+                      out_mp4: Path, work_dir: Path, fps: int = 30,
+                      width: int = 1280, height: int = 720,
+                      beat_synced: bool = False, on_progress=None) -> dict:
+    """电影级 2.5D 动画 30fps 逐帧渲染（Headless Chrome CDP + STFT 强拍微事件吸附）。"""
+    import shutil
+    from .aigc_cinema import build_cinema_payload, write_cinema_html, run_chrome_render
+
+    work_dir.mkdir(parents=True, exist_ok=True)
+    frames_dir = work_dir / "cinema_frames"
+    shutil.rmtree(frames_dir, ignore_errors=True)
+    frames_dir.mkdir(parents=True, exist_ok=True)
+    # 尝试基于项目 BGM 自动提取真实 STFT 强拍峰，让翻牌/盖章/暴跌/打勾全部卡拍
+    peaks: list[list[float]] = []
+    bgm_src = str((project.get("settings") or {}).get("bgm") or (project.get("beatSync") or {}).get("bgm") or NO_VOCALS)
+    try:
+        if bgm_src and Path(bgm_src).is_file() and VENV_PY.is_file():
+            det = detect_beats(bgm_src)
+            peaks = det.get("peaks") or []
+    except Exception:
+        peaks = []
+
+    proj_copy = dict(project)
+    proj_copy["settings"] = {**(project.get("settings") or {}), "width": width, "height": height, "fps": fps}
+    payload = build_cinema_payload(proj_copy, peaks=peaks, timeline_override=timeline)
+    dur = float(payload["duration"])
+    total_frames = max(1, int(round(dur * fps)))
+    stage_html = write_cinema_html(payload, work_dir / "cinema_stage.html")
+    jobs = [{"t": round(i / fps, 4), "name": f"f{i:05d}.jpg"} for i in range(total_frames)]
+    try:
+        run_chrome_render(
+            stage_html, frames_dir, width, height, jobs,
+            workers=4, fmt="jpeg", quality=92, timeout=1200,
+            on_progress=on_progress,
+        )
+        out_mp4.parent.mkdir(parents=True, exist_ok=True)
+        cmd = [FFMPEG, "-y", "-v", "error", "-framerate", str(fps),
+               "-i", str(frames_dir / "f%05d.jpg")]
+        has_audio = bool(audio_wav and Path(audio_wav).is_file())
+        sfx_count = 0
+        final_audio = audio_wav
+        if has_audio:
+            try:
+                final_audio, sfx_count = overlay_sfx_on_audio(Path(audio_wav), payload, work_dir / "audio_sfx_mix.wav")
+            except Exception:
+                final_audio, sfx_count = audio_wav, 0
+            cmd += ["-i", str(final_audio)]
+        cmd += ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18",
+                "-preset", "medium", "-r", str(fps)]
+        if has_audio:
+            fade_out_st = max(0.2, dur - 0.75)
+            af_chain = f"afade=t=in:st=0:d=0.22,afade=t=out:st={fade_out_st:.3f}:d=0.75"
+            cmd += ["-af", af_chain, "-c:a", "aac", "-ar", "44100", "-ac", "2", "-b:a", "192k", "-shortest"]
+        cmd += ["-t", f"{dur:.3f}", "-movflags", "+faststart", str(out_mp4)]
+        _run(cmd, timeout=900)
+        return {
+            "path": str(out_mp4),
+            "duration": round(_audio_duration(out_mp4), 3),
+            "size": out_mp4.stat().st_size,
+            "shots": len(payload["cuts"]),
+            "subCuts": len(payload["lines"]),
+            "frames": total_frames,
+            "beatPeaks": len(peaks),
+            "sfxCount": sfx_count,
+            "engine": "chrome-2.5d-30fps",
+            "transitions": "2.5d-parallax+beat-sync+sfx" if sfx_count else ("2.5d-parallax+beat-sync" if peaks else "2.5d-parallax"),
+        }
+    finally:
+        shutil.rmtree(frames_dir, ignore_errors=True)
+
+
 def render_mp4(frames: list[dict], timeline: list[dict], audio_wav: Path,
                out_mp4: Path, work_dir: Path, fps: int = 30,
                width: int = 1280, height: int = 720,
-               beat_synced: bool = False, project: dict | None = None) -> dict:
-    """分镜 PNG + 元素时间轴 + 旁白/BGM 合成 H.264 30fps + AAC 44.1kHz 立体声 MP4。
+               beat_synced: bool = False, project: dict | None = None,
+               on_progress=None, prefer_chrome: bool = True) -> dict:
+    """分镜/2.5D 动画 + 元素时间轴 + 旁白/BGM 合成 H.264 30fps + AAC 44.1kHz 立体声 MP4。
 
-    逐镜叠加运镜/闪白，按字幕对齐切子镜，非卡点模式追加 xfade 转场；
-    临时帧与片段目录在 finally 中清理，控制内存压力。
+    优先启用 Headless Chrome 30fps 真 2.5D 动画引擎（三层视差/粒子/活体曲线/红章过冲/高亮字幕）；
+    仅在无 Chrome/Node 或显式禁用时回退 Swift 静态帧 + ffmpeg 运镜。
     """
     import shutil
+    from .aigc_cinema import chrome_engine_available
     from .aigc_templates import render_frames
+
+    if prefer_chrome and project and chrome_engine_available().get("available") and os.environ.get("AIGC_SWIFT_ONLY") != "1":
+        try:
+            return render_mp4_cinema(project, timeline or [], audio_wav, out_mp4, work_dir,
+                                     fps=fps, width=width, height=height,
+                                     beat_synced=beat_synced, on_progress=on_progress)
+        except Exception as exc:
+            # 仅在浏览器异常时回退 Swift，并在结果里注明 fallback 原因
+            fallback_reason = str(exc)[:200]
+    else:
+        fallback_reason = ""
 
     work_dir.mkdir(parents=True, exist_ok=True)
     seg_dir = work_dir / "segments"
@@ -522,7 +773,9 @@ def render_mp4(frames: list[dict], timeline: list[dict], audio_wav: Path,
             _run(cmd, timeout=900)
         return {"path": str(out_mp4), "duration": round(_audio_duration(out_mp4), 3),
                 "size": out_mp4.stat().st_size, "shots": len(seg_paths),
-                "subCuts": len(slot_frames), "transitions": "xfade" if use_xfade else "hard-cut"}
+                "subCuts": len(slot_frames), "engine": "swift-fallback",
+                "fallbackReason": fallback_reason,
+                "transitions": "xfade" if use_xfade else "hard-cut"}
     finally:
         shutil.rmtree(seg_dir, ignore_errors=True)
         shutil.rmtree(frame_dir, ignore_errors=True)

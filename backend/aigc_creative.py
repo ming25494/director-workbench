@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 from .ai_client import call_llm, resolve_ai_config
 from .store import JsonStore, make_id, now_iso
 from . import aigc_render as R
+from . import aigc_pipeline as P
 from .aigc_templates import (
     AIGC_DIR, DEFAULT_GLOBAL, PACKAGE_FIELDS, TEMPLATES,
     aspect_size, default_timeline, render_storyboard_frames, storyboard_wall_html,
@@ -182,6 +183,13 @@ def _job_update(job_id: str, **patch) -> dict:
 
 
 def _start_job(handler, kind: str, project_id: str, fn) -> dict:
+    # 同一项目禁止并发出片/配音/分镜任务，避免多个 ffmpeg 写同一 MP4 导致 moov 损坏
+    if kind in ("auto_produce", "render", "narration", "storyboard"):
+        busy = [a.get("id") for a in aigc.list_items("assets")
+                if a.get("kind") == "job" and a.get("projectId") == project_id
+                and a.get("status") == "running" and a.get("jobType") in ("auto_produce", "render", "narration", "storyboard")]
+        if busy:
+            raise ConflictError(f"项目已有任务正在执行（{', '.join(busy[:2])}），请等待完成后再试", "PROJECT_BUSY")
     jid = make_id("aigc_job")
     rec = {"id": jid, "kind": "job", "jobType": kind, "projectId": project_id,
            "status": "running", "progress": 0, "message": "已启动", "result": {}, "error": ""}
@@ -237,20 +245,34 @@ def _local_package(idea: str) -> dict:
     }
 
 
-AUTO_DIRECT_SYSTEM = """你是短视频导演兼编导，擅长把一句主题按指定优化方向润色成「可直接核对并开拍」的逐镜分镜脚本。
+AUTO_DIRECT_SYSTEM = """你是短视频导演兼编导，擅长把一句主题按指定优化方向润色成「可直接核对并开拍」的电影级 2.5D 逐镜分镜脚本。
 严格只输出一个合法 JSON 对象，不要 markdown、不要任何解释文字。JSON 结构固定为：
 {
   "intentSummary": "一句话复述用户真正想表达的核心观点与情绪（不超过40字）",
   "intentCheck": [{"point": "用户原意中的关键约束/情绪", "covered": true}],
   "package": {"concept": "...", "visualStyle": "...", "characters": "...", "scenes": "...", "camera": "...", "captions": "...", "sound": "...", "negative": "..."},
-  "autoSettings": {"aspect": "9:16或16:9", "template": "black_gold_fable/flat_2d/data_viz/minimal_grid/cyber_neon/editorial_collage/retro_film/ink_wash", "voice": "zh-CN-YunyangNeural/zh-CN-XiaoxiaoNeural/zh-CN-YunxiNeural", "style": "视觉风格标签", "palette": "主色调方案", "subtitleStyle": "字幕排版样式"},
+  "autoSettings": {"aspect": "9:16或16:9", "stylePack": "black_gold_fable/editorial_collage/cyber_hud/minimal_fresh/comic_panel/guochao_ink（必须按主题差异化选择）", "template": "black_gold_fable/flat_2d/data_viz/minimal_grid/cyber_neon/editorial_collage/retro_film/ink_wash", "voice": "zh-CN-YunyangNeural/zh-CN-XiaoxiaoNeural/zh-CN-YunxiNeural", "style": "视觉风格标签", "palette": "主色调方案", "subtitleStyle": "字幕排版样式"},
   "shots": [
-    {"visual": "画面里具体发生什么（人物/动作/场景/道具，禁止写设计说明）", "prompt": "可直接用于AI生图的中文画面提示词", "narration": "这一镜的真人口播台词，必须口语化、贴合主题，禁止写风格说明", "caption": "屏幕花字，不超过14字", "shotType": "景别（特写/中景/全景）", "motion": "push/pull/pan/whip/pulse/shake/drift", "transition": "cut/fade/wipeleft/slideleft/flash", "layout": "wide/split/chart/lower_third/quote/end_card", "art": "halo/blocks/chart/grid/seal/neon/wave", "weight": 1.0}
+    {"visual": "画面里具体发生什么（人物/动作/场景/道具，禁止写设计说明）", "prompt": "可直接用于AI生图的中文画面提示词", "narration": "这一镜的真人口播台词，必须口语化、贴合主题，可用 *鎏金词* 或 !爆点红词! 标注高亮", "caption": "屏幕花字，不超过14字", "shotType": "景别（特写/中景/全景）", "scene": "2.5D动画场景名（必填其一）", "variant": "场景变体（可选）", "motion": "whip_zoom/split_slam/push/pull/pan/whip/pulse/impact/drift", "fx": "speed_lines/glitch_rgb/highlighter/spotlight/halftone_pop/ink_wash/scanline/soft_glow/none", "transition": "wipe_glow/diagonal_slash/paper_tear/flash_cut/iris_open/wipeleft", "sceneProps": {}, "layout": "wide/split/chart/lower_third/quote/end_card", "art": "halo/blocks/chart/grid/seal/neon/wave", "weight": 1.0}
   ]
 }
+可选的 13 套 2.5D 电影场景（相邻镜尽量交替切换景别与场景，制造强烈节奏感）：
+- tarot_fan（悬念牌阵3D翻牌，variant: fan/flip/focus）
+- council_table（群像长桌全景，variant: normal/tense/silence/empty_chair）
+- crowd_pressure（群情压迫/震惊/狂欢正打，variant: accuse/shock/cheer）
+- hero_closeup（主角孤立反打+镜片反光+道具，variant: calm/accused/resolve/cold_night）
+- metric_chart（动态折线大屏+数字跳动计数器，variant: surge/drop）
+- redlines_converge（5~7条红线卡拍汇聚射向中心）
+- stamp_notice（红头通知纸+重锤红章过冲砸落+震屏，variant: single/double/relabel）
+- ledger_breakdown（真实明细拆解表+底框红光脉冲，variant: open/highlight/verdict）
+- flow_compare（三段真相链路 起点→转折→结果）
+- vote_checks（多格表决卡强拍连打红勾）
+- phone_alert（手机群聊弹窗+红色系统告警）
+- snow_walk（雪夜独行远景+远仓霓虹气泡+提灯脚印）
+- finale_card（黑底鎏金落版+展开金线+红印收束，variant: quote1/outro）
 硬性要求：
-1. shots 数量 4~12 镜，每镜 narration 必须是真正可念出来的口播台词，一镜一句，连起来是完整、有钩子、有反转/论证、有收口的故事；
-2. caption 是屏幕短花字，绝不把「底部居中粗体字幕」「黑金高对比扁平2D插画」这类设计说明写进台词或花字；
+1. shots 数量 5~14 镜，紧凑有起伏：开场悬念(tarot_fan/crowd_pressure) → 情境全景(council_table) → 冲突/反打(redlines_converge/hero_closeup/stamp_notice) → 证据拆解(metric_chart/ledger_breakdown/flow_compare) → 高潮(vote_checks/phone_alert/snow_walk) → 落版(finale_card:outro)；
+2. 每镜 narration 必须是真正可念出来的口播台词，一镜一句，连起来是完整故事；绝不把「底部居中粗体字幕」「黑金高对比扁平2D插画」这类设计说明写进台词或花字；
 3. 严格贴合用户给定主题与优化方向，不得套用与主题无关的固定故事或固定人物；
 4. autoSettings 按题材和目标时长自动决策：观点冲突/带货/脑洞快节奏选 9:16 与 zh-CN-YunxiNeural，沉稳寓言/商业复盘选 16:9 与 zh-CN-YunyangNeural，温情种草选 zh-CN-XiaoxiaoNeural；
 5. 所有字符串使用中文，JSON 必须可被 json.loads 直接解析。"""
@@ -263,20 +285,16 @@ def _get_in(d: dict, *keys, default=""):
     return default
 
 
-def _resolve_auto_settings(raw: dict, duration: float, direction: str) -> dict:
+def _resolve_auto_settings(raw: dict, duration: float, direction: str, idea: str = "") -> dict:
+    from .aigc_cinema import STYLE_PACKS, select_style_pack
     s = dict(DEFAULT_GLOBAL)
     aspect = "9:16" if str(_get_in(raw, "aspect", default="9:16")) == "9:16" else "16:9"
     w, h = aspect_size({"aspect": aspect})
+    sp_key = select_style_pack(idea, direction, str(_get_in(raw, "stylePack", default="")))
+    sp = STYLE_PACKS[sp_key]
     tpl = str(_get_in(raw, "template", default=""))
     if tpl not in TEMPLATES:
-        if any(k in direction for k in ("数据", "干货", "拆解", "复盘")):
-            tpl = "data_viz"
-        elif any(k in direction for k in ("寓言", "反差", "悬疑", "商")):
-            tpl = "black_gold_fable"
-        elif any(k in direction for k in ("温情", "共鸣", "种草", "生活")):
-            tpl = "minimal_grid"
-        else:
-            tpl = "flat_2d"
+        tpl = sp["themeKey"] if sp["themeKey"] in TEMPLATES else "black_gold_fable"
     voice = str(_get_in(raw, "voice", default=""))
     if voice not in ("zh-CN-YunyangNeural", "zh-CN-XiaoxiaoNeural", "zh-CN-YunxiNeural"):
         voice = "zh-CN-YunyangNeural" if aspect == "16:9" else "zh-CN-YunxiNeural"
@@ -284,9 +302,10 @@ def _resolve_auto_settings(raw: dict, duration: float, direction: str) -> dict:
     if not Path(bgm).is_file():
         bgm = str(R.NO_VOCALS)
     s.update({
-        "aspect": aspect, "width": w, "height": h, "duration": float(duration), "fps": 30,
+        "aspect": aspect, "width": w, "height": h, "duration": float(duration), "fps": 60,
+        "stylePack": sp_key, "stylePackName": sp["name"],
         "template": tpl, "voice": voice, "bgm": bgm,
-        "style": str(_get_in(raw, "style", default=TEMPLATES[tpl]["name"]))[:80],
+        "style": str(_get_in(raw, "style", default=sp["name"]))[:80],
         "palette": str(_get_in(raw, "palette", default=f"{TEMPLATES[tpl]['accent']} + {TEMPLATES[tpl]['secondary']}"))[:80],
         "subtitleStyle": str(_get_in(raw, "subtitleStyle", default="底部居中 · 粗体描边 · 关键词高亮"))[:80],
         "duckingDb": -9.0, "duckingFade": 0.18,
@@ -297,8 +316,12 @@ def _resolve_auto_settings(raw: dict, duration: float, direction: str) -> dict:
 def _normalize_shots(raw_shots: list, duration: float) -> list[dict]:
     """把 AI 逐镜剧本归一化为项目时间轴，时长按 weight 精确缩放到目标秒数。"""
     from .aigc_templates import SHOT_RECIPES
+    # 归一化后补齐 2.5D 场景字段，供审片表展示与用户手动切换
+    from .aigc_cinema import infer_scene_and_variant, infer_shot_fx
+    prev_sc = ""
+    prev_fx = ""
     clean = []
-    for i, item in enumerate(raw_shots[:12]):
+    for i, item in enumerate(raw_shots[:14]):
         if not isinstance(item, dict):
             continue
         narration = str(_get_in(item, "narration", "口播台词", "text", default="")).strip()[:120]
@@ -311,12 +334,19 @@ def _normalize_shots(raw_shots: list, duration: float) -> list[dict]:
         recipe = SHOT_RECIPES[i % len(SHOT_RECIPES)]
         params = {
             "motion": str(_get_in(item, "motion", default=recipe["motion"]))[:24],
+            "fx": str(_get_in(item, "fx", default=""))[:24],
             "transition": str(_get_in(item, "transition", default=recipe["transition"]))[:24],
             "layout": str(_get_in(item, "layout", default=recipe["layout"]))[:24],
             "art": str(_get_in(item, "art", default=recipe["art"]))[:24],
+            "scene": str(_get_in(item, "scene", default=""))[:32],
+            "variant": str(_get_in(item, "variant", default=""))[:32],
             "tag": str(_get_in(item, "shotType", "景别", default=recipe["tag"]))[:24],
             "seed": i + 1,
         }
+        if isinstance(item.get("sceneProps"), dict) and item.get("sceneProps"):
+            params["sceneProps"] = item["sceneProps"]
+        elif isinstance(item.get("sceneData"), dict) and item.get("sceneData"):
+            params["sceneData"] = item["sceneData"]
         try:
             weight = max(0.4, min(4.0, float(item.get("weight") or 1.0)))
         except Exception:
@@ -329,7 +359,6 @@ def _normalize_shots(raw_shots: list, duration: float) -> list[dict]:
     if len(clean) < 2:
         raise ValueError("AI 返回的逐镜剧本不足 2 镜，请重新生成")
     total_w = sum(x["weight"] for x in clean)
-    step = float(duration) / len(clean)
     timeline = []
     cur = 0.0
     for i, shot in enumerate(clean):
@@ -337,12 +366,27 @@ def _normalize_shots(raw_shots: list, duration: float) -> list[dict]:
         start = round(cur, 3)
         end = round(float(duration), 3) if i == len(clean) - 1 else round(cur + d, 3)
         cur = end
-        timeline.append({
+        el_tmp = {
             "id": f"el_{i + 1:02d}", "type": "shot", "start": start, "end": end,
             "text": shot["narration"], "caption": shot["caption"],
             "visual": shot["visual"], "prompt": shot["prompt"], "shotType": shot["shotType"],
             "asset": "", "template": "", "params": shot["params"],
-        })
+        }
+        sc, vr = infer_scene_and_variant(el_tmp, i, len(clean), prev_sc)
+        prev_sc = sc
+        mo, fx, tr = infer_shot_fx(el_tmp, i, len(clean), "black_gold_fable", sc, prev_fx)
+        prev_fx = fx
+        shot["params"]["scene"] = sc
+        shot["params"]["variant"] = vr
+        shot["params"]["motion"] = mo
+        shot["params"]["fx"] = fx
+        shot["params"]["transition"] = tr
+        shot["scene"] = sc
+        shot["variant"] = vr
+        shot["fx"] = fx
+        shot["transition"] = tr
+        el_tmp["shotHash"] = P.compute_shot_hash(el_tmp, DEFAULT_GLOBAL)
+        timeline.append(el_tmp)
     return timeline, clean
 
 
@@ -822,8 +866,8 @@ def _narration_job(jid: str, pid: str, body: dict) -> dict:
     return _audio_first_narration(jid, pid, body, progress_range=(10, 75))
 
 
-def _render_video(proj: dict, pid: str) -> dict:
-    """按项目画幅渲染最终 MP4（严格跟随 settings.width/height，不再硬编码 1280×720）。"""
+def _render_video(proj: dict, pid: str, on_progress=None) -> dict:
+    """按项目画幅渲染最终 MP4（优先 Headless Chrome 30fps 真 2.5D 动画引擎，严格跟随 settings.width/height）。"""
     settings = proj.get("settings") or DEFAULT_GLOBAL
     frames = proj.get("storyboard") or []
     if not frames:
@@ -839,16 +883,28 @@ def _render_video(proj: dict, pid: str) -> dict:
     if settings.get("width") and settings.get("height"):
         w, h = int(settings["width"]), int(settings["height"])
     out = _project_dir(pid) / "renders" / f"{pid}_2d.mp4"
-    res = R.render_mp4(frames, proj.get("timeline") or [], audio, out,
-                       _project_dir(pid) / "render_tmp", fps=int(settings.get("fps") or 30),
-                       width=w, height=h, beat_synced=bool(proj.get("beatSync")), project=proj)
+    asset_info = P.resolve_shot_assets(proj, _project_dir(pid))
+    paced_tl, pacing_splits = P.apply_auto_pacing(proj.get("timeline") or [], max_shot_dur=4.6)
+    res = R.render_mp4(frames, paced_tl, audio, out,
+                       _project_dir(pid) / "render_tmp", fps=int(settings.get("fps") or 60),
+                       width=w, height=h, beat_synced=bool(proj.get("beatSync")),
+                       project=proj, on_progress=on_progress)
+    res["pacingSplits"] = pacing_splits
+    res["assetRouting"] = asset_info
     probe = R.ffprobe_summary(out)
+    from .aigc_cinema import build_cinema_payload
+    qc_payload = build_cinema_payload(proj, timeline_override=paced_tl)
+    qc_report = P.run_auto_qc(out, proj, qc_payload)
+    proj["qcReport"] = qc_report
     proj["render"] = {"path": str(out), "url": f"/api/aigc/file/projects/{pid}/renders/{out.name}",
-                      "result": res, "ffprobe": probe, "createdAt": now_iso()}
+                      "result": res, "ffprobe": probe, "qc": qc_report, "createdAt": now_iso()}
     proj["stage"] = "rendered"
+    P.record_stage(proj, "QC_PASSED" if qc_report["passed"] else "RENDER_DONE",
+                   f"Auto-QC {qc_report['passedCount']}/{qc_report['totalCount']} ({qc_report['score']}分)",
+                   {"stylePack": qc_report.get("stylePack"), "passed": qc_report["passed"]})
     _flush_project(proj)
     _save_asset({"kind": "render", "projectId": pid, "path": str(out), "url": proj["render"]["url"],
-                 "ffprobe": probe})
+                 "ffprobe": probe, "qc": qc_report})
     return proj["render"]
 
 
@@ -856,21 +912,23 @@ def _render_job(jid: str, pid: str, body: dict) -> dict:
     proj = get_project(pid)
     frames = proj.get("storyboard") or []
     if not frames:
-        _job_update(jid, progress=10, message="补生成分镜图")
+        _job_update(jid, progress=10, message="生成 2.5D 高光分镜关键帧")
         frames = render_storyboard_frames(proj, _project_dir(pid) / "storyboard")
         proj["storyboard"] = frames
-    _job_update(jid, progress=35, message="合成 2D MP4")
-    return _render_video(proj, pid)
+    _job_update(jid, progress=20, message="启动 Headless Chrome 30fps 真 2.5D 逐帧渲染")
+    def _prog(done, total, pct):
+        _job_update(jid, progress=20 + int(pct * 0.72), message=f"2.5D 逐帧渲染 {done}/{total} ({pct}%)")
+    return _render_video(proj, pid, on_progress=_prog)
 
 
 def _auto_produce_job(jid: str, pid: str, body: dict) -> dict:
-    """脚本定稿后一键全自动：Audio-First 配音排轴 → 分镜画面 → 按画幅合成 MP4。"""
+    """脚本定稿后一键全自动：Audio-First 配音排轴 → 2.5D 高光分镜墙 → Chrome 30fps 真 2.5D 合成 MP4。"""
     proj = get_project(pid)
     if proj.get("awaitScriptApproval"):
         raise ConflictError("脚本尚未核对确认，请先确认分镜与脚本", "SCRIPT_APPROVAL_REQUIRED")
     _job_update(jid, progress=6, message="Audio-First：逐句合成语音并实测时长")
-    audio_info = _audio_first_narration(jid, pid, body, progress_range=(10, 55))
-    _job_update(jid, progress=60, message="生成逐镜画面与分镜墙")
+    audio_info = _audio_first_narration(jid, pid, body, progress_range=(10, 46))
+    _job_update(jid, progress=50, message="生成 2.5D 电影级分镜墙关键帧")
     proj = get_project(pid)
     frames = render_storyboard_frames(proj, _project_dir(pid) / "storyboard")
     wall = storyboard_wall_html(proj, frames)
@@ -878,14 +936,16 @@ def _auto_produce_job(jid: str, pid: str, body: dict) -> dict:
     proj["storyboard"] = frames
     proj["stage"] = "storyboard"
     _flush_project(proj)
-    _job_update(jid, progress=78, message=f"合成最终 MP4（{frames and len(frames)} 镜）")
-    render = _render_video(proj, pid)
+    _job_update(jid, progress=60, message=f"2.5D 逐帧渲染合成 MP4（{len(frames)} 镜）")
+    def _prog(done, total, pct):
+        _job_update(jid, progress=60 + int(pct * 0.36), message=f"2.5D 30fps 渲染 {done}/{total} ({pct}%)")
+    render = _render_video(proj, pid, on_progress=_prog)
     proj = get_project(pid)
     proj["productionState"] = "done"
     _flush_project(proj)
     return {"render": render, "duration": audio_info["duration"],
             "shots": audio_info["shotCount"], "subtitleCount": audio_info["subtitleCount"],
-            "timingMode": "audio-first"}
+            "timingMode": "audio-first", "engine": (render.get("result") or {}).get("engine", "")}
 
 
 def _safe_aigc_file(rel: str) -> Path:
@@ -956,8 +1016,15 @@ def handle_aigc(handler, method: str, path: str) -> bool:
     try:
         if method == "GET":
             if path in ("/api/aigc/health", "/api/aigc/capabilities"):
-                return handler.send_json({"ok": True, "service": "aigc-creative", "name": "🎲 脑洞片场",
-                                          "dependencies": R.probe_dependencies(), "templates": list(TEMPLATES)})
+                from .aigc_cinema import SCENE_CATALOG, STYLE_PACKS, FX_PRESETS, TRANSITION_PRESETS, CAMERA_PRESETS
+                return handler.send_json({
+                    "ok": True, "service": "aigc-creative", "name": "🎲 脑洞片场",
+                    "dependencies": R.probe_dependencies(), "templates": list(TEMPLATES),
+                    "scenes": [{"key": k, "label": lbl, "desc": desc} for k, lbl, desc in SCENE_CATALOG],
+                    "stylePacks": [{"key": k, "name": v["name"], "desc": v["desc"]} for k, v in STYLE_PACKS.items()],
+                    "fxPresets": FX_PRESETS, "transitionPresets": TRANSITION_PRESETS, "cameraPresets": CAMERA_PRESETS,
+                    "pipelineStages": P.PIPELINE_STAGES,
+                })
             if path == "/api/aigc/ideas":
                 return handler.send_json({"ok": True, "items": aigc.list_items("ideas")})
             if path == "/api/aigc/projects":
