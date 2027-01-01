@@ -59,6 +59,7 @@ SCENE_CATALOG = [
     ("media_showcase", "素材底图运镜", "自定义图片/AI 生图底图 2.5D 推拉 + 粒子氛围 + 电影字幕"),
     ("story_illust", "具象故事插画", "按台词自动绘制老板画饼/空工位离职/涨价陷阱/深夜加班/直播带货等角色动作画面"),
     ("lottie_stage", "成熟 2D 矢量动画", "直接播放 data/aigc/lottie/ 中的专业 AE/Lottie 2D 矢量动画，60fps 精准逐帧同步"),
+    ("essay_board", "黑红手绘精装板", "抖音爆款毛概/商业洞察同款：暖米纸张底 + 逐笔画出黑红手绘人物与逻辑图 + 红笔圈重点"),
 ]
 
 SCENE_KEYS = {k for k, _, _ in SCENE_CATALOG}
@@ -100,6 +101,12 @@ STYLE_PACKS = {
         "desc": "宣纸肌理 + 动态墨迹晕染 + 朱红落印 + 留白雅致字幕",
         "keywords": ("国潮", "水墨", "文化", "情感", "温情", "共鸣", "治愈", "人生", "成长", "茶"),
         "defaultFx": "ink_wash", "defaultTransition": "wipe_glow",
+    },
+    "handdrawn_essay": {
+        "name": "黑红手绘精装风", "themeKey": "minimal_grid",
+        "desc": "抖音爆款商业/毛概同款：暖米方格宣纸 + 逐笔手绘黑红人物与逻辑图 + 红笔圈重点",
+        "keywords": ("毛概", "矛盾论", "底层逻辑", "本质", "商业思维", "微科普", "手绘", "盲盒"),
+        "defaultFx": "none", "defaultTransition": "paper_tear",
     },
 }
 
@@ -879,6 +886,15 @@ def _build_scene_data(scene: str, variant: str, el: dict, project: dict, shot_id
             "sub": _short_phrase(text or cap, 22),
         }
 
+    if scene == "essay_board":
+        layout = str(params.get("essayLayout") or ("boxes_hook" if shot_idx == 0 else ("verdict_seal" if shot_idx == total - 1 else ("balance_compare", "funnel_leak", "formula_chalk", "ledger_pile")[shot_idx % 4])))
+        return {
+            "layout": layout,
+            "title": _short_phrase(cap or title, 14),
+            "sub": _short_phrase(text or cap, 26),
+            "points": _cur_phrases(el, need=4, max_len=10),
+        }
+
     # media_showcase
     asset_url = ""
     asset_path = str(el.get("asset") or "").strip()
@@ -1423,6 +1439,28 @@ CINEMA_HTML_TEMPLATE = r"""<!DOCTYPE html>
     border-top: 2px solid #b91c1c; border-bottom: 2px solid #b91c1c;
     padding: 10px 28px; letter-spacing: .08em;
   }
+  /* 黑红手绘精装风（毛概/商业洞察爆款同款） */
+  body.style-handdrawn_essay #stage {
+    background: #f4efe4;
+  }
+  body.style-handdrawn_essay #stage::before {
+    content:""; position:absolute; inset:0; pointer-events:none; z-index:4; opacity:.45;
+    background-image:
+      linear-gradient(rgba(120,105,85,.10) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(120,105,85,.10) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+  body.style-handdrawn_essay #vignette {
+    background: radial-gradient(ellipse 84% 80% at 50% 48%, transparent 58%, rgba(88,72,52,.22) 100%);
+  }
+  body.style-handdrawn_essay #kicker {
+    color: #574c3f; text-shadow: none; font-weight: 800; letter-spacing: .12em;
+  }
+  body.style-handdrawn_essay #caption {
+    background: rgba(244,239,228,.92); color: #1c1917; text-shadow: none;
+    border-bottom: 3px solid #c82822; padding: 6px 20px; border-radius: 2px;
+    font-weight: 800;
+  }
 </style>
 </head>
 <body class="__BODY_CLASS__">
@@ -1724,6 +1762,15 @@ CINEMA_HTML_TEMPLATE = r"""<!DOCTYPE html>
     <div class="layer-fg"><svg id="fg-lottie_stage" viewBox="0 0 1400 800" preserveAspectRatio="xMidYMid slice"></svg></div>
   </div>
 
+  <!-- 17. 黑红手绘精装板（毛概/商业洞察爆款同款：逐笔画出 + 红笔圈重点） -->
+  <div class="scene-panel" id="sc-essay_board">
+    <div class="layer-bg" style="background:radial-gradient(ellipse 85% 75% at 50% 45%, #faf6ed, #ebe2cf 85%);"></div>
+    <div class="layer-mid" style="display:flex;align-items:center;justify-content:center;">
+      <svg id="essaySvg" viewBox="0 0 1200 720" style="width:94%;height:86%;overflow:visible;"></svg>
+    </div>
+    <div class="layer-fg"><svg id="fg-essay_board" viewBox="0 0 1400 800" preserveAspectRatio="xMidYMid slice"></svg></div>
+  </div>
+
   <div id="fxLayer"></div>
   <div id="flash"></div>
   <div id="transWipe"></div>
@@ -1761,7 +1808,7 @@ const fxEl = document.getElementById('fxLayer');
 const capEl = document.getElementById('caption');
 const kickerEl = document.getElementById('kicker');
 
-const sceneIds = ['tarot_fan','council_table','crowd_pressure','hero_closeup','metric_chart','redlines_converge','stamp_notice','ledger_breakdown','flow_compare','vote_checks','phone_alert','snow_walk','resume_scroll','topic_split','finale_card','media_showcase','story_illust','lottie_stage'];
+const sceneIds = ['tarot_fan','council_table','crowd_pressure','hero_closeup','metric_chart','redlines_converge','stamp_notice','ledger_breakdown','flow_compare','vote_checks','phone_alert','snow_walk','resume_scroll','topic_split','finale_card','media_showcase','story_illust','lottie_stage','essay_board'];
 const panels = {};
 for (const id of sceneIds) {
   const p = document.getElementById('sc-' + id);
@@ -2521,6 +2568,127 @@ const renderers = {
         <text x="600" y="265" text-anchor="middle" fill="__ACCENT__" font-size="64" font-weight="900">${icon}</text>
         <text x="600" y="375" text-anchor="middle" fill="#ffffff" font-size="38" font-weight="900">${title}</text>
         <text x="600" y="450" text-anchor="middle" fill="#cbd5e1" font-size="26">${bubble}</text>`;
+    }
+  },
+  essay_board(shot, t, u) {
+    const svg = document.getElementById('essaySvg');
+    if (!svg) return;
+    const d = shot.data || {};
+    const layout = d.layout || 'boxes_hook';
+    const title = (d.title || '').replace(/</g, '&lt;');
+    const pts = d.points || [];
+    const ink = '#1c1917', red = '#c82822', paper = '#fffdf8', muted = '#6b6257';
+    // 逐笔画出进度（前 65% 时间把线条画完，后 35% 红笔圈重点稳住阅读）
+    const p1 = Math.min(1, u * 1.8);
+    const p2 = Math.max(0, Math.min(1, (u - 0.28) * 2.2));
+    const dash = (len, p) => `stroke-dasharray="${len}" stroke-dashoffset="${Math.round(len * (1 - p))}"`;
+    // 通用手绘火柴人辅助
+    const stick = (x, y, pose = 'stand', color = ink) => `
+      <g transform="translate(${x},${y})" stroke="${color}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+        <circle cx="0" cy="-64" r="22" fill="${paper}"/>
+        <line x1="0" y1="-42" x2="0" y2="18"/>
+        ${pose === 'point'
+          ? '<path d="M0,-28 L-28,-6 M0,-28 L38,-38"/>'
+          : pose === 'shock'
+            ? '<path d="M0,-28 L-30,-48 M0,-28 L30,-48"/>'
+            : '<path d="M0,-28 L-26,0 M0,-28 L26,0"/>'}
+        <path d="M0,18 L-22,64 M0,18 L22,64"/>
+      </g>`;
+
+    if (layout === 'boxes_hook') {
+      svg.innerHTML = `
+        <text x="600" y="96" text-anchor="middle" fill="${ink}" font-size="44" font-weight="900">${title}</text>
+        <path d="M360,114 Q600,124 840,110" stroke="${red}" stroke-width="6" fill="none" stroke-linecap="round" ${dash(500, p2)}/>
+        <!-- 3 个手绘立体盲盒 -->
+        ${[0, 1, 2].map(k => {
+          const bx = 260 + k * 340, by = 320;
+          const lbl = ['① 选品盲盒', '② 流量盲盒', '③ 利润盲盒'][k];
+          const isHot = k === 2;
+          return `<g transform="translate(${bx},${by})">
+            <rect x="-105" y="-85" width="210" height="175" rx="10" fill="${paper}" stroke="${isHot ? red : ink}" stroke-width="${isHot ? 6 : 5}" ${dash(800, p1)}/>
+            <path d="M-105,-35 L105,-35 M0,-85 L0,90" stroke="${isHot ? red : ink}" stroke-width="4" stroke-dasharray="10 8"/>
+            <text x="0" y="18" text-anchor="middle" fill="${isHot ? red : ink}" font-size="56" font-weight="900">?</text>
+            <text x="0" y="132" text-anchor="middle" fill="${isHot ? red : ink}" font-size="26" font-weight="800">${lbl}</text>
+          </g>`;
+        }).join('')}
+        ${stick(110, 415, 'point', ink)}
+        <!-- 红笔圈出第 3 个终极盲盒 -->
+        <ellipse cx="940" cy="322" rx="135" ry="120" fill="none" stroke="${red}" stroke-width="6" stroke-linecap="round" ${dash(820, p2)}/>
+        <text x="940" y="500" text-anchor="middle" fill="${red}" font-size="22" font-weight="900" opacity="${p2.toFixed(2)}">↑ 最后一个帮你少亏十万</text>`;
+    } else if (layout === 'balance_compare') {
+      svg.innerHTML = `
+        <text x="600" y="84" text-anchor="middle" fill="${ink}" font-size="40" font-weight="900">${title}</text>
+        <!-- 手绘分割中线 -->
+        <path d="M600,130 L600,580" stroke="${ink}" stroke-width="4" stroke-dasharray="14 10" ${dash(500, p1)}/>
+        <!-- 左侧：你以为的（划红叉） -->
+        <rect x="90" y="150" width="440" height="390" rx="14" fill="${paper}" stroke="${ink}" stroke-width="5" ${dash(1700, p1)}/>
+        <text x="310" y="210" text-anchor="middle" fill="${muted}" font-size="28" font-weight="800">你以为的</text>
+        ${stick(220, 390, 'stand', muted)}
+        <rect x="290" y="280" width="190" height="120" rx="10" fill="none" stroke="${muted}" stroke-width="4"/>
+        <text x="385" y="348" text-anchor="middle" fill="${muted}" font-size="26" font-weight="800">拍脑袋跟风</text>
+        <path d="M160,230 L460,480 M460,230 L160,480" stroke="${red}" stroke-width="9" stroke-linecap="round" ${dash(900, p2)}/>
+        <!-- 右侧：实际上的（红笔圈重点） -->
+        <rect x="670" y="150" width="440" height="390" rx="14" fill="${paper}" stroke="${red}" stroke-width="6" ${dash(1700, p1)}/>
+        <text x="890" y="210" text-anchor="middle" fill="${red}" font-size="30" font-weight="900">实际上的真相</text>
+        ${stick(770, 390, 'point', ink)}
+        <circle cx="940" cy="340" r="76" fill="none" stroke="${ink}" stroke-width="6" ${dash(500, p1)}/>
+        <line x1="994" y1="394" x2="1048" y2="448" stroke="${ink}" stroke-width="10" stroke-linecap="round"/>
+        <text x="940" y="348" text-anchor="middle" fill="${red}" font-size="28" font-weight="900">扒差评!</text>`;
+    } else if (layout === 'funnel_leak') {
+      svg.innerHTML = `
+        <text x="600" y="86" text-anchor="middle" fill="${ink}" font-size="40" font-weight="900">${title}</text>
+        <!-- 手绘漏斗 -->
+        <path d="M260,160 L940,160 L720,410 L720,540 L480,540 L480,410 Z" fill="${paper}" stroke="${ink}" stroke-width="6" stroke-linejoin="round" ${dash(2200, p1)}/>
+        <text x="600" y="235" text-anchor="middle" fill="${ink}" font-size="30" font-weight="800">新品上架 · 平台冷启动池</text>
+        <line x1="345" y1="285" x2="855" y2="285" stroke="${ink}" stroke-width="3" stroke-dasharray="10 8"/>
+        <text x="600" y="355" text-anchor="middle" fill="${red}" font-size="32" font-weight="900">无点击率 · 无转化率 → 截断!</text>
+        <text x="600" y="485" text-anchor="middle" fill="${red}" font-size="42" font-weight="900" opacity="${p2.toFixed(2)}">自然曝光: 3</text>
+        ${stick(155, 435, 'shock', ink)}
+        ${stick(1045, 435, 'point', red)}`;
+    } else if (layout === 'formula_chalk') {
+      svg.innerHTML = `
+        <text x="600" y="90" text-anchor="middle" fill="${ink}" font-size="36" font-weight="900">硬核微科普 · 电商生死线</text>
+        <rect x="130" y="135" width="940" height="220" rx="16" fill="${paper}" stroke="${ink}" stroke-width="6" ${dash(2400, p1)}/>
+        <text x="600" y="268" text-anchor="middle" fill="${ink}" font-size="60" font-weight="900">保本 ROI = <tspan fill="${red}">1 ÷ 毛利率</tspan></text>
+        <!-- 手绘坐标轴 + 亏损红区 -->
+        <path d="M180,580 L1020,580 M180,580 L180,395" stroke="${ink}" stroke-width="5" stroke-linecap="round" ${dash(1100, p1)}/>
+        <line x1="180" y1="470" x2="1000" y2="470" stroke="${red}" stroke-width="4" stroke-dasharray="12 8" ${dash(900, p2)}/>
+        <text x="980" y="456" text-anchor="end" fill="${red}" font-size="24" font-weight="900">毛利40% → 保本线 ROI 2.5</text>
+        <path d="M220,425 Q460,445 620,505 T940,555" fill="none" stroke="${red}" stroke-width="8" stroke-linecap="round" ${dash(900, p2)}/>
+        <circle cx="760" cy="532" r="14" fill="${red}" opacity="${p2.toFixed(2)}"/>
+        <text x="760" y="510" text-anchor="middle" fill="${red}" font-size="24" font-weight="900" opacity="${p2.toFixed(2)}">ROI 2.0 = 卖一单亏一单</text>`;
+    } else if (layout === 'ledger_pile') {
+      svg.innerHTML = `
+        <text x="600" y="84" text-anchor="middle" fill="${ink}" font-size="40" font-weight="900">${title}</text>
+        <!-- 左侧手绘堆成山的退货包裹 -->
+        <g stroke="${ink}" stroke-width="5" fill="${paper}">
+          <rect x="110" y="420" width="150" height="120" rx="6"/>
+          <rect x="275" y="420" width="150" height="120" rx="6"/>
+          <rect x="190" y="295" width="150" height="120" rx="6"/>
+          <rect x="160" y="185" width="130" height="105" rx="6" stroke="${red}" stroke-width="6"/>
+          <text x="225" y="248" text-anchor="middle" fill="${red}" stroke="none" font-size="28" font-weight="900">退货 35%</text>
+        </g>
+        <!-- 右侧手绘账本 -->
+        <rect x="500" y="150" width="600" height="410" rx="14" fill="${paper}" stroke="${ink}" stroke-width="6" ${dash(2100, p1)}/>
+        <text x="545" y="220" fill="${ink}" font-size="30" font-weight="900">日销流水：¥100,000</text>
+        <text x="545" y="285" fill="${red}" font-size="28" font-weight="800">- 退货退款 35%（-¥35,000）</text>
+        <text x="545" y="345" fill="${red}" font-size="28" font-weight="800">- 投流付费 + 平台佣金（-¥38,000）</text>
+        <text x="545" y="405" fill="${red}" font-size="28" font-weight="800">- 运费险 + 人工仓配（-¥19,000）</text>
+        <line x1="540" y1="445" x2="1050" y2="445" stroke="${ink}" stroke-width="4"/>
+        <text x="545" y="510" fill="${red}" font-size="36" font-weight="900" opacity="${p2.toFixed(2)}">真正落袋：不如打工!</text>`;
+    } else {
+      // verdict_seal 落版金句 + 朱红印章
+      svg.innerHTML = `
+        <rect x="140" y="140" width="920" height="410" rx="16" fill="${paper}" stroke="${ink}" stroke-width="6" ${dash(2700, p1)}/>
+        <text x="600" y="280" text-anchor="middle" fill="${ink}" font-size="48" font-weight="900">${title}</text>
+        <path d="M280,320 L920,320" stroke="${red}" stroke-width="5" stroke-linecap="round" ${dash(680, p2)}/>
+        <text x="600" y="400" text-anchor="middle" fill="${muted}" font-size="30" font-weight="700">算清毛利 · 控住退货 · 测准素材</text>
+        <!-- 朱红印章 -->
+        <g transform="translate(940,445) rotate(-12)" opacity="${p2.toFixed(2)}">
+          <rect x="-58" y="-58" width="116" height="116" rx="10" fill="none" stroke="${red}" stroke-width="7"/>
+          <text x="0" y="-6" text-anchor="middle" fill="${red}" font-size="28" font-weight="900">算清</text>
+          <text x="0" y="34" text-anchor="middle" fill="${red}" font-size="28" font-weight="900">细账</text>
+        </g>`;
     }
   },
   lottie_stage(shot, t, u) {
