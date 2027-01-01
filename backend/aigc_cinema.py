@@ -58,6 +58,7 @@ SCENE_CATALOG = [
     ("finale_card", "黑底鎏金落版", "金句淡入 + 流光金线展开 + 对比/公式徽章 + 红印收尾淡出"),
     ("media_showcase", "素材底图运镜", "自定义图片/AI 生图底图 2.5D 推拉 + 粒子氛围 + 电影字幕"),
     ("story_illust", "具象故事插画", "按台词自动绘制老板画饼/空工位离职/涨价陷阱/深夜加班/直播带货等角色动作画面"),
+    ("lottie_stage", "成熟 2D 矢量动画", "直接播放 data/aigc/lottie/ 中的专业 AE/Lottie 2D 矢量动画，60fps 精准逐帧同步"),
 ]
 
 SCENE_KEYS = {k for k, _, _ in SCENE_CATALOG}
@@ -853,6 +854,29 @@ def _build_scene_data(scene: str, variant: str, el: dict, project: dict, shot_id
             "storyKey": skey,
             "title": _short_phrase(cap or title, 12),
             "bubble": _short_phrase(text or cap, 16),
+        }
+
+    if scene == "lottie_stage":
+        lottie_dir = AIGC_DIR / "lottie"
+        chosen = None
+        req_name = str(params.get("lottieFile") or "").strip()
+        if req_name and (lottie_dir / req_name).is_file():
+            chosen = lottie_dir / req_name
+        elif lottie_dir.is_dir():
+            files = sorted(lottie_dir.glob("*.json"))
+            if files:
+                chosen = files[shot_idx % len(files)]
+        anim_data = None
+        if chosen and chosen.is_file():
+            try:
+                anim_data = json.loads(chosen.read_text(encoding="utf-8"))
+            except Exception:
+                anim_data = None
+        return {
+            "lottieName": chosen.name if chosen else "",
+            "animData": anim_data,
+            "title": _short_phrase(cap or title, 14),
+            "sub": _short_phrase(text or cap, 22),
         }
 
     # media_showcase
@@ -1690,6 +1714,16 @@ CINEMA_HTML_TEMPLATE = r"""<!DOCTYPE html>
     <div class="layer-fg"><svg id="fg-story_illust" viewBox="0 0 1400 800" preserveAspectRatio="xMidYMid slice"></svg></div>
   </div>
 
+  <!-- 16. 成熟 2D 矢量动画（Lottie / AE 导出素材 60fps 逐帧渲染） -->
+  <div class="scene-panel" id="sc-lottie_stage">
+    <div class="layer-bg" style="background:radial-gradient(ellipse 80% 70% at 50% 42%, __BG2__, __BG0__ 82%);"></div>
+    <div class="layer-mid" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;">
+      <div id="lottieHost" style="width:74%;height:68%;display:flex;align-items:center;justify-content:center;"></div>
+      <div id="lottieTitle" style="font-size:32px;font-weight:900;color:__ACCENT__;text-shadow:0 3px 12px rgba(0,0,0,.6);"></div>
+    </div>
+    <div class="layer-fg"><svg id="fg-lottie_stage" viewBox="0 0 1400 800" preserveAspectRatio="xMidYMid slice"></svg></div>
+  </div>
+
   <div id="fxLayer"></div>
   <div id="flash"></div>
   <div id="transWipe"></div>
@@ -1698,6 +1732,7 @@ CINEMA_HTML_TEMPLATE = r"""<!DOCTYPE html>
   <div id="kicker">__KICKER__</div>
   <div id="caption"></div>
 </div>
+<script src="__LOTTIE_JS__"></script>
 <script>
 const DATA = __DATA_JSON__;
 const CUTS = DATA.cuts || [];
@@ -1726,7 +1761,7 @@ const fxEl = document.getElementById('fxLayer');
 const capEl = document.getElementById('caption');
 const kickerEl = document.getElementById('kicker');
 
-const sceneIds = ['tarot_fan','council_table','crowd_pressure','hero_closeup','metric_chart','redlines_converge','stamp_notice','ledger_breakdown','flow_compare','vote_checks','phone_alert','snow_walk','resume_scroll','topic_split','finale_card','media_showcase','story_illust'];
+const sceneIds = ['tarot_fan','council_table','crowd_pressure','hero_closeup','metric_chart','redlines_converge','stamp_notice','ledger_breakdown','flow_compare','vote_checks','phone_alert','snow_walk','resume_scroll','topic_split','finale_card','media_showcase','story_illust','lottie_stage'];
 const panels = {};
 for (const id of sceneIds) {
   const p = document.getElementById('sc-' + id);
@@ -2488,6 +2523,29 @@ const renderers = {
         <text x="600" y="450" text-anchor="middle" fill="#cbd5e1" font-size="26">${bubble}</text>`;
     }
   },
+  lottie_stage(shot, t, u) {
+    const host = document.getElementById('lottieHost');
+    const tEl = document.getElementById('lottieTitle');
+    if (!host) return;
+    const d = shot.data || {};
+    if (tEl) tEl.textContent = d.title || '';
+    if (!d.animData || typeof window.lottie === 'undefined') return;
+    const key = shot.id + ':' + (d.lottieName || 'default');
+    if (window._lottieKey !== key) {
+      if (window._lottieInst) { try { window._lottieInst.destroy(); } catch {} }
+      host.innerHTML = '';
+      window._lottieInst = window.lottie.loadAnimation({
+        container: host, renderer: 'svg', loop: true, autoplay: false, animationData: d.animData,
+      });
+      window._lottieKey = key;
+    }
+    if (window._lottieInst) {
+      const totalF = Math.max(1, window._lottieInst.totalFrames || 60);
+      const fr = Number((d.animData && d.animData.fr) || 30);
+      const f = ((t - shot.t) * fr) % totalF;
+      window._lottieInst.goToAndStop(f, true);
+    }
+  },
   media_showcase(shot) {
     const d = shot.data || {};
     const img = document.getElementById('mediaImg');
@@ -2601,6 +2659,7 @@ def write_cinema_html(payload: dict, out_html: Path) -> Path:
         "__GRAIN__": str(skin.get("grain", 0.065)),
         "__BODY_CLASS__": body_cls,
         "__KICKER__": html.escape(str(payload.get("kicker") or "")),
+        "__LOTTIE_JS__": (BIN_DIR / "lottie.min.js").resolve().as_uri() if (BIN_DIR / "lottie.min.js").is_file() else "",
         "__DATA_JSON__": json.dumps(payload, ensure_ascii=False).replace("</script>", "<\\/script>"),
     }
     doc = CINEMA_HTML_TEMPLATE
