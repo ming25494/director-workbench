@@ -1390,8 +1390,9 @@ CINEMA_HTML_TEMPLATE = r"""<!DOCTYPE html>
     background-image: radial-gradient(#ffffff 1.2px, transparent 1.2px); background-size: 12px 12px;
   }
   body.style-comic_panel #caption {
-    background: #111827; color:#ffffff; border: 3px solid #38bdf8;
-    box-shadow: 5px 5px 0 #f43f5e; padding: 10px 22px; transform-origin: center;
+    background: transparent; color:#ffffff; border:none; box-shadow:none;
+    text-shadow: 0 3px 12px rgba(0,0,0,.92), 0 0 2px rgba(0,0,0,1);
+    padding: 4px 12px;
   }
   body.style-guochao_ink #caption {
     background: rgba(250,246,238,.90); color:#1f1a17; text-shadow:none;
@@ -1978,23 +1979,15 @@ function applyCamera25D(panel, shot, t, u, eb) {
       ty = Math.cos((t - hitBeat) * 84) * k;
     }
   } else { sc = lerp(1.00, 1.036, u); tx = Math.sin(u * Math.PI) * 6; }
-  // 强拍鼓点呼吸感（Bass Pump）：踩在 BGM 强拍上触发克制的弹性缩放
-  let beatPulse = 0;
-  for (let i = 0; i < PEAKS.length; i++) {
-    const dtb = t - PEAKS[i];
-    if (dtb >= 0 && dtb < 0.16) {
-      beatPulse = Math.max(beatPulse, (1 - dtb / 0.16) * (1 - dtb / 0.16) * 0.016);
-      break;
-    }
-    if (PEAKS[i] > t + 0.02) break;
+  // 稳健构图 + 仅在关键高光瞬间（eb.hit）爆发冲击，告别全程乱晃
+  const hitT = eb && eb.hit;
+  if (hitT && t >= hitT && t < hitT + 0.28) {
+    const k = 1 - (t - hitT) / 0.28;
+    sc += k * k * 0.022;
   }
-  // 去 AI 感有机手持微动：多频非周期微晃，告别机械线性平移
-  sc += beatPulse + 0.006 * Math.sin(t * 2.4) + 0.003 * Math.cos(t * 5.1);
-  tx += 1.6 * Math.sin(t * 1.7) + 0.7 * Math.cos(t * 3.9);
-  ty += 1.1 * Math.cos(t * 1.9) + 0.5 * Math.sin(t * 4.3);
   panel.mid.style.transform = `translate(${tx.toFixed(2)}px,${ty.toFixed(2)}px) scale(${sc.toFixed(4)})`;
-  panel.bg.style.transform = `translate(${(tx * 0.32).toFixed(2)}px,${(ty * 0.32).toFixed(2)}px) scale(${(1.03 + (sc - 1.0) * 0.36).toFixed(4)})`;
-  panel.fg.style.transform = `translate(${(tx * 1.75).toFixed(2)}px,${(ty * 1.75).toFixed(2)}px) scale(${(1.00 + (sc - 1.0) * 1.65).toFixed(4)})`;
+  panel.bg.style.transform = `translate(${(tx * 0.28).toFixed(2)}px,${(ty * 0.28).toFixed(2)}px) scale(${(1.02 + (sc - 1.0) * 0.30).toFixed(4)})`;
+  panel.fg.style.transform = `translate(${(tx * 1.25).toFixed(2)}px,${(ty * 1.25).toFixed(2)}px) scale(${(1.00 + (sc - 1.0) * 1.25).toFixed(4)})`;
 }
 
 // ===== 场景渲染器 =====
@@ -2524,14 +2517,17 @@ window.renderAt = function(t) {
   if (renderers[shot.scene]) renderers[shot.scene](shot, t, u, eb);
 
   const dt = t - shot.t;
-  // 动态特效层（按每镜 fx 实时切换与脉冲）
+  // 动态特效层：平时克制隐藏，仅在切镜入场(0~0.26s)或高光爆点(eb.hit)瞬间爆发
   if (fxEl) {
     const fxName = shot.fx || 'none';
-    if (fxName && fxName !== 'none') {
+    const hitT = eb && eb.hit;
+    const inBurst = dt >= 0 && dt < 0.26 ? (1 - dt / 0.26) : 0;
+    const hitBurst = (hitT && t >= hitT && t < hitT + 0.32) ? (1 - (t - hitT) / 0.32) : 0;
+    const burst = Math.max(inBurst, hitBurst);
+    if (fxName && fxName !== 'none' && burst > 0.02) {
       fxEl.className = 'fx-' + fxName;
-      const pulse = 0.55 + 0.30 * Math.sin(t * (fxName === 'glitch_rgb' ? 28 : 4.2));
-      fxEl.style.opacity = (fxName === 'speed_lines' ? Math.max(0.28, 0.85 * (1 - u * 0.55)) : pulse).toFixed(3);
-      fxEl.style.transform = fxName === 'glitch_rgb' ? `translateX(${(Math.sin(t * 43) * 4).toFixed(1)}px)` : 'none';
+      fxEl.style.opacity = (burst * 0.72).toFixed(3);
+      fxEl.style.transform = fxName === 'glitch_rgb' ? `translateX(${(Math.sin(t * 48) * 3 * burst).toFixed(1)}px)` : 'none';
     } else {
       fxEl.className = '';
       fxEl.style.opacity = '0';
