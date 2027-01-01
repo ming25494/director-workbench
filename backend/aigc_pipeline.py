@@ -71,9 +71,12 @@ def apply_auto_pacing(timeline: list[dict], max_shot_dur: float = 4.6) -> tuple[
         sh2["end"] = en
         sh2["text"] = t2
         p2 = dict(el.get("params") or {})
-        # 子镜清空 scene 让视觉导演自动分配不重复场景，并切换为推进运镜
-        p2["scene"] = ""
-        p2["motion"] = "whip_zoom" if p2.get("motion") != "whip_zoom" else "push"
+        # 若有自定义/AI图片底图则保持 media_showcase，绝不清空 scene 导致缺图
+        if not el.get("asset"):
+            p2["scene"] = ""
+        else:
+            p2["scene"] = "media_showcase"
+        p2["motion"] = "push" if p2.get("motion") != "push" else "pull"
         sh2["params"] = p2
         out.extend([sh1, sh2])
         splits += 1

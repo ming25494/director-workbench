@@ -1318,9 +1318,10 @@ CINEMA_HTML_TEMPLATE = r"""<!DOCTYPE html>
   #finOutroSub { margin-top: 24px; font-size: 15px; color: var(--muted); letter-spacing: 6px; }
 
   /* ======== 14. 自定义图片底图 ======== */
-  #mediaImg {
-    width: 100%; height: 100%; object-fit: cover; display: block;
-    filter: contrast(1.06) saturate(1.08);
+  #mediaImg, .media-slide {
+    position: absolute; top: -6%; left: -6%; width: 112%; height: 112%;
+    object-fit: cover; display: block;
+    filter: contrast(1.04) saturate(1.06);
   }
   #mediaTitleBadge {
     position: absolute; top: 76px; left: 48px; padding: 10px 20px; border-radius: 10px;
@@ -2716,8 +2717,29 @@ const renderers = {
   },
   media_showcase(shot) {
     const d = shot.data || {};
-    const img = document.getElementById('mediaImg');
-    if (d.assetUrl && img.getAttribute('src') !== d.assetUrl) img.setAttribute('src', d.assetUrl);
+    const host = document.getElementById('sc-media_showcase').querySelector('.layer-mid');
+    // 预加载缓存池：每张图独立 DOM，彻底消除切图异步加载导致的闪烁与缺图
+    if (!window._mediaSlides) {
+      window._mediaSlides = {};
+      const old = document.getElementById('mediaImg');
+      if (old) old.style.display = 'none';
+      const seen = new Set();
+      for (const c of CUTS) {
+        const u = c && c.data && c.data.assetUrl;
+        if (u && !seen.has(u)) {
+          seen.add(u);
+          const im = document.createElement('img');
+          im.className = 'media-slide';
+          im.src = u;
+          im.style.display = 'none';
+          host.insertBefore(im, document.getElementById('mediaTitleBadge'));
+          window._mediaSlides[u] = im;
+        }
+      }
+    }
+    for (const [u, im] of Object.entries(window._mediaSlides)) {
+      im.style.display = (u === d.assetUrl) ? 'block' : 'none';
+    }
     document.getElementById('mediaTitleBadge').textContent = d.title || '';
   }
 };
